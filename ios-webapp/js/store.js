@@ -1,0 +1,720 @@
+/**
+ * Offline Data Store, Goals/Projects Manager, Live Exchange Rate Fetcher & Analytics Engine
+ * for the iOS / iPhone Web App.
+ */
+
+window.AppStore = (() => {
+  const STORAGE_KEY = "accounting_assistant_ios_v1";
+
+  // Global cross-rate ratios relative to 1 USD (updated automatically by free live API)
+  let globalUsdRatios = {
+    EUR: 0.92,     // 1 USD = 0.92 EUR -> 1 EUR = USD_TOMAN / 0.92
+    GBP: 0.77,     // 1 USD = 0.77 GBP
+    TRY: 34.5,     // 1 USD = 34.5 TRY
+    AED: 3.6725,   // 1 USD = 3.6725 AED
+    CAD: 1.39,     // 1 USD = 1.39 CAD
+    JPY: 152.0,    // 1 USD = 152 JPY
+    CNY: 7.20,     // 1 USD = 7.20 CNY
+    XAU: 0.00036   // 1 USD in Troy Ounces of Gold (~$2780/oz)
+  };
+
+  function generateId(prefix = "id") {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  }
+
+  function makeRelativeDates(daysAgo) {
+    const d = new Date();
+    d.setDate(d.getDate() - daysAgo);
+    const iso = d.toISOString().split("T")[0];
+    return window.AppI18n.parseDateInput(iso);
+  }
+
+  function getDemoTransactions() {
+    const samples = [
+      {
+        tx_type: "income",
+        title: "حقوق و دستمزد ماهانه",
+        amount_toman: 38000000,
+        category: "salary",
+        account: "main_card",
+        merchant: "شرکت فناوری پارس",
+        days_ago: 12,
+        necessity: "essential",
+        tags: "حقوق, ماهانه",
+        notes: "واریز حقوق پایه و مزایای ماه جاری"
+      },
+      {
+        tx_type: "income",
+        title: "پروژه طراحی رابط کاربری و توسعه وب",
+        amount_toman: 14500000,
+        category: "freelance",
+        account: "savings_card",
+        merchant: "کارفرمای خصوصی",
+        days_ago: 7,
+        necessity: "savings",
+        tags: "فریلنسری, پروژه",
+        notes: "تسویه مرحله دوم پروژه نرم‌افزاری"
+      },
+      {
+        tx_type: "expense",
+        title: "خرید هفتگی سوپرمارکت و پروتئین",
+        amount_toman: 2850000,
+        category: "groceries",
+        account: "main_card",
+        merchant: "هایپراستار / کوروش",
+        days_ago: 6,
+        necessity: "essential",
+        tags: "خوراک, خانه",
+        notes: "لبنیات، مرغ، میوه، برنج و اقلام مصرفی منزل"
+      },
+      {
+        tx_type: "expense",
+        title: "اجاره خانه و شارژ ساختمان",
+        amount_toman: 9500000,
+        category: "housing_bills",
+        account: "main_card",
+        merchant: "صاحب‌خانه و مدیریت ساختمان",
+        days_ago: 10,
+        necessity: "essential",
+        tags: "اجاره, قبوض",
+        notes: "پرداخت اجاره ماهانه + شارژ و قبض برق و گاز"
+      },
+      {
+        tx_type: "expense",
+        title: "کافه و شام با دوستان",
+        amount_toman: 980000,
+        category: "restaurant",
+        account: "main_card",
+        merchant: "کافه رستوران لمیز",
+        days_ago: 4,
+        necessity: "optional",
+        tags: "کافه, دورهمی",
+        notes: "پیتزا، قهوه و دسر"
+      },
+      {
+        tx_type: "expense",
+        title: "خرید هدفون بی‌سیم و جانبی موبایل",
+        amount_toman: 3400000,
+        category: "shopping",
+        account: "main_card",
+        merchant: "دیجی‌کالا",
+        days_ago: 3,
+        necessity: "optional",
+        tags: "گجت, دیجیتال",
+        notes: "همراه با گارانتی ۱۸ ماهه شرکتی"
+      },
+      {
+        tx_type: "expense",
+        title: "سفرهای درون‌شهری اسنپ و بنزین",
+        amount_toman: 720000,
+        category: "transport",
+        account: "cash_wallet",
+        merchant: "اسنپ / پمپ بنزین",
+        days_ago: 2,
+        necessity: "essential",
+        tags: "رفت‌وآمد, خودرو",
+        notes: "هزینه تردد هفتگی و سوخت"
+      },
+      {
+        tx_type: "expense",
+        title: "تمدید اینترنت فیبر نوری و اشتراک‌ها",
+        amount_toman: 640000,
+        category: "entertainment",
+        account: "main_card",
+        merchant: "مخابرات / فیلیمو",
+        days_ago: 1,
+        necessity: "essential",
+        tags: "اینترنت, اشتراک",
+        notes: "بسته سه ماهه اینترنت پرسرعت"
+      },
+      {
+        tx_type: "income",
+        title: "سود ماهانه صندوق درآمد ثابت",
+        amount_toman: 2150000,
+        category: "investment",
+        account: "savings_card",
+        merchant: "کارگزاری مفید",
+        days_ago: 0,
+        necessity: "savings",
+        tags: "سود, بورس",
+        notes: "واریز سود ماهانه صندوق سرمایه‌گذاری"
+      }
+    ];
+
+    return samples.map((s) => {
+      const dates = makeRelativeDates(s.days_ago);
+      return {
+        id: generateId("tx"),
+        tx_type: s.tx_type,
+        title: s.title,
+        amount_toman: s.amount_toman,
+        category: s.category,
+        account: s.account,
+        merchant: s.merchant,
+        iso_date: dates.iso_date,
+        jalali_date: dates.jalali_date,
+        necessity: s.necessity,
+        tags: s.tags,
+        notes: s.notes,
+        created_at: new Date().toISOString()
+      };
+    });
+  }
+
+  function getDemoGoals() {
+    const d1 = makeRelativeDates(10);
+    const d2 = makeRelativeDates(3);
+    return [
+      {
+        id: generateId("goal"),
+        title: "پروژه خرید لپ‌تاپ / ارتقای سیستم",
+        icon: "💻",
+        color: "#6366F1",
+        target_toman: 65000000,
+        deadline: "1405/10/01",
+        notes: "پس‌انداز هدفمند برای خرید لپ‌تاپ جدید کاری",
+        entries: [
+          {
+            id: generateId("ge"),
+            title: "پس‌انداز مرحله اول از حقوق",
+            amount_toman: 18000000,
+            jalali_date: d1.jalali_date,
+            notes: "انتقال به کارت پس‌انداز"
+          },
+          {
+            id: generateId("ge"),
+            title: "درآمد پروژه فریلنسری",
+            amount_toman: 14500000,
+            jalali_date: d2.jalali_date,
+            notes: "اختصاص کل دریافتی پروژه به هدف لپ‌تاپ"
+          }
+        ]
+      },
+      {
+        id: generateId("goal"),
+        title: "بودجه سفر و تعطیلات",
+        icon: "✈️",
+        color: "#10B981",
+        target_toman: 25000000,
+        deadline: "1405/09/15",
+        notes: "هزینه بلیط، اقامت و گشت‌وگذار",
+        entries: [
+          {
+            id: generateId("ge"),
+            title: "واریز اولیه صندوق سفر",
+            amount_toman: 9500000,
+            jalali_date: d2.jalali_date,
+            notes: ""
+          }
+        ]
+      }
+    ];
+  }
+
+  function createInitialState() {
+    return {
+      settings: {
+        language: "fa",
+        theme: "dark",
+        font_choice: "vazir_nazanin",
+        monthly_budget_toman: 25000000,
+        iphone_frame: true,
+        last_rate_update: ""
+      },
+      currencies: JSON.parse(JSON.stringify(window.AppI18n.DEFAULT_CURRENCIES)),
+      transactions: getDemoTransactions(),
+      goals: getDemoGoals()
+    };
+  }
+
+  let state = loadState();
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.transactions)) {
+          return {
+            settings: Object.assign(
+              {
+                language: "fa",
+                theme: "dark",
+                font_choice: "vazir_nazanin",
+                monthly_budget_toman: 25000000,
+                iphone_frame: true,
+                last_rate_update: ""
+              },
+              parsed.settings || {}
+            ),
+            currencies:
+              Array.isArray(parsed.currencies) && parsed.currencies.length > 0
+                ? parsed.currencies
+                : JSON.parse(JSON.stringify(window.AppI18n.DEFAULT_CURRENCIES)),
+            transactions: parsed.transactions,
+            goals: Array.isArray(parsed.goals) ? parsed.goals : getDemoGoals()
+          };
+        }
+      }
+    } catch (e) {
+      console.warn("Could not read localStorage state:", e);
+    }
+    const initial = createInitialState();
+    saveState(initial);
+    return initial;
+  }
+
+  function saveState(nextState = state) {
+    state = nextState;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      console.warn("Could not save state:", e);
+    }
+  }
+
+  function getSettings() {
+    return state.settings;
+  }
+
+  function updateSetting(key, value) {
+    state.settings[key] = value;
+    saveState();
+  }
+
+  function getCurrencies() {
+    return state.currencies;
+  }
+
+  function updateCurrencyRates(rateMap) {
+    state.currencies = state.currencies.map((c) => {
+      if (rateMap[c.code] && Number(rateMap[c.code]) > 0) {
+        return Object.assign({}, c, { rate_toman: Math.round(Number(rateMap[c.code])) });
+      }
+      return c;
+    });
+    saveState();
+  }
+
+  function recalculateFromUsdBase(usdToman) {
+    const base = Number(usdToman) || 92500;
+    const rateMap = {
+      USD: Math.round(base),
+      EUR: Math.round(base / (globalUsdRatios.EUR || 0.92)),
+      GBP: Math.round(base / (globalUsdRatios.GBP || 0.77)),
+      TRY: Math.round(base / (globalUsdRatios.TRY || 34.5)),
+      AED: Math.round(base / (globalUsdRatios.AED || 3.6725)),
+      CAD: Math.round(base / (globalUsdRatios.CAD || 1.39)),
+      JPY: Math.round(base / (globalUsdRatios.JPY || 152.0)),
+      CNY: Math.round(base / (globalUsdRatios.CNY || 7.20))
+    };
+    // 18K Gold 1 Gram in Toman: (USD per Troy Oz / 31.1035) * 0.75 * USD_Toman
+    if (globalUsdRatios.XAU && globalUsdRatios.XAU > 0) {
+      const usdPerOz = 1 / globalUsdRatios.XAU;
+      const gram18kUsd = (usdPerOz / 31.1034768) * 0.75;
+      rateMap.GOLD18 = Math.round(gram18kUsd * base);
+    }
+    updateCurrencyRates(rateMap);
+    return rateMap;
+  }
+
+  async function fetchLiveExchangeRates() {
+    let usdToman = (state.currencies.find((c) => c.code === "USD") || {}).rate_toman || 92500;
+    let fetchedIranMarket = false;
+
+    // 1. Try public Iranian USDT/Toman market APIs (Nobitex / TetherLand)
+    try {
+      const res = await fetch("https://api.nobitex.ir/market/stats?srcCurrency=usdt&dstCurrency=rls", {
+        cache: "no-store"
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const latestRls =
+          data &&
+          data.stats &&
+          data.stats["usdt-rls"] &&
+          Number(data.stats["usdt-rls"].latest);
+        if (latestRls && latestRls > 100000) {
+          usdToman = Math.round(latestRls / 10);
+          fetchedIranMarket = true;
+        }
+      }
+    } catch (_) {
+      // Ignore if blocked by CORS or network
+    }
+
+    if (!fetchedIranMarket) {
+      try {
+        const res2 = await fetch("https://api.tetherland.com/currencies", { cache: "no-store" });
+        if (res2.ok) {
+          const data2 = await res2.json();
+          const price =
+            data2 &&
+            data2.data &&
+            data2.data.currencies &&
+            data2.data.currencies.USDT &&
+            Number(data2.data.currencies.USDT.price);
+          if (price && price > 10000) {
+            usdToman = Math.round(price);
+            fetchedIranMarket = true;
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 2. Fetch Free Global FX + Gold API (jsDelivr currency-api or open.er-api.com)
+    let fetchedGlobalFx = false;
+    try {
+      const fxRes = await fetch(
+        "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json",
+        { cache: "no-store" }
+      );
+      if (fxRes.ok) {
+        const fxData = await fxRes.json();
+        const u = fxData && fxData.usd;
+        if (u) {
+          if (u.eur) globalUsdRatios.EUR = Number(u.eur);
+          if (u.gbp) globalUsdRatios.GBP = Number(u.gbp);
+          if (u.try) globalUsdRatios.TRY = Number(u.try);
+          if (u.aed) globalUsdRatios.AED = Number(u.aed);
+          if (u.cad) globalUsdRatios.CAD = Number(u.cad);
+          if (u.jpy) globalUsdRatios.JPY = Number(u.jpy);
+          if (u.cny) globalUsdRatios.CNY = Number(u.cny);
+          if (u.xau) globalUsdRatios.XAU = Number(u.xau);
+          fetchedGlobalFx = true;
+        }
+      }
+    } catch (_) {}
+
+    if (!fetchedGlobalFx) {
+      try {
+        const erRes = await fetch("https://open.er-api.com/v6/latest/USD", { cache: "no-store" });
+        if (erRes.ok) {
+          const erData = await erRes.json();
+          const r = erData && erData.rates;
+          if (r) {
+            if (r.EUR) globalUsdRatios.EUR = Number(r.EUR);
+            if (r.GBP) globalUsdRatios.GBP = Number(r.GBP);
+            if (r.TRY) globalUsdRatios.TRY = Number(r.TRY);
+            if (r.AED) globalUsdRatios.AED = Number(r.AED);
+            if (r.CAD) globalUsdRatios.CAD = Number(r.CAD);
+            if (r.JPY) globalUsdRatios.JPY = Number(r.JPY);
+            if (r.CNY) globalUsdRatios.CNY = Number(r.CNY);
+            fetchedGlobalFx = true;
+          }
+        }
+      } catch (_) {}
+    }
+
+    recalculateFromUsdBase(usdToman);
+    const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    state.settings.last_rate_update = `${window.AppI18n.todayJalaliStr()} - ${nowStr}`;
+    saveState();
+
+    return {
+      ok: fetchedIranMarket || fetchedGlobalFx,
+      fetchedIranMarket,
+      fetchedGlobalFx,
+      usdToman
+    };
+  }
+
+  function resetCurrencies() {
+    state.currencies = JSON.parse(JSON.stringify(window.AppI18n.DEFAULT_CURRENCIES));
+    saveState();
+  }
+
+  // --- Goals & Projects CRUD ---
+  function listGoals() {
+    if (!Array.isArray(state.goals)) state.goals = [];
+    return state.goals;
+  }
+
+  function getGoal(goalId) {
+    return listGoals().find((g) => g.id === goalId) || null;
+  }
+
+  function saveGoal(goalData) {
+    if (!Array.isArray(state.goals)) state.goals = [];
+    const existing = goalData.id ? getGoal(goalData.id) : null;
+    const goal = {
+      id: goalData.id || generateId("goal"),
+      title: String(goalData.title || "").trim(),
+      icon: goalData.icon || "🎯",
+      color: goalData.color || "#6366F1",
+      target_toman: Math.round(Number(goalData.target_toman) || 0),
+      deadline: String(goalData.deadline || "").trim(),
+      notes: String(goalData.notes || "").trim(),
+      entries: existing ? existing.entries || [] : Array.isArray(goalData.entries) ? goalData.entries : []
+    };
+
+    const idx = state.goals.findIndex((g) => g.id === goal.id);
+    if (idx >= 0) {
+      state.goals[idx] = goal;
+    } else {
+      state.goals.unshift(goal);
+    }
+    saveState();
+    return goal;
+  }
+
+  function deleteGoal(goalId) {
+    state.goals = listGoals().filter((g) => g.id !== goalId);
+    saveState();
+  }
+
+  function addGoalEntry(goalId, entryData) {
+    const goal = getGoal(goalId);
+    if (!goal) return null;
+    if (!Array.isArray(goal.entries)) goal.entries = [];
+    const dates = window.AppI18n.parseDateInput(entryData.date || entryData.jalali_date || "");
+    const entry = {
+      id: generateId("ge"),
+      title: String(entryData.title || "").trim(),
+      amount_toman: Math.round(Number(entryData.amount_toman) || 0),
+      jalali_date: dates.jalali_date,
+      iso_date: dates.iso_date,
+      notes: String(entryData.notes || "").trim()
+    };
+    goal.entries.unshift(entry);
+    saveState();
+    return entry;
+  }
+
+  function deleteGoalEntry(goalId, entryId) {
+    const goal = getGoal(goalId);
+    if (!goal || !Array.isArray(goal.entries)) return;
+    goal.entries = goal.entries.filter((e) => e.id !== entryId);
+    saveState();
+  }
+
+  // --- Transactions CRUD ---
+  function listTransactions(filters = {}) {
+    const { tx_type = "all", category = "all", account = "all", search = "" } = filters;
+    const q = String(search || "").trim().toLowerCase();
+
+    return state.transactions
+      .filter((t) => {
+        if (tx_type !== "all" && t.tx_type !== tx_type) return false;
+        if (category !== "all" && t.category !== category) return false;
+        if (account !== "all" && t.account !== account) return false;
+        if (q) {
+          const hay = `${t.title || ""} ${t.merchant || ""} ${t.notes || ""} ${t.tags || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const cmp = String(b.iso_date || "").localeCompare(String(a.iso_date || ""));
+        if (cmp !== 0) return cmp;
+        return String(b.created_at || "").localeCompare(String(a.created_at || ""));
+      });
+  }
+
+  function getTransaction(id) {
+    return state.transactions.find((t) => t.id === id) || null;
+  }
+
+  function saveTransaction(data) {
+    const parsedDates = window.AppI18n.parseDateInput(
+      data.date || data.jalali_date || data.iso_date || ""
+    );
+    const tx = {
+      id: data.id || generateId("tx"),
+      tx_type: data.tx_type === "income" ? "income" : "expense",
+      title: String(data.title || "").trim(),
+      amount_toman: Math.round(Number(data.amount_toman) || 0),
+      category: data.category || "other_expense",
+      account: data.account || "main_card",
+      merchant: String(data.merchant || "").trim(),
+      iso_date: parsedDates.iso_date,
+      jalali_date: parsedDates.jalali_date,
+      necessity: data.necessity || "essential",
+      tags: String(data.tags || "").trim(),
+      notes: String(data.notes || "").trim(),
+      created_at: data.created_at || new Date().toISOString()
+    };
+
+    const idx = state.transactions.findIndex((item) => item.id === tx.id);
+    if (idx >= 0) {
+      state.transactions[idx] = tx;
+    } else {
+      state.transactions.unshift(tx);
+    }
+    saveState();
+    return tx;
+  }
+
+  function deleteTransaction(id) {
+    state.transactions = state.transactions.filter((t) => t.id !== id);
+    saveState();
+  }
+
+  function resetDemoData() {
+    state.transactions = getDemoTransactions();
+    state.goals = getDemoGoals();
+    saveState();
+  }
+
+  function clearAllData() {
+    state.transactions = [];
+    state.goals = [];
+    saveState();
+  }
+
+  function getSummary() {
+    const txs = state.transactions;
+    let total_income = 0;
+    let total_expense = 0;
+    const by_category = {};
+    const by_necessity = { essential: 0, optional: 0, savings: 0 };
+    const by_account = {};
+
+    for (const t of txs) {
+      const amt = Number(t.amount_toman) || 0;
+      const acc = t.account || "main_card";
+      if (!by_account[acc]) {
+        by_account[acc] = { income: 0, expense: 0, balance: 0 };
+      }
+      if (t.tx_type === "income") {
+        total_income += amt;
+        by_account[acc].income += amt;
+        by_account[acc].balance += amt;
+      } else {
+        total_expense += amt;
+        by_account[acc].expense += amt;
+        by_account[acc].balance -= amt;
+        const cat = t.category || "other_expense";
+        by_category[cat] = (by_category[cat] || 0) + amt;
+        const nec = t.necessity || "essential";
+        by_necessity[nec] = (by_necessity[nec] || 0) + amt;
+      }
+    }
+
+    const net_balance = total_income - total_expense;
+    const savings_rate = total_income > 0 ? ((total_income - total_expense) / total_income) * 100 : 0;
+
+    // Goals summary
+    const goals = listGoals();
+    let goals_total_target = 0;
+    let goals_total_saved = 0;
+    for (const g of goals) {
+      goals_total_target += Number(g.target_toman) || 0;
+      const gSaved = (g.entries || []).reduce((acc, e) => acc + (Number(e.amount_toman) || 0), 0);
+      goals_total_saved += gSaved;
+    }
+
+    return {
+      total_income,
+      total_expense,
+      net_balance,
+      savings_rate,
+      tx_count: txs.length,
+      goals_total_target,
+      goals_total_saved,
+      by_category,
+      by_necessity,
+      by_account
+    };
+  }
+
+  function exportJsonBackup() {
+    return JSON.stringify(
+      {
+        app: "Accounting-Assistant",
+        version: "1.1",
+        exported_at: new Date().toISOString(),
+        currency: "TOMAN",
+        settings: {
+          language: state.settings.language,
+          theme: state.settings.theme,
+          font_choice: state.settings.font_choice,
+          monthly_budget_toman: state.settings.monthly_budget_toman
+        },
+        currencies: state.currencies,
+        goals: listGoals(),
+        transactions: state.transactions
+      },
+      null,
+      2
+    );
+  }
+
+  function importJsonBackup(jsonStr) {
+    const payload = JSON.parse(jsonStr);
+    if (Array.isArray(payload.currencies) && payload.currencies.length > 0) {
+      const rateMap = {};
+      for (const c of payload.currencies) {
+        if (c.code && c.rate_toman) rateMap[c.code] = Number(c.rate_toman);
+      }
+      updateCurrencyRates(rateMap);
+    }
+    if (Array.isArray(payload.goals)) {
+      state.goals = payload.goals;
+    }
+    let count = 0;
+    if (Array.isArray(payload.transactions)) {
+      for (const tx of payload.transactions) {
+        if (tx && tx.title && tx.amount_toman !== undefined) {
+          saveTransaction(tx);
+          count++;
+        }
+      }
+    }
+    saveState();
+    return count;
+  }
+
+  function exportCsv() {
+    const headers = [
+      "id",
+      "jalali_date",
+      "iso_date",
+      "tx_type",
+      "title",
+      "amount_toman",
+      "category",
+      "account",
+      "merchant",
+      "necessity",
+      "tags",
+      "notes"
+    ];
+    const rows = [headers.join(",")];
+    for (const t of listTransactions()) {
+      const row = headers.map((h) => {
+        const val = String(t[h] !== undefined && t[h] !== null ? t[h] : "").replace(/"/g, '""');
+        return `"${val}"`;
+      });
+      rows.push(row.join(","));
+    }
+    return "\uFEFF" + rows.join("\r\n");
+  }
+
+  return {
+    getSettings,
+    updateSetting,
+    getCurrencies,
+    updateCurrencyRates,
+    recalculateFromUsdBase,
+    fetchLiveExchangeRates,
+    resetCurrencies,
+    listGoals,
+    getGoal,
+    saveGoal,
+    deleteGoal,
+    addGoalEntry,
+    deleteGoalEntry,
+    listTransactions,
+    getTransaction,
+    saveTransaction,
+    deleteTransaction,
+    resetDemoData,
+    clearAllData,
+    getSummary,
+    exportJsonBackup,
+    importJsonBackup,
+    exportCsv
+  };
+})();
