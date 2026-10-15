@@ -1,0 +1,571 @@
+/**
+ * Bilingual (Persian 'fa' & English 'en') Translations, Categories, Accounts,
+ * Jalali (Shamsi) Calendar Converter & Toman Number-to-Words (حروفی) Engine
+ * for the iOS / iPhone Web App.
+ */
+
+window.AppI18n = (() => {
+  const CATEGORIES = [
+    // Expense / Purchase Categories
+    { id: "groceries", type: "expense", icon: "🛒", color: "#10B981", fa: "خوراک و سوپرمارکت", en: "Groceries & Supermarket" },
+    { id: "restaurant", type: "expense", icon: "🍔", color: "#F59E0B", fa: "رستوران و کافه", en: "Restaurant & Cafe" },
+    { id: "transport", type: "expense", icon: "🚕", color: "#3B82F6", fa: "حمل‌ونقل و اسنپ", en: "Transport & Taxi/Fuel" },
+    { id: "housing_bills", type: "expense", icon: "🏠", color: "#6366F1", fa: "قبوض، شارژ و اجاره", en: "Rent, Bills & Utilities" },
+    { id: "shopping", type: "expense", icon: "🛍️", color: "#EC4899", fa: "خرید پوشاک و لوازم", en: "Shopping & Electronics" },
+    { id: "health", type: "expense", icon: "💊", color: "#EF4444", fa: "سلامت، دارو و درمان", en: "Health & Medical" },
+    { id: "entertainment", type: "expense", icon: "🎬", color: "#8B5CF6", fa: "تفریح، اینترنت و اشتراک", en: "Entertainment & Subscriptions" },
+    { id: "installments", type: "expense", icon: "🏦", color: "#F97316", fa: "اقساط، وام و بدهی", en: "Loans & Installments" },
+    { id: "education", type: "expense", icon: "📚", color: "#14B8A6", fa: "آموزش، کتاب و دوره", en: "Education & Books" },
+    { id: "other_expense", type: "expense", icon: "📦", color: "#64748B", fa: "سایر هزینه‌ها", en: "Other Expenses" },
+    // Income Categories
+    { id: "salary", type: "income", icon: "💼", color: "#10B981", fa: "حقوق و دستمزد", en: "Salary & Wages" },
+    { id: "freelance", type: "income", icon: "💻", color: "#3B82F6", fa: "فریلنسری و پروژه", en: "Freelance & Projects" },
+    { id: "investment", type: "income", icon: "📈", color: "#8B5CF6", fa: "سود سرمایه‌گذاری و بانکی", en: "Investment & Interest" },
+    { id: "sales", type: "income", icon: "🏷️", color: "#F59E0B", fa: "فروش کالا یا خدمات", en: "Sales & Business" },
+    { id: "gift", type: "income", icon: "🎁", color: "#EC4899", fa: "هدیه و پاداش", en: "Gifts & Bonuses" },
+    { id: "other_income", type: "income", icon: "✨", color: "#14B8A6", fa: "سایر درآمدها", en: "Other Income" }
+  ];
+
+  const ACCOUNTS = [
+    { id: "main_card", icon: "💳", fa: "کارت بانکی اصلی", en: "Main Bank Card" },
+    { id: "savings_card", icon: "🏦", fa: "کارت پس‌انداز", en: "Savings Account" },
+    { id: "cash_wallet", icon: "💵", fa: "کیف پول / نقدی", en: "Cash Wallet" },
+    { id: "secondary_card", icon: "💳", fa: "کارت بانکی دوم", en: "Secondary Card" },
+    { id: "crypto_forex", icon: "🌍", fa: "حساب ارزی / طلا", en: "FX / Gold Wallet" }
+  ];
+
+  const NECESSITY_LEVELS = [
+    { id: "essential", color: "#10B981", fa: "ضروری (نیاز اصلی)", en: "Essential (Need)" },
+    { id: "optional", color: "#F59E0B", fa: "غیرضروری (خواسته/تفریحی)", en: "Optional (Want)" },
+    { id: "savings", color: "#6366F1", fa: "پس‌انداز / سرمایه‌گذاری", en: "Savings / Investment" }
+  ];
+
+  const DEFAULT_CURRENCIES = [
+    { code: "USD", symbol: "$", flag: "🇺🇸", name_fa: "دلار آمریکا (بازار آزاد)", name_en: "US Dollar (Open Market)", rate_toman: 92500 },
+    { code: "EUR", symbol: "€", flag: "🇪🇺", name_fa: "یورو اروپا", name_en: "Euro", rate_toman: 100400 },
+    { code: "GBP", symbol: "£", flag: "🇬🇧", name_fa: "پوند انگلیس", name_en: "British Pound", rate_toman: 119800 },
+    { code: "TRY", symbol: "₺", flag: "🇹🇷", name_fa: "لیر ترکیه", name_en: "Turkish Lira", rate_toman: 2680 },
+    { code: "AED", symbol: "د.إ", flag: "🇦🇪", name_fa: "درهم امارات", name_en: "UAE Dirham", rate_toman: 25200 },
+    { code: "CAD", symbol: "C$", flag: "🇨🇦", name_fa: "دلار کانادا", name_en: "Canadian Dollar", rate_toman: 66200 },
+    { code: "JPY", symbol: "¥", flag: "🇯🇵", name_fa: "ین ژاپن (هر ۱ ین)", name_en: "Japanese Yen (1 JPY)", rate_toman: 615 },
+    { code: "CNY", symbol: "¥", flag: "🇨🇳", name_fa: "یوان چین", name_en: "Chinese Yuan", rate_toman: 12850 },
+    { code: "GOLD18", symbol: "g", flag: "🪙", name_fa: "گرم طلای ۱۸ عیار", name_en: "18K Gold (1 Gram)", rate_toman: 6450000 }
+  ];
+
+  const JALALI_MONTHS_FA = [
+    "", "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+    "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
+  ];
+
+  const DICT = {
+    fa: {
+      app_title: "دستیار حسابداری",
+      app_subtitle: "مدیریت مالی شخصی • واحد پول: تومان",
+      tab_dashboard: "داشبورد",
+      tab_transactions: "تراکنش‌ها",
+      tab_add: "ثبت جدید",
+      tab_converter: "مبدل ارز",
+      tab_goals: "اهداف و بودجه",
+      frame_toggle_iphone: "📱 نمای موبایل",
+      frame_toggle_full: "🖥️ تمام‌صفحه",
+      hero_balance_label: "موجودی خالص کل",
+      kpi_income: "کل درآمدها",
+      kpi_expense: "کل خریدها و هزینه‌ها",
+      kpi_savings_rate: "نرخ پس‌انداز",
+      kpi_tx_count: "تراکنش ثبت‌شده",
+      btn_quick_expense: "➖ ثبت خرید / هزینه",
+      btn_quick_income: "➕ ثبت درآمد جدید",
+      budget_title: "وضعیت کلی اهداف و پروژه‌های بودجه",
+      budget_spent: "جمع مبالغ اختصاص‌یافته:",
+      budget_limit: "جمع کل اهداف:",
+      budget_remaining: "باقی‌مانده تا تکمیل اهداف:",
+      budget_over: "تکمیل شده!",
+      chart_cat_title: "سهم دسته‌بندی‌های هزینه",
+      recent_tx_title: "آخرین تراکنش‌ها (روی عنوان کلیک کنید)",
+      view_all: "مشاهده همه",
+      search_placeholder: "جستجو در عنوان، فروشنده، یادداشت یا برچسب...",
+      filter_all: "همه",
+      filter_expense: "خرید و هزینه",
+      filter_income: "درآمدها",
+      filter_all_cats: "همه دسته‌ها",
+      filter_all_accs: "همه کارت‌ها",
+      empty_tx: "هیچ تراکنشی با این فیلترها یافت نشد.",
+      click_title_hint: "برای مشاهده جزئیات کامل روی عنوان هر ردیف کلیک کنید",
+      modal_add_title: "ثبت تراکنش جدید",
+      modal_edit_title: "ویرایش تراکنش",
+      type_expense: "خرید / هزینه",
+      type_income: "درآمد",
+      lbl_title: "عنوان خرید یا درآمد",
+      ph_title: "مثلاً: خرید هفتگی سوپرمارکت، پروژه طراحی، کافه...",
+      lbl_amount: "مبلغ به تومان",
+      ph_amount: "مثلاً: 250,000",
+      mul_k: "× هزار",
+      mul_m: "× میلیون",
+      lbl_category: "دسته‌بندی",
+      lbl_account: "کارت / حساب پرداخت",
+      lbl_merchant: "فروشنده / محل خرید / طرف حساب",
+      ph_merchant: "مثلاً: دیجی‌کالا، هایپراستار، اسنپ، کارفرما...",
+      lbl_date: "تاریخ (شمسی یا میلادی)",
+      btn_today: "امروز",
+      lbl_necessity: "نوع نیاز / اولویت",
+      lbl_tags: "برچسب‌ها (با کاما جدا کنید)",
+      ph_tags: "مثلاً: ماهانه, خانه, قسط",
+      lbl_notes: "توضیحات و جزئیات تکمیلی",
+      ph_notes: "شماره فاکتور، جزئیات اقلام، گارانتی و...",
+      btn_save: "ذخیره",
+      btn_cancel: "انصراف",
+      btn_edit: "ویرایش",
+      btn_delete: "حذف",
+      conv_title: "مبدل هوشمند تومان و ارزهای جهانی",
+      conv_subtitle: "تبدیل آنی تومان به دلار، یورو، لیر، ین، درهم، پوند و طلا",
+      conv_live_btn: "🌐 دریافت آنلاین آخرین نرخ روز (API رایگان)",
+      conv_live_fetching: "⏳ در حال دریافت آخرین نرخ‌ها از وب‌سرویس...",
+      conv_live_success: "✅ نرخ‌های روز با موفقیت از API بروزرسانی شدند!",
+      conv_live_err: "⚠️ خطا در اتصال؛ نرخ‌های جهانی بروز شد. در صورت نیاز نرخ دلار تومان را دستی تنظیم کنید.",
+      conv_last_update: "آخرین بروزرسانی نرخ‌ها:",
+      conv_usd_base_lbl: "نرخ پایه دلار بازار آزاد (تومان):",
+      conv_usd_base_hint: "با تغییر نرخ دلار، قیمت یورو، پوند، لیر، درهم، ین و طلا به صورت خودکار بر اساس نسبت جهانی محاسبه می‌شود.",
+      conv_mode_t2f: "🇮🇷 تومان به ارزهای خارجی",
+      conv_mode_f2t: "🌍 ارز خارجی به تومان",
+      conv_lbl_toman: "مبلغ به تومان:",
+      conv_lbl_fx_amount: "مبلغ ارز خارجی:",
+      conv_lbl_fx_select: "انتخاب ارز:",
+      conv_btn_record_tx: "➕ ثبت این مبلغ به عنوان تراکنش",
+      conv_rates_header: "جدول نرخ روز ارزها (قابل ویرایش به تومان)",
+      conv_btn_save_rates: "💾 ذخیره نرخ‌ها",
+      conv_btn_reset_rates: "🔄 بازنشانی",
+      goals_header: "🎯 پروژه‌ها، اهداف مالی و بودجه‌بندی",
+      goals_subtitle: "برای هر هدف یا پروژه (خرید، سفر، پس‌انداز یا بودجه ماهانه) یک کارت بسازید و مبالغ آن را مرحله‌به‌مرحله وارد کنید.",
+      btn_new_goal: "➕ ایجاد پروژه / هدف جدید",
+      goal_modal_title: "تعریف پروژه / هدف مالی جدید",
+      goal_lbl_title: "عنوان پروژه یا هدف:",
+      goal_ph_title: "مثلاً: خرید لپ‌تاپ جدید، سفر شمال، پس‌انداز اضطراری...",
+      goal_lbl_target: "مبلغ هدف / بودجه کل (تومان):",
+      goal_lbl_deadline: "تاریخ هدف یا مهلت (اختیاری):",
+      goal_lbl_icon: "نماد (آیکون):",
+      goal_lbl_notes: "توضیحات هدف:",
+      goal_add_entry_btn: "➕ افزودن مبلغ / داده",
+      goal_entries_title: "لیست مبالغ و داده‌های ثبت‌شده در این هدف:",
+      goal_entry_modal_title: "افزودن مبلغ / داده به هدف",
+      goal_entry_lbl_title: "شرح واریزی یا هزینه:",
+      goal_entry_ph_title: "مثلاً: پس‌انداز از حقوق مهر، پیش‌پرداخت اول...",
+      goal_entry_lbl_amount: "مبلغ (تومان):",
+      goal_progress_of: "از",
+      goal_remaining_lbl: "باقی‌مانده:",
+      goal_completed_lbl: "🎉 هدف تکمیل شد!",
+      goal_no_entries: "هنوز داده‌ای برای این هدف ثبت نشده است.",
+      analytics_header: "📊 گزارش تفکیکی هزینه‌ها و کارت‌ها",
+      analytics_by_cat: "تفکیک هزینه‌ها بر اساس دسته‌بندی",
+      analytics_by_nec: "نیازهای ضروری در برابر خواسته‌های غیرضروری",
+      analytics_by_acc: "موجودی و گردش کارت‌ها و کیف پول",
+      font_selector_title: "🔤 انتخاب فونت فارسی (Vazir / B Nazanin)",
+      font_vazir_nazanin: "ترکیبی (وزیر + بی نازنین)",
+      font_b_nazanin: "فونت بی نازنین (B Nazanin)",
+      font_vazir: "فونت وزیر (Vazir)",
+      settings_sync_title: "پشتیبان‌گیری و انتقال داده (آیفون ↔ ویندوز)",
+      settings_sync_desc: "فایل پشتیبان JSON شامل تراکنش‌ها، اهداف بودجه و نرخ ارزها کاملاً با نسخه دسکتاپ ویندوز سازگار است.",
+      btn_export_json: "💾 دانلود پشتیبان (JSON)",
+      btn_import_json: "📂 بازیابی فایل پشتیبان (JSON)",
+      btn_export_csv: "📊 خروجی اکسل (CSV)",
+      btn_reset_demo: "🔄 بارگذاری داده‌های نمونه",
+      btn_clear_all: "🗑️ پاک کردن همه داده‌ها",
+      ios_install_tip_title: "📲 نصب روی صفحه اصلی آیفون (iOS):",
+      ios_install_tip_desc: "در مرورگر Safari آیفون، دکمه Share را بزنید و گزینه Add to Home Screen را انتخاب کنید.",
+      toast_saved: "با موفقیت ذخیره شد ✓",
+      toast_deleted: "حذف شد",
+      confirm_delete: "آیا از حذف این مورد اطمینان دارید؟",
+      err_title: "لطفاً عنوان را وارد کنید.",
+      err_amount: "لطفاً مبلغ معتبری بزرگتر از صفر وارد کنید.",
+      security_title: "🔒 قفل امنیتی برنامه (PIN)",
+      security_desc: "برای محافظت از اطلاعات حسابداری روی آیفون یا مرورگر، یک رمز ۴ رقمی تعیین کنید.",
+      pin_placeholder: "رمز ۴ رقمی (مثلاً 1384)",
+      btn_set_pin: "فعال‌سازی / تغییر رمز",
+      btn_remove_pin: "غیرفعال کردن قفل",
+      lock_screen_title: "برنامه قفل است",
+      lock_screen_sub: "لطفاً رمز عبور خود را وارد کنید",
+      btn_unlock: "باز کردن قفل",
+      err_pin_invalid: "لطفاً یک رمز حداقل ۴ کاراکتری وارد کنید.",
+      err_pin_wrong: "رمز وارد شده اشتباه است!"
+    },
+    en: {
+      app_title: "Accounting Assistant",
+      app_subtitle: "Personal Finance • Main Currency: Toman",
+      tab_dashboard: "Dashboard",
+      tab_transactions: "Transactions",
+      tab_add: "Quick Add",
+      tab_converter: "Converter",
+      tab_goals: "Goals & Budget",
+      frame_toggle_iphone: "📱 Mobile Frame",
+      frame_toggle_full: "🖥️ Full Width",
+      hero_balance_label: "Total Net Balance",
+      kpi_income: "Total Income",
+      kpi_expense: "Total Purchases",
+      kpi_savings_rate: "Savings Rate",
+      kpi_tx_count: "Transactions",
+      btn_quick_expense: "➖ Add Purchase / Expense",
+      btn_quick_income: "➕ Add Income",
+      budget_title: "Goals & Projects Overall Progress",
+      budget_spent: "Total Saved/Allocated:",
+      budget_limit: "Total Goals Target:",
+      budget_remaining: "Remaining to Goals:",
+      budget_over: "Targets Reached!",
+      chart_cat_title: "Expenses by Category",
+      recent_tx_title: "Recent Transactions (Click title for details)",
+      view_all: "View All",
+      search_placeholder: "Search title, merchant, notes, or tags...",
+      filter_all: "All",
+      filter_expense: "Purchases",
+      filter_income: "Income",
+      filter_all_cats: "All Categories",
+      filter_all_accs: "All Accounts",
+      empty_tx: "No transactions match your filters.",
+      click_title_hint: "Click on any transaction title to expand full details",
+      modal_add_title: "New Transaction",
+      modal_edit_title: "Edit Transaction",
+      type_expense: "Purchase / Expense",
+      type_income: "Income",
+      lbl_title: "Item / Transaction Title",
+      ph_title: "e.g., Weekly Groceries, UI Project, Cafe...",
+      lbl_amount: "Amount in Toman",
+      ph_amount: "e.g., 250,000",
+      mul_k: "× 1,000",
+      mul_m: "× 1,000,000",
+      lbl_category: "Category",
+      lbl_account: "Payment Card / Account",
+      lbl_merchant: "Merchant / Store / Payer",
+      ph_merchant: "e.g., Digikala, Supermarket, Snapp, Client...",
+      lbl_date: "Date (Shamsi or Gregorian)",
+      btn_today: "Today",
+      lbl_necessity: "Priority / Necessity",
+      lbl_tags: "Tags (comma-separated)",
+      ph_tags: "e.g., monthly, home, subscription",
+      lbl_notes: "Details & Notes",
+      ph_notes: "Receipt number, item details, warranty info...",
+      btn_save: "Save",
+      btn_cancel: "Cancel",
+      btn_edit: "Edit",
+      btn_delete: "Delete",
+      conv_title: "Toman ↔ World Currency Converter",
+      conv_subtitle: "Instant conversion between Toman and USD, EUR, TRY, JPY, AED, GBP, CAD, CNY & Gold",
+      conv_live_btn: "🌐 Fetch Latest Live Market Rates (Free API)",
+      conv_live_fetching: "⏳ Fetching latest exchange rates from live API...",
+      conv_live_success: "✅ Latest exchange rates updated from live API!",
+      conv_live_err: "⚠️ Global cross-rates updated. You can also adjust the base USD/Toman rate below.",
+      conv_last_update: "Last Rate Update:",
+      conv_usd_base_lbl: "Base Open-Market USD Rate (Toman):",
+      conv_usd_base_hint: "Changing the USD rate automatically recalculates EUR, GBP, TRY, AED, JPY, CAD, CNY & Gold using live global ratios.",
+      conv_mode_t2f: "🇮🇷 Toman → Foreign Currencies",
+      conv_mode_f2t: "🌍 Foreign Currency → Toman",
+      conv_lbl_toman: "Amount in Toman:",
+      conv_lbl_fx_amount: "Foreign Currency Amount:",
+      conv_lbl_fx_select: "Select Currency:",
+      conv_btn_record_tx: "➕ Record as Transaction",
+      conv_rates_header: "Daily Exchange Rates Table (Editable in Toman)",
+      conv_btn_save_rates: "💾 Save Rates",
+      conv_btn_reset_rates: "🔄 Reset Defaults",
+      goals_header: "🎯 Budget Projects & Financial Goals",
+      goals_subtitle: "Create specific projects or goals (laptop purchase, trip, emergency fund, monthly budget) and add entries/contributions to track them.",
+      btn_new_goal: "➕ Create New Project / Goal",
+      goal_modal_title: "Create New Budget Goal / Project",
+      goal_lbl_title: "Project / Goal Title:",
+      goal_ph_title: "e.g., Buy New Laptop, Trip to North, Emergency Fund...",
+      goal_lbl_target: "Target Budget / Goal Amount (Toman):",
+      goal_lbl_deadline: "Target Date / Deadline (optional):",
+      goal_lbl_icon: "Icon:",
+      goal_lbl_notes: "Goal Description / Notes:",
+      goal_add_entry_btn: "➕ Add Data / Amount",
+      goal_entries_title: "Recorded Entries & Contributions for this Goal:",
+      goal_entry_modal_title: "Add Amount / Data to Goal",
+      goal_entry_lbl_title: "Entry Description:",
+      goal_entry_ph_title: "e.g., First deposit from salary, Initial payment...",
+      goal_entry_lbl_amount: "Amount (Toman):",
+      goal_progress_of: "of",
+      goal_remaining_lbl: "Remaining:",
+      goal_completed_lbl: "🎉 Goal Completed!",
+      goal_no_entries: "No entries added to this goal yet.",
+      analytics_header: "📊 Spending & Account Analytics",
+      analytics_by_cat: "Spending Breakdown by Category",
+      analytics_by_nec: "Essential Needs vs. Optional Wants",
+      analytics_by_acc: "Account & Bank Card Balances",
+      font_selector_title: "🔤 Persian Typography (Vazir / B Nazanin)",
+      font_vazir_nazanin: "Combined (Vazir + B Nazanin)",
+      font_b_nazanin: "B Nazanin Font",
+      font_vazir: "Vazir Font",
+      settings_sync_title: "Backup & Data Sync (iPhone ↔ Windows Desktop)",
+      settings_sync_desc: "JSON backups (transactions, budget goals & currency rates) are 100% compatible with the Windows Desktop app.",
+      btn_export_json: "💾 Export Backup (JSON)",
+      btn_import_json: "📂 Import Backup (JSON)",
+      btn_export_csv: "📊 Export Excel (CSV)",
+      btn_reset_demo: "🔄 Restore Demo Data",
+      btn_clear_all: "🗑️ Clear All Data",
+      ios_install_tip_title: "📲 Install on iPhone Home Screen (iOS):",
+      ios_install_tip_desc: "In iPhone Safari, tap Share and select 'Add to Home Screen' for a full-screen offline experience.",
+      toast_saved: "Saved successfully ✓",
+      toast_deleted: "Deleted",
+      confirm_delete: "Are you sure you want to delete this item?",
+      err_title: "Please enter a title.",
+      err_amount: "Please enter a valid amount greater than zero.",
+      security_title: "🔒 App Passcode Lock (PIN)",
+      security_desc: "Protect your personal accounting view on iPhone or browser with a custom PIN code.",
+      pin_placeholder: "Enter 4+ digit PIN (e.g. 1384)",
+      btn_set_pin: "Enable / Update PIN",
+      btn_remove_pin: "Disable Lock",
+      lock_screen_title: "App Locked",
+      lock_screen_sub: "Enter your PIN passcode to continue",
+      btn_unlock: "Unlock App",
+      err_pin_invalid: "Please enter a PIN of at least 4 characters.",
+      err_pin_wrong: "Incorrect PIN passcode!"
+    }
+  };
+
+  const PERSIAN_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+
+  function toPersianDigits(str) {
+    return String(str).replace(/\d/g, (d) => PERSIAN_DIGITS[Number(d)]);
+  }
+
+  function toEnglishDigits(str) {
+    return String(str)
+      .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+      .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+  }
+
+  function gregorianToJalali(gy, gm, gd) {
+    const g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+    let jy = gy > 1600 ? 979 : 0;
+    gy -= gy > 1600 ? 1600 : 621;
+    const gy2 = gm > 2 ? gy + 1 : gy;
+    let days =
+      365 * gy +
+      Math.floor((gy2 + 3) / 4) -
+      Math.floor((gy2 + 99) / 100) +
+      Math.floor((gy2 + 399) / 400) -
+      80 +
+      gd +
+      g_d_m[gm - 1];
+    jy += 33 * Math.floor(days / 12053);
+    days %= 12053;
+    jy += 4 * Math.floor(days / 1461);
+    days %= 1461;
+    if (days > 365) {
+      jy += Math.floor((days - 1) / 365);
+      days = (days - 1) % 365;
+    }
+    const jm = days < 186 ? 1 + Math.floor(days / 31) : 7 + Math.floor((days - 186) / 30);
+    const jd = 1 + (days < 186 ? days % 31 : (days - 186) % 30);
+    return [jy, jm, jd];
+  }
+
+  function jalaliToGregorian(jy, jm, jd) {
+    jy += 1595;
+    let days =
+      -355668 +
+      365 * jy +
+      Math.floor(jy / 33) * 8 +
+      Math.floor(((jy % 33) + 3) / 4) +
+      jd +
+      (jm < 7 ? (jm - 1) * 31 : (jm - 7) * 30 + 186);
+    let gy = 400 * Math.floor(days / 146097);
+    days %= 146097;
+    if (days > 36524) {
+      days--;
+      gy += 100 * Math.floor(days / 36524);
+      days %= 36524;
+      if (days >= 365) days++;
+    }
+    gy += 4 * Math.floor(days / 1461);
+    days %= 1461;
+    if (days > 365) {
+      gy += Math.floor((days - 1) / 365);
+      days = (days - 1) % 365;
+    }
+    let gd = days + 1;
+    const isLeap = (gy % 4 === 0 && gy % 100 !== 0) || gy % 400 === 0;
+    const sal_a = [0, 31, isLeap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let gm = 0;
+    while (gm < 13 && gd > sal_a[gm]) {
+      gd -= sal_a[gm];
+      gm++;
+    }
+    return [gy, gm, gd];
+  }
+
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function todayJalaliStr() {
+    const now = new Date();
+    const [jy, jm, jd] = gregorianToJalali(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    return `${jy}/${pad2(jm)}/${pad2(jd)}`;
+  }
+
+  function parseDateInput(dateStr) {
+    const clean = toEnglishDigits(String(dateStr || "").trim()).replace(/-/g, "/");
+    const parts = clean.split("/").map((p) => parseInt(p, 10)).filter((n) => !isNaN(n));
+    if (parts.length === 3) {
+      const [y, m, d] = parts;
+      if (y >= 1300 && y <= 1550) {
+        const [gy, gm, gd] = jalaliToGregorian(y, m, d);
+        return {
+          iso_date: `${gy}-${pad2(gm)}-${pad2(gd)}`,
+          jalali_date: `${y}/${pad2(m)}/${pad2(d)}`
+        };
+      } else if (y >= 1900 && y <= 2200) {
+        const [jy, jm, jd] = gregorianToJalali(y, m, d);
+        return {
+          iso_date: `${y}-${pad2(m)}-${pad2(d)}`,
+          jalali_date: `${jy}/${pad2(jm)}/${pad2(jd)}`
+        };
+      }
+    }
+    const now = new Date();
+    const [jy, jm, jd] = gregorianToJalali(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    return {
+      iso_date: `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`,
+      jalali_date: `${jy}/${pad2(jm)}/${pad2(jd)}`
+    };
+  }
+
+  function formatDateDisplay(isoDate, jalaliDate, lang = "fa") {
+    const jStr = jalaliDate || parseDateInput(isoDate).jalali_date;
+    if (lang === "fa") {
+      const parts = toEnglishDigits(jStr).split("/").map((x) => parseInt(x, 10));
+      if (parts.length === 3 && parts[1] >= 1 && parts[1] <= 12) {
+        return toPersianDigits(`${parts[2]} ${JALALI_MONTHS_FA[parts[1]]} ${parts[0]}`);
+      }
+      return toPersianDigits(jStr);
+    }
+    return `${isoDate || ""} (${jStr})`;
+  }
+
+  function formatNumber(amount, lang = "fa", decimals = 0) {
+    const num = Number(amount) || 0;
+    const formatted = num.toLocaleString("en-US", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: decimals
+    });
+    return lang === "fa" ? toPersianDigits(formatted) : formatted;
+  }
+
+  function formatToman(amount, lang = "fa", withUnit = true) {
+    const s = formatNumber(Math.round(Number(amount) || 0), lang, 0);
+    if (!withUnit) return s;
+    return lang === "fa" ? `${s} تومان` : `${s} Toman`;
+  }
+
+  const FA_ONES = ["", "یک", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه"];
+  const FA_TEENS = ["ده", "یازده", "دوازده", "سیزده", "چهارده", "پانزده", "شانزده", "هفده", "هجده", "نوزده"];
+  const FA_TENS = ["", "ده", "بیست", "سی", "چهل", "پنجاه", "شصت", "هفتاد", "هشتاد", "نود"];
+  const FA_HUNDREDS = ["", "صد", "دویست", "سیصد", "چهارصد", "پانصد", "ششصد", "هفتصد", "هشتصد", "نهصد"];
+  const FA_SCALES = ["", "هزار", "میلیون", "میلیارد", "تریلیون"];
+
+  function threeDigitsToFa(n) {
+    if (n === 0) return "";
+    const parts = [];
+    const h = Math.floor(n / 100);
+    const rem = n % 100;
+    if (h > 0) parts.push(FA_HUNDREDS[h]);
+    if (rem >= 10 && rem <= 19) {
+      parts.push(FA_TEENS[rem - 10]);
+    } else {
+      const t = Math.floor(rem / 10);
+      const o = rem % 10;
+      if (t > 0) parts.push(FA_TENS[t]);
+      if (o > 0) parts.push(FA_ONES[o]);
+    }
+    return parts.join(" و ");
+  }
+
+  function tomanToWords(amount, lang = "fa") {
+    const n = Math.round(Math.abs(Number(amount) || 0));
+    if (n === 0) return "";
+    if (lang === "fa") {
+      const chunks = [];
+      let temp = n;
+      let scaleIdx = 0;
+      while (temp > 0 && scaleIdx < FA_SCALES.length) {
+        const chunk = temp % 1000;
+        if (chunk > 0) {
+          const w = threeDigitsToFa(chunk);
+          const sc = FA_SCALES[scaleIdx];
+          chunks.unshift(`${w} ${sc}`.trim());
+        }
+        temp = Math.floor(temp / 1000);
+        scaleIdx++;
+      }
+      const rialStr = toPersianDigits((n * 10).toLocaleString("en-US"));
+      return `${chunks.join(" و ")} تومان (معادل ${rialStr} ریال)`;
+    } else {
+      const scales = [
+        [1e12, "Trillion"],
+        [1e9, "Billion"],
+        [1e6, "Million"],
+        [1e3, "Thousand"],
+        [1, ""]
+      ];
+      const parts = [];
+      let rem = n;
+      for (const [val, label] of scales) {
+        if (rem >= val) {
+          const cnt = Math.floor(rem / val);
+          rem %= val;
+          parts.push(`${cnt.toLocaleString("en-US")} ${label}`.trim());
+        }
+      }
+      return `${parts.join(", ")} Toman (${(n * 10).toLocaleString("en-US")} Rial)`;
+    }
+  }
+
+  function tr(key, lang = "fa") {
+    const d = DICT[lang] || DICT.fa;
+    return d[key] || DICT.en[key] || key;
+  }
+
+  function getCategoryMeta(catId) {
+    return (
+      CATEGORIES.find((c) => c.id === catId) || {
+        id: catId,
+        type: "expense",
+        icon: "📌",
+        color: "#64748B",
+        fa: catId,
+        en: catId
+      }
+    );
+  }
+
+  function getAccountMeta(accId) {
+    return (
+      ACCOUNTS.find((a) => a.id === accId) || {
+        id: accId,
+        icon: "💳",
+        fa: accId,
+        en: accId
+      }
+    );
+  }
+
+  function getNecessityMeta(necId) {
+    return NECESSITY_LEVELS.find((n) => n.id === necId) || NECESSITY_LEVELS[0];
+  }
+
+  return {
+    CATEGORIES,
+    ACCOUNTS,
+    NECESSITY_LEVELS,
+    DEFAULT_CURRENCIES,
+    tr,
+    toPersianDigits,
+    toEnglishDigits,
+    todayJalaliStr,
+    parseDateInput,
+    formatDateDisplay,
+    formatNumber,
+    formatToman,
+    tomanToWords,
+    getCategoryMeta,
+    getAccountMeta,
+    getNecessityMeta
+  };
+})();
