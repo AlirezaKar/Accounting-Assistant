@@ -2089,7 +2089,7 @@
   }
 
   // --- Initialization ---
-  document.addEventListener("DOMContentLoaded", () => {
+  function initApp() {
     document.getElementById("btnLangToggle").addEventListener("click", () => {
       const next = getLang() === "fa" ? "en" : "fa";
       Store.updateSetting("language", next);
@@ -2181,5 +2181,11 @@
       const el = document.getElementById("liveDynamicDateBanner");
       if (el) el.textContent = getDynamicTodayBanner(getLang());
     }, 20000);
-  });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initApp);
+  } else {
+    initApp();
+  }
 })();

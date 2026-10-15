@@ -307,7 +307,8 @@ window.AppStore = (() => {
     };
   }
 
-  let state = loadState();
+  let state = null;
+  state = loadState();
   window.AppI18n.syncCmsLists(state.cms_items);
 
   function loadState() {
