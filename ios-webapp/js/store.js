@@ -311,6 +311,11 @@ window.AppStore = (() => {
   state = loadState();
   window.AppI18n.syncCmsLists(state.cms_items);
 
+  // Request persistent on-device storage so mobile browsers never auto-clear user data
+  if (typeof navigator !== "undefined" && navigator.storage && navigator.storage.persist) {
+    navigator.storage.persist().catch(() => {});
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
