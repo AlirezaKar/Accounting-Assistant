@@ -1,9 +1,10 @@
 """
-Settings, Appearance, Persian Font Selector (Vazir / B Nazanin)
-& Cross-Device Backup/Restore Page for the PySide6 Windows Desktop App.
+Settings, Appearance, Persian Font Selector (Vazir / B Nazanin),
+Dynamic Data & Date Updater, and Cross-Device Backup/Restore Page
+for the PySide6 Windows Desktop App.
 """
 
-from typing import Callable
+from typing import Callable, Optional
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -17,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.i18n import tr
+from core.jalali import get_dynamic_today_banner
 
 
 class SettingsPage(QWidget):
@@ -30,9 +32,14 @@ class SettingsPage(QWidget):
         on_export_csv: Callable[[], None],
         on_reset_demo: Callable[[], None],
         on_clear_all: Callable[[], None],
+        on_update_data: Optional[Callable[[], None]] = None,
+        on_open_cms: Optional[Callable[[], None]] = None,
         parent=None,
     ):
         super().__init__(parent)
+        self.setObjectName("PageContainer")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+
         self.on_toggle_lang = on_toggle_lang
         self.on_toggle_theme = on_toggle_theme
         self.on_change_font = on_change_font
@@ -41,6 +48,8 @@ class SettingsPage(QWidget):
         self.on_export_csv = on_export_csv
         self.on_reset_demo = on_reset_demo
         self.on_clear_all = on_clear_all
+        self.on_update_data = on_update_data
+        self.on_open_cms = on_open_cms
         self._updating = False
         self._build_ui()
 
@@ -53,16 +62,23 @@ class SettingsPage(QWidget):
         self.lbl_title.setObjectName("PageTitle")
         root.addWidget(self.lbl_title)
 
-        # Appearance & Persian Font Card
+        # 1. Appearance & Persian Font Card
         app_card = QFrame()
         app_card.setObjectName("Card")
         app_lay = QVBoxLayout(app_card)
         app_lay.setContentsMargins(20, 18, 20, 18)
         app_lay.setSpacing(14)
 
+        header_row = QHBoxLayout()
         self.lbl_appearance = QLabel()
         self.lbl_appearance.setObjectName("SectionHeader")
-        app_lay.addWidget(self.lbl_appearance)
+        header_row.addWidget(self.lbl_appearance)
+        header_row.addStretch()
+
+        self.lbl_current_theme = QLabel()
+        self.lbl_current_theme.setObjectName("WordsPreview")
+        header_row.addWidget(self.lbl_current_theme)
+        app_lay.addLayout(header_row)
 
         btn_row = QHBoxLayout()
         self.btn_lang = QPushButton()
@@ -84,7 +100,48 @@ class SettingsPage(QWidget):
         app_lay.addLayout(btn_row)
         root.addWidget(app_card)
 
-        # Backup & Cross-Device Sync Card (Windows <-> iPhone iOS Web App)
+        # 2. Dynamic Data & Date Update Card
+        update_card = QFrame()
+        update_card.setObjectName("Card")
+        update_lay = QVBoxLayout(update_card)
+        update_lay.setContentsMargins(20, 18, 20, 18)
+        update_lay.setSpacing(12)
+
+        self.lbl_update_title = QLabel()
+        self.lbl_update_title.setObjectName("SectionHeader")
+        update_lay.addWidget(self.lbl_update_title)
+
+        self.lbl_update_desc = QLabel()
+        self.lbl_update_desc.setObjectName("PageSubtitle")
+        self.lbl_update_desc.setWordWrap(True)
+        update_lay.addWidget(self.lbl_update_desc)
+
+        self.lbl_dynamic_date_status = QLabel()
+        self.lbl_dynamic_date_status.setObjectName("WordsPreview")
+        self.lbl_dynamic_date_status.setWordWrap(True)
+        update_lay.addWidget(self.lbl_dynamic_date_status)
+
+        update_btns = QHBoxLayout()
+        self.btn_update_data = QPushButton()
+        self.btn_update_data.setObjectName("IncomeButton")
+        self.btn_update_data.setCursor(Qt.PointingHandCursor)
+        if self.on_update_data:
+            self.btn_update_data.clicked.connect(self.on_update_data)
+        update_btns.addWidget(self.btn_update_data)
+
+        if self.on_open_cms is not None:
+            self.btn_open_cms = QPushButton()
+            self.btn_open_cms.setCursor(Qt.PointingHandCursor)
+            self.btn_open_cms.clicked.connect(self.on_open_cms)
+            update_btns.addWidget(self.btn_open_cms)
+        else:
+            self.btn_open_cms = None
+
+        update_btns.addStretch()
+        update_lay.addLayout(update_btns)
+        root.addWidget(update_card)
+
+        # 3. Backup & Cross-Device Sync Card (Windows <-> iPhone iOS Web App)
         sync_card = QFrame()
         sync_card.setObjectName("Card")
         sync_lay = QVBoxLayout(sync_card)
@@ -121,7 +178,7 @@ class SettingsPage(QWidget):
         sync_lay.addLayout(sync_btns)
         root.addWidget(sync_card)
 
-        # Database Maintenance Card
+        # 4. Database Maintenance Card
         maint_card = QFrame()
         maint_card.setObjectName("Card")
         maint_lay = QHBoxLayout(maint_card)
@@ -149,10 +206,21 @@ class SettingsPage(QWidget):
             if val:
                 self.on_change_font(val)
 
-    def refresh_labels(self, lang: str, theme: str, font_choice: str = "vazir_nazanin") -> None:
+    def refresh_labels(
+        self,
+        lang: str,
+        theme: str,
+        font_choice: str = "vazir_nazanin",
+        last_update: str = "",
+    ) -> None:
         self._updating = True
         self.lbl_title.setText(tr("settings_title", lang))
         self.lbl_appearance.setText(tr("settings_appearance", lang))
+        self.lbl_current_theme.setText(
+            tr("lbl_current_theme_dark", lang)
+            if theme == "dark"
+            else tr("lbl_current_theme_light", lang)
+        )
         self.btn_lang.setText(tr("btn_lang", lang))
         self.btn_theme.setText(
             tr("btn_theme_light", lang) if theme == "dark" else tr("btn_theme_dark", lang)
@@ -165,6 +233,20 @@ class SettingsPage(QWidget):
         idx = self.font_combo.findData(font_choice)
         if idx >= 0:
             self.font_combo.setCurrentIndex(idx)
+
+        self.lbl_update_title.setText(tr("settings_update_card_title", lang))
+        self.lbl_update_desc.setText(tr("settings_update_card_desc", lang))
+        today_banner = get_dynamic_today_banner(lang, include_time=True)
+        if last_update:
+            self.lbl_dynamic_date_status.setText(
+                f"{today_banner}   |   {tr('lbl_last_updated', lang)} {last_update}"
+            )
+        else:
+            self.lbl_dynamic_date_status.setText(today_banner)
+
+        self.btn_update_data.setText(tr("btn_update_data", lang))
+        if self.btn_open_cms is not None:
+            self.btn_open_cms.setText(tr("nav_cms", lang))
 
         self.lbl_sync_title.setText(tr("settings_data_sync", lang))
         self.lbl_sync_desc.setText(tr("settings_data_desc", lang))

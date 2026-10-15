@@ -249,6 +249,8 @@ class AnalyticsPage(QWidget):
         parent=None,
     ):
         super().__init__(parent)
+        self.setObjectName("PageContainer")
+        self.setAttribute(Qt.WA_StyledBackground, True)
         self.on_save_goal = on_save_goal
         self.on_delete_goal = on_delete_goal
         self.on_add_goal_entry = on_add_goal_entry
@@ -284,6 +286,7 @@ class AnalyticsPage(QWidget):
 
         # Dynamic Goals Container
         self.goals_container = QWidget()
+        self.goals_container.setObjectName("TransparentContainer")
         self.goals_layout = QVBoxLayout(self.goals_container)
         self.goals_layout.setContentsMargins(0, 0, 0, 0)
         self.goals_layout.setSpacing(14)

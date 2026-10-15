@@ -1,11 +1,13 @@
 """
 Bilingual (Persian 'fa' & English 'en') translations, categories,
-accounts, necessity levels, and currency definitions for the Windows Desktop App.
+accounts, necessity levels, custom CMS data, and currency definitions
+for the Windows Desktop App.
 """
 
-from typing import Dict, Any, List
+import copy
+from typing import Any, Dict, List
 
-CATEGORIES: List[Dict[str, Any]] = [
+DEFAULT_CATEGORIES: List[Dict[str, Any]] = [
     # Expense / Purchase Categories
     {"id": "groceries", "type": "expense", "icon": "🛒", "color": "#10B981", "fa": "خوراک و سوپرمارکت", "en": "Groceries & Supermarket"},
     {"id": "restaurant", "type": "expense", "icon": "🍔", "color": "#F59E0B", "fa": "رستوران و کافه", "en": "Restaurant & Cafe"},
@@ -26,18 +28,70 @@ CATEGORIES: List[Dict[str, Any]] = [
     {"id": "other_income", "type": "income", "icon": "✨", "color": "#14B8A6", "fa": "سایر درآمدها", "en": "Other Income"},
 ]
 
-ACCOUNTS: List[Dict[str, str]] = [
-    {"id": "main_card", "icon": "💳", "fa": "کارت بانکی اصلی", "en": "Main Bank Card"},
-    {"id": "savings_card", "icon": "🏦", "fa": "کارت پس‌انداز", "en": "Savings Account"},
-    {"id": "cash_wallet", "icon": "💵", "fa": "کیف پول / نقدی", "en": "Cash Wallet"},
-    {"id": "secondary_card", "icon": "💳", "fa": "کارت بانکی دوم", "en": "Secondary Card"},
-    {"id": "crypto_forex", "icon": "🌍", "fa": "حساب ارزی / طلا", "en": "FX / Gold Wallet"},
+DEFAULT_ACCOUNTS: List[Dict[str, str]] = [
+    {"id": "main_card", "icon": "💳", "color": "#6366F1", "fa": "کارت بانکی اصلی", "en": "Main Bank Card"},
+    {"id": "savings_card", "icon": "🏦", "color": "#10B981", "fa": "کارت پس‌انداز", "en": "Savings Account"},
+    {"id": "cash_wallet", "icon": "💵", "color": "#F59E0B", "fa": "کیف پول / نقدی", "en": "Cash Wallet"},
+    {"id": "secondary_card", "icon": "💳", "color": "#3B82F6", "fa": "کارت بانکی دوم", "en": "Secondary Card"},
+    {"id": "crypto_forex", "icon": "🌍", "color": "#8B5CF6", "fa": "حساب ارزی / طلا", "en": "FX / Gold Wallet"},
 ]
 
-NECESSITY_LEVELS: List[Dict[str, str]] = [
-    {"id": "essential", "color": "#10B981", "fa": "ضروری (نیاز اصلی)", "en": "Essential (Need)"},
-    {"id": "optional", "color": "#F59E0B", "fa": "غیرضروری (خواسته/تفریحی)", "en": "Optional (Want)"},
-    {"id": "savings", "color": "#6366F1", "fa": "پس‌انداز / سرمایه‌گذاری", "en": "Savings / Investment"},
+DEFAULT_NECESSITY_LEVELS: List[Dict[str, str]] = [
+    {"id": "essential", "icon": "✅", "color": "#10B981", "fa": "ضروری (نیاز اصلی)", "en": "Essential (Need)"},
+    {"id": "optional", "icon": "🎯", "color": "#F59E0B", "fa": "غیرضروری (خواسته/تفریحی)", "en": "Optional (Want)"},
+    {"id": "savings", "icon": "💎", "color": "#6366F1", "fa": "پس‌انداز / سرمایه‌گذاری", "en": "Savings / Investment"},
+]
+
+DEFAULT_MERCHANTS: List[Dict[str, str]] = [
+    {"id": "digikala", "icon": "🛍️", "color": "#EF4444", "fa": "دیجی‌کالا", "en": "Digikala"},
+    {"id": "hyperstar", "icon": "🛒", "color": "#10B981", "fa": "هایپراستار / سوپرمارکت", "en": "Hyperstar / Supermarket"},
+    {"id": "snapp", "icon": "🚕", "color": "#3B82F6", "fa": "اسنپ / تپسی", "en": "Snapp / Ride"},
+    {"id": "cafe_rest", "icon": "☕", "color": "#F59E0B", "fa": "کافه و رستوران", "en": "Cafe & Restaurant"},
+    {"id": "employer", "icon": "🏢", "color": "#6366F1", "fa": "کارفرما / شرکت", "en": "Employer / Client"},
+]
+
+DEFAULT_TAGS: List[Dict[str, str]] = [
+    {"id": "tag_monthly", "icon": "📅", "color": "#6366F1", "fa": "ماهانه", "en": "monthly"},
+    {"id": "tag_home", "icon": "🏠", "color": "#10B981", "fa": "خانه", "en": "home"},
+    {"id": "tag_work", "icon": "💼", "color": "#3B82F6", "fa": "کاری", "en": "work"},
+    {"id": "tag_installment", "icon": "🏦", "color": "#F97316", "fa": "قسط", "en": "installment"},
+    {"id": "tag_urgent", "icon": "⚡", "color": "#EF4444", "fa": "فوری", "en": "urgent"},
+]
+
+DEFAULT_QUICK_TITLES: List[Dict[str, str]] = [
+    {"id": "title_groceries", "icon": "🛒", "color": "#10B981", "fa": "خرید هفتگی سوپرمارکت", "en": "Weekly Groceries"},
+    {"id": "title_rent", "icon": "🏠", "color": "#6366F1", "fa": "اجاره خانه و شارژ ساختمان", "en": "Monthly Rent & Bills"},
+    {"id": "title_taxi", "icon": "🚕", "color": "#3B82F6", "fa": "هزینه تردد و بنزین", "en": "Transport & Fuel"},
+    {"id": "title_salary", "icon": "💼", "color": "#10B981", "fa": "حقوق و دستمزد ماهانه", "en": "Monthly Salary"},
+]
+
+# Active runtime lists (mutated in-place by sync_cms_lists so all UI modules stay synced)
+CATEGORIES: List[Dict[str, Any]] = copy.deepcopy(DEFAULT_CATEGORIES)
+ACCOUNTS: List[Dict[str, str]] = copy.deepcopy(DEFAULT_ACCOUNTS)
+NECESSITY_LEVELS: List[Dict[str, str]] = copy.deepcopy(DEFAULT_NECESSITY_LEVELS)
+CUSTOM_MERCHANTS: List[Dict[str, str]] = copy.deepcopy(DEFAULT_MERCHANTS)
+CUSTOM_TAGS: List[Dict[str, str]] = copy.deepcopy(DEFAULT_TAGS)
+CUSTOM_TITLES: List[Dict[str, str]] = copy.deepcopy(DEFAULT_QUICK_TITLES)
+
+CMS_ICON_CHOICES: List[str] = [
+    "",
+    "🛒", "🍔", "☕", "🚕", "🚗", "⛽", "🏠", "🛍️", "💊", "🏥",
+    "🎬", "🎮", "🏦", "📚", "🎓", "📦", "💼", "💻", "📈", "🏷️",
+    "🎁", "✨", "💳", "💵", "🌍", "🪙", "🎯", "✈️", "💍", "🛡️",
+    "📱", "🔧", "🐾", "🏋️", "🎨", "⚡", "🧾", "🏢", "✅", "📌",
+]
+
+CMS_COLOR_CHOICES: List[Dict[str, str]] = [
+    {"hex": "#10B981", "fa": "سبز زمردی (#10B981)", "en": "Emerald (#10B981)"},
+    {"hex": "#6366F1", "fa": "نیلی / بنفش (#6366F1)", "en": "Indigo (#6366F1)"},
+    {"hex": "#3B82F6", "fa": "آبی (#3B82F6)", "en": "Blue (#3B82F6)"},
+    {"hex": "#F59E0B", "fa": "نارنجی طلایی (#F59E0B)", "en": "Amber (#F59E0B)"},
+    {"hex": "#EF4444", "fa": "قرمز (#EF4444)", "en": "Red (#EF4444)"},
+    {"hex": "#EC4899", "fa": "صورتی (#EC4899)", "en": "Pink (#EC4899)"},
+    {"hex": "#8B5CF6", "fa": "بنفش (#8B5CF6)", "en": "Purple (#8B5CF6)"},
+    {"hex": "#14B8A6", "fa": "فیروزه‌ای (#14B8A6)", "en": "Teal (#14B8A6)"},
+    {"hex": "#F97316", "fa": "نارنجی تند (#F97316)", "en": "Orange (#F97316)"},
+    {"hex": "#64748B", "fa": "خاکستری (#64748B)", "en": "Slate (#64748B)"},
 ]
 
 DEFAULT_CURRENCIES: List[Dict[str, Any]] = [
@@ -60,11 +114,14 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "nav_transactions": "🧾  تراکنش‌ها (خرید و درآمد)",
         "nav_converter": "💱  مبدل ارز و طلا",
         "nav_analytics": "🎯  اهداف، بودجه و گزارش‌ها",
+        "nav_cms": "🗂️  مدیریت دسته‌بندی و داده‌ها (CMS)",
         "nav_settings": "⚙️  تنظیمات و پشتیبان‌گیری",
         "btn_add_expense": "➖ ثبت خرید / هزینه",
         "btn_add_income": "➕ ثبت درآمد جدید",
-        "btn_theme_dark": "🌙 حالت تیره",
-        "btn_theme_light": "☀️ حالت روشن",
+        "btn_theme_dark": "🌙 تغییر به حالت تیره (Dark)",
+        "btn_theme_light": "☀️ تغییر به حالت روشن (Light)",
+        "lbl_current_theme_dark": "تم فعلی: حالت تیره 🌙",
+        "lbl_current_theme_light": "تم فعلی: حالت روشن ☀️",
         "btn_lang": "🌐 English",
         "kpi_balance": "موجودی خالص کل",
         "kpi_income": "کل درآمدها",
@@ -72,10 +129,26 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "kpi_savings_rate": "نرخ پس‌انداز",
         "kpi_tx_count": "تعداد تراکنش‌ها",
         "budget_title": "وضعیت کلی پروژه‌ها و اهداف مالی",
-        "budget_spent": "جمع مبالغ اختصاص‌یافته به اهداف:",
-        "budget_limit": "جمع کل اهداف تعریف‌شده:",
-        "budget_remaining": "باقی‌مانده تا تکمیل اهداف:",
-        "budget_over": "اهداف تکمیل شد!",
+        "budget_spent": "جمع مبالغ اختصاص‌یافته:",
+        "budget_limit": "مبلغ هدف:",
+        "budget_remaining": "باقی‌مانده تا تکمیل هدف:",
+        "budget_over": "هدف تکمیل شد! 🎉",
+        "dash_customize_btn": "⚙️ سفارشی‌سازی داشبورد",
+        "dash_customize_title": "⚙️ سفارشی‌سازی صفحه داشبورد (Overview)",
+        "dash_select_goal_lbl": "هدف بودجه نمایشی در داشبورد:",
+        "dash_all_goals_opt": "🎯 همه اهداف مالی (مجموع کل پروژه‌ها)",
+        "dash_show_kpis": "نمایش کارت‌های شاخص کلیدی (موجودی، درآمد، هزینه، نرخ پس‌انداز)",
+        "dash_show_budget": "نمایش کارت پیشرفت هدف بودجه انتخابی",
+        "dash_show_charts": "نمایش نمودارهای دایره‌ای دسته‌بندی و جریان نقدی",
+        "dash_show_recent": "نمایش جدول آخرین تراکنش‌ها",
+        "dash_recent_limit": "تعداد آخرین تراکنش‌های نمایشی:",
+        "dash_btn_add_goal_entry": "➕ افزودن مبلغ به هدف",
+        "btn_update_data": "🔄 بروزرسانی داده‌ها و تاریخ روز",
+        "btn_quick_refresh": "🔄 بروزرسانی تاریخ و آمار",
+        "settings_update_card_title": "بروزرسانی پویا (Dynamic) داده‌ها، آمار داشبورد و تاریخ روز",
+        "settings_update_card_desc": "با زدن دکمه زیر، تاریخ روز (شمسی و میلادی)، آمار داشبورد، دسته‌بندی‌ها و داده‌های تراکنش‌ها به صورت آنی همگام‌سازی و بروزرسانی می‌شوند.",
+        "msg_data_updated": "تمام داده‌ها، آمار صفحه داشبورد و تاریخ روز با موفقیت بروزرسانی شدند!",
+        "lbl_last_updated": "آخرین بروزرسانی:",
         "chart_category_title": "سهم دسته‌بندی‌های هزینه",
         "chart_cashflow_title": "مقایسه درآمد و هزینه",
         "recent_transactions": "آخرین تراکنش‌ها (برای مشاهده جزئیات روی عنوان کلیک کنید)",
@@ -107,17 +180,20 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "lbl_type": "نوع تراکنش:",
         "lbl_title": "عنوان خرید یا درآمد:",
         "ph_title": "مثلاً: خرید هفتگی سوپرمارکت، پروژه طراحی، کافه...",
+        "lbl_quick_title_pick": "انتخاب از عنوان‌های آماده:",
         "lbl_amount": "مبلغ به تومان:",
         "ph_amount": "مثلاً: 250000",
         "lbl_category": "دسته‌بندی:",
+        "btn_quick_add_cat": "➕ دسته جدید",
         "lbl_account": "کارت / روش پرداخت:",
         "lbl_merchant": "فروشنده / محل خرید / واریزکننده:",
-        "ph_merchant": "مثلاً: دیجی‌کالا، هایپراستار، اسنپ، کارفرما...",
+        "ph_merchant": "انتخاب از لیست یا تایپ نام فروشنده (دیجی‌کالا، اسنپ...)",
         "lbl_date": "تاریخ (شمسی یا میلادی):",
         "btn_today": "امروز",
         "lbl_necessity": "نوع نیاز / اولویت:",
         "lbl_tags": "برچسب‌ها (با کاما جدا کنید):",
         "ph_tags": "مثلاً: ماهانه, خانه, قسط",
+        "lbl_quick_tag_pick": "افزودن برچسب آماده:",
         "lbl_notes": "توضیحات و جزئیات تکمیلی:",
         "ph_notes": "شماره فاکتور، جزئیات اقلام خریداری شده، گارانتی و...",
         "btn_save": "ذخیره",
@@ -158,13 +234,44 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "analytics_by_cat": "تفکیک هزینه‌ها بر اساس دسته‌بندی",
         "analytics_by_necessity": "تفکیک هزینه‌ها بر اساس ضرورت (نیاز اصلی در برابر خواسته‌ها)",
         "analytics_by_account": "گردش حساب‌ها و کارت‌های بانکی",
+        # CMS Page Translations
+        "cms_title": "🗂️ مدیریت دسته‌بندی‌ها و داده‌های سفارشی (CMS)",
+        "cms_subtitle": "افزودن، ویرایش و مدیریت دسته‌بندی‌ها (خرید و درآمد)، کارت‌های بانکی، اولویت‌ها، فروشندگان، برچسب‌ها و عنوان‌های آماده برای صفحه ثبت تراکنش",
+        "cms_add_header": "➕ افزودن دسته‌بندی یا داده سفارشی جدید",
+        "cms_edit_header": "✏️ ویرایش آیتم انتخاب‌شده",
+        "cms_lbl_group": "بخش / نوع داده:",
+        "cms_lbl_name_fa": "عنوان (فارسی / اصلی):",
+        "cms_ph_name_fa": "مثلاً: کافی‌شاپ، تعمیرات خودرو، بانک سامان، قسط وام...",
+        "cms_lbl_name_en": "عنوان انگلیسی (اختیاری):",
+        "cms_ph_name_en": "اختیاری (در صورت خالی بودن از همان عنوان اصلی استفاده می‌شود)",
+        "cms_lbl_icon": "آیکون / نماد (اختیاری):",
+        "cms_icon_optional_none": "بدون آیکون (اختیاری)",
+        "cms_lbl_color": "رنگ نمایشی:",
+        "cms_btn_add": "➕ افزودن به لیست",
+        "cms_btn_update": "💾 ذخیره ویرایش",
+        "cms_btn_cancel_edit": "لغو ویرایش",
+        "cms_btn_reset_defaults": "🔄 بازگردانی مقادیر پیش‌فرض",
+        "cms_filter_all": "همه بخش‌ها و داده‌ها",
+        "cms_group_expense_cat": "➖ دسته‌بندی خرید / هزینه",
+        "cms_group_income_cat": "➕ دسته‌بندی درآمد",
+        "cms_group_account": "💳 کارت بانکی / روش پرداخت",
+        "cms_group_necessity": "⚖️ نوع نیاز / اولویت",
+        "cms_group_merchant": "🏪 فروشنده / طرف حساب",
+        "cms_group_tag": "🏷️ برچسب آماده (Tag)",
+        "cms_group_quick_title": "📝 عنوان آماده تراکنش",
+        "cms_col_group": "نوع داده / بخش",
+        "cms_col_icon": "آیکون",
+        "cms_col_name_fa": "عنوان فارسی",
+        "cms_col_name_en": "عنوان انگلیسی",
+        "cms_col_color": "رنگ",
+        "cms_col_actions": "عملیات",
         "settings_title": "تنظیمات برنامه، فونت و همگام‌سازی داده (ویندوز و آیفون)",
         "settings_appearance": "ظاهر، زبان و فونت فارسی (Vazir / B Nazanin)",
         "font_vazir_nazanin": "فونت ترکیبی (Vazir + B Nazanin)",
         "font_b_nazanin": "فونت بی نازنین (B Nazanin)",
         "font_vazir": "فونت وزیر (Vazir)",
         "settings_data_sync": "پشتیبان‌گیری و انتقال داده بین نسخه ویندوز و وب‌اپ آیفون (iOS)",
-        "settings_data_desc": "فایل پشتیبان JSON شامل تراکنش‌ها، اهداف بودجه و نرخ ارزها کاملاً بین ویندوز و آیفون سازگار است.",
+        "settings_data_desc": "فایل پشتیبان JSON شامل تراکنش‌ها، دسته‌بندی‌های سفارشی (CMS)، اهداف بودجه و نرخ ارزها کاملاً بین ویندوز و آیفون سازگار است.",
         "settings_reset_demo": "بارگذاری مجدد داده‌های نمونه آزمایشی",
         "settings_clear_all": "پاک کردن تمام اطلاعات",
         "msg_saved": "با موفقیت ذخیره شد.",
@@ -181,22 +288,41 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "nav_transactions": "🧾  Transactions (Purchases & Income)",
         "nav_converter": "💱  Toman Currency Converter",
         "nav_analytics": "🎯  Goals, Budget & Analytics",
+        "nav_cms": "🗂️  Categories & Custom Data (CMS)",
         "nav_settings": "⚙️  Settings & Backup",
         "btn_add_expense": "➖ Add Purchase / Expense",
         "btn_add_income": "➕ Add New Income",
-        "btn_theme_dark": "🌙 Dark Mode",
-        "btn_theme_light": "☀️ Light Mode",
+        "btn_theme_dark": "🌙 Switch to Dark Mode",
+        "btn_theme_light": "☀️ Switch to Light Mode",
+        "lbl_current_theme_dark": "Current Theme: Dark Mode 🌙",
+        "lbl_current_theme_light": "Current Theme: Light Mode ☀️",
         "btn_lang": "🌐 فارسی",
         "kpi_balance": "Net Balance",
         "kpi_income": "Total Income",
         "kpi_expense": "Total Purchases / Expenses",
         "kpi_savings_rate": "Savings Rate",
         "kpi_tx_count": "Total Transactions",
-        "budget_title": "Budget Projects & Goals Overall Progress",
-        "budget_spent": "Total Saved / Allocated:",
-        "budget_limit": "Total Goals Target:",
-        "budget_remaining": "Remaining to Goals:",
-        "budget_over": "Goals Reached!",
+        "budget_title": "Budget Projects & Goals Progress",
+        "budget_spent": "Saved / Allocated:",
+        "budget_limit": "Target Amount:",
+        "budget_remaining": "Remaining to Target:",
+        "budget_over": "Goal Reached! 🎉",
+        "dash_customize_btn": "⚙️ Customize Overview",
+        "dash_customize_title": "⚙️ Customize Overview Page",
+        "dash_select_goal_lbl": "Assigned Budget Goal on Overview:",
+        "dash_all_goals_opt": "🎯 All Budget Goals (Overall Combined Progress)",
+        "dash_show_kpis": "Show Key KPI Summary Cards (Balance, Income, Expense, Savings Rate)",
+        "dash_show_budget": "Show Assigned Budget Goal Progress Card",
+        "dash_show_charts": "Show Category Donut & Cashflow Comparison Charts",
+        "dash_show_recent": "Show Recent Transactions Table",
+        "dash_recent_limit": "Number of Recent Transactions to Display:",
+        "dash_btn_add_goal_entry": "➕ Add Amount to Goal",
+        "btn_update_data": "🔄 Update Data & Dynamic Date",
+        "btn_quick_refresh": "🔄 Refresh Date & Data",
+        "settings_update_card_title": "Dynamic Data, Overview Stats & Date Synchronization",
+        "settings_update_card_desc": "Click below to dynamically refresh today's Shamsi/Gregorian date, recalculate all overview KPIs and goal progress, and sync custom CMS data.",
+        "msg_data_updated": "All overview data, statistics, and dynamic dates have been updated!",
+        "lbl_last_updated": "Last Updated:",
         "chart_category_title": "Expense Breakdown by Category",
         "chart_cashflow_title": "Income vs. Expenses",
         "recent_transactions": "Recent Transactions (Click title for full details)",
@@ -228,17 +354,20 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "lbl_type": "Transaction Type:",
         "lbl_title": "Item / Transaction Title:",
         "ph_title": "e.g., Weekly Groceries, UI Design Project, Coffee...",
+        "lbl_quick_title_pick": "Pick from saved titles:",
         "lbl_amount": "Amount in Toman:",
         "ph_amount": "e.g., 250000",
         "lbl_category": "Category:",
+        "btn_quick_add_cat": "➕ New Category",
         "lbl_account": "Payment Method / Account:",
         "lbl_merchant": "Merchant / Store / Payer:",
-        "ph_merchant": "e.g., Digikala, Supermarket, Snapp, Client...",
+        "ph_merchant": "Select from list or type merchant (Digikala, Snapp...)",
         "lbl_date": "Date (Shamsi or Gregorian):",
         "btn_today": "Today",
         "lbl_necessity": "Necessity / Priority:",
         "lbl_tags": "Tags (comma-separated):",
         "ph_tags": "e.g., monthly, home, subscription",
+        "lbl_quick_tag_pick": "Add saved tag:",
         "lbl_notes": "Details & Notes:",
         "ph_notes": "Receipt number, item breakdown, warranty info...",
         "btn_save": "Save",
@@ -279,13 +408,44 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "analytics_by_cat": "Spending Breakdown by Category",
         "analytics_by_necessity": "Essential Needs vs. Optional Wants Breakdown",
         "analytics_by_account": "Activity & Balance by Bank Card / Wallet",
+        # CMS Page Translations
+        "cms_title": "🗂️ Categories & Custom Data Manager (CMS)",
+        "cms_subtitle": "Add, edit, and manage Expense/Income Categories, Bank Cards, Priority Levels, Merchants, Tags & Quick Titles for the Transaction Page",
+        "cms_add_header": "➕ Add New Category or Custom Data Item",
+        "cms_edit_header": "✏️ Edit Selected Item",
+        "cms_lbl_group": "Data Group / Type:",
+        "cms_lbl_name_fa": "Title (Persian / Primary):",
+        "cms_ph_name_fa": "e.g., Coffee Shop, Car Maintenance, Saman Bank, Loan...",
+        "cms_lbl_name_en": "English Title (Optional):",
+        "cms_ph_name_en": "Optional (defaults to primary title if left blank)",
+        "cms_lbl_icon": "Icon / Emoji (Optional):",
+        "cms_icon_optional_none": "No Icon (Optional)",
+        "cms_lbl_color": "Badge / Chart Color:",
+        "cms_btn_add": "➕ Add Item",
+        "cms_btn_update": "💾 Save Changes",
+        "cms_btn_cancel_edit": "Cancel Edit",
+        "cms_btn_reset_defaults": "🔄 Restore Built-in Defaults",
+        "cms_filter_all": "All Data Groups",
+        "cms_group_expense_cat": "➖ Expense / Purchase Category",
+        "cms_group_income_cat": "➕ Income Category",
+        "cms_group_account": "💳 Bank Card / Payment Account",
+        "cms_group_necessity": "⚖️ Priority / Necessity Level",
+        "cms_group_merchant": "🏪 Merchant / Payee",
+        "cms_group_tag": "🏷️ Saved Tag",
+        "cms_group_quick_title": "📝 Quick Transaction Title",
+        "cms_col_group": "Data Group",
+        "cms_col_icon": "Icon",
+        "cms_col_name_fa": "Persian Title",
+        "cms_col_name_en": "English Title",
+        "cms_col_color": "Color",
+        "cms_col_actions": "Actions",
         "settings_title": "App Preferences, Typography & Cross-Device Backup",
         "settings_appearance": "Appearance, Language & Persian Font (Vazir / B Nazanin)",
         "font_vazir_nazanin": "Combined (Vazir + B Nazanin)",
         "font_b_nazanin": "B Nazanin Font",
         "font_vazir": "Vazir Font",
         "settings_data_sync": "Backup & Data Transfer between Windows Desktop & iOS Web App",
-        "settings_data_desc": "JSON backup files (transactions, budget goals & currency rates) are 100% compatible between Windows and iPhone.",
+        "settings_data_desc": "JSON backup files (transactions, custom CMS categories/data, budget goals & currency rates) are 100% compatible between Windows and iPhone.",
         "settings_reset_demo": "Restore Sample Demo Data",
         "settings_clear_all": "Clear All Data",
         "msg_saved": "Saved successfully.",
@@ -304,34 +464,122 @@ def tr(key: str, lang: str = "fa") -> str:
     return lang_dict.get(key, TRANSLATIONS["en"].get(key, key))
 
 
+def sync_cms_lists(cms_items: List[Dict[str, Any]]) -> None:
+    """
+    Synchronize active runtime lists (CATEGORIES, ACCOUNTS, NECESSITY_LEVELS,
+    CUSTOM_MERCHANTS, CUSTOM_TAGS, CUSTOM_TITLES) in-place from database CMS items.
+    """
+    cats: List[Dict[str, Any]] = []
+    accs: List[Dict[str, str]] = []
+    necs: List[Dict[str, str]] = []
+    merchants: List[Dict[str, str]] = []
+    tags: List[Dict[str, str]] = []
+    titles: List[Dict[str, str]] = []
+
+    for item in cms_items:
+        gtype = item.get("group_type", "")
+        code = item.get("code") or item.get("id") or ""
+        fa = item.get("name_fa") or item.get("fa") or code
+        en = item.get("name_en") or item.get("en") or fa
+        icon = item.get("icon", "")
+        color = item.get("color") or "#6366F1"
+
+        entry = {
+            "id": code,
+            "cms_id": item.get("id", code),
+            "icon": icon,
+            "color": color,
+            "fa": fa,
+            "en": en,
+        }
+        if gtype == "expense_category":
+            entry["type"] = "expense"
+            cats.append(entry)
+        elif gtype == "income_category":
+            entry["type"] = "income"
+            cats.append(entry)
+        elif gtype == "account":
+            accs.append(entry)
+        elif gtype == "necessity":
+            necs.append(entry)
+        elif gtype == "merchant":
+            merchants.append(entry)
+        elif gtype == "tag":
+            tags.append(entry)
+        elif gtype == "quick_title":
+            titles.append(entry)
+
+    if cats:
+        CATEGORIES[:] = cats
+    if accs:
+        ACCOUNTS[:] = accs
+    if necs:
+        NECESSITY_LEVELS[:] = necs
+    CUSTOM_MERCHANTS[:] = merchants
+    CUSTOM_TAGS[:] = tags
+    CUSTOM_TITLES[:] = titles
+
+
+def format_with_optional_icon(icon: str, label: str, with_icon: bool = True) -> str:
+    clean_icon = (icon or "").strip()
+    if with_icon and clean_icon:
+        return f"{clean_icon}  {label}"
+    return label
+
+
 def get_category_meta(cat_id: str) -> Dict[str, Any]:
     for c in CATEGORIES:
         if c["id"] == cat_id:
             return c
-    return {"id": cat_id, "type": "expense", "icon": "📌", "color": "#64748B", "fa": cat_id, "en": cat_id}
+    return {"id": cat_id, "type": "expense", "icon": "", "color": "#64748B", "fa": cat_id, "en": cat_id}
 
 
 def get_category_label(cat_id: str, lang: str = "fa", with_icon: bool = True) -> str:
     meta = get_category_meta(cat_id)
-    label = meta.get(lang, meta.get("fa", cat_id))
-    return f"{meta['icon']} {label}" if with_icon else label
+    label = meta.get(lang) or meta.get("fa") or cat_id
+    icon = (meta.get("icon") or "").strip()
+    return f"{icon} {label}" if (with_icon and icon) else label
+
+
+def get_account_meta(acc_id: str) -> Dict[str, str]:
+    for a in ACCOUNTS:
+        if a["id"].strip() == str(acc_id).strip():
+            return a
+    return {"id": acc_id, "icon": "", "color": "#6366F1", "fa": acc_id, "en": acc_id}
 
 
 def get_account_label(acc_id: str, lang: str = "fa", with_icon: bool = True) -> str:
-    for a in ACCOUNTS:
-        if a["id"].strip() == acc_id.strip():
-            label = a.get(lang, a["fa"])
-            return f"{a['icon']} {label}" if with_icon else label
-    return acc_id
+    meta = get_account_meta(acc_id)
+    label = meta.get(lang) or meta.get("fa") or acc_id
+    icon = (meta.get("icon") or "").strip()
+    return f"{icon} {label}" if (with_icon and icon) else label
 
 
 def get_necessity_meta(nec_id: str) -> Dict[str, str]:
     for n in NECESSITY_LEVELS:
         if n["id"] == nec_id:
             return n
-    return NECESSITY_LEVELS[0]
+    if NECESSITY_LEVELS:
+        return NECESSITY_LEVELS[0]
+    return {"id": nec_id, "icon": "", "color": "#10B981", "fa": nec_id, "en": nec_id}
 
 
-def get_necessity_label(nec_id: str, lang: str = "fa") -> str:
+def get_necessity_label(nec_id: str, lang: str = "fa", with_icon: bool = True) -> str:
     meta = get_necessity_meta(nec_id)
-    return meta.get(lang, meta["fa"])
+    label = meta.get(lang) or meta.get("fa") or nec_id
+    icon = (meta.get("icon") or "").strip()
+    return f"{icon} {label}" if (with_icon and icon) else label
+
+
+def get_cms_group_label(group_type: str, lang: str = "fa") -> str:
+    mapping = {
+        "expense_category": "cms_group_expense_cat",
+        "income_category": "cms_group_income_cat",
+        "account": "cms_group_account",
+        "necessity": "cms_group_necessity",
+        "merchant": "cms_group_merchant",
+        "tag": "cms_group_tag",
+        "quick_title": "cms_group_quick_title",
+    }
+    key = mapping.get(group_type, group_type)
+    return tr(key, lang)

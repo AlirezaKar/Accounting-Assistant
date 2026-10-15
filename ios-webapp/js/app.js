@@ -13,9 +13,15 @@
     CATEGORIES,
     ACCOUNTS,
     NECESSITY_LEVELS,
+    CUSTOM_MERCHANTS,
+    CUSTOM_TAGS,
+    CUSTOM_TITLES,
+    CMS_ICON_CHOICES,
+    CMS_COLOR_CHOICES,
     tr,
     toEnglishDigits,
     todayJalaliStr,
+    getDynamicTodayBanner,
     formatDateDisplay,
     formatNumber,
     formatToman,
@@ -106,6 +112,8 @@
 
     document.getElementById("lblTabDashboard").textContent = tr("tab_dashboard", lang);
     document.getElementById("lblTabTransactions").textContent = tr("tab_transactions", lang);
+    const lblTabCms = document.getElementById("lblTabCms");
+    if (lblTabCms) lblTabCms.textContent = tr("tab_cms", lang);
     document.getElementById("lblTabConverter").textContent = tr("tab_converter", lang);
     document.getElementById("lblTabAnalytics").textContent = tr("tab_goals", lang);
 
@@ -130,6 +138,8 @@
       renderDashboard(container);
     } else if (currentTab === "transactions") {
       renderTransactions(container);
+    } else if (currentTab === "cms") {
+      renderCms(container);
     } else if (currentTab === "converter") {
       renderConverter(container);
     } else if (currentTab === "analytics") {
@@ -315,17 +325,50 @@
   // --- 1. Dashboard View ---
   function renderDashboard(container) {
     const lang = getLang();
+    const settings = Store.getSettings();
     const summary = Store.getSummary();
     const recent = Store.listTransactions().slice(0, 6);
+    const goals = summary.goals || [];
+    const selectedGoal = summary.selected_goal;
+    const activeGoalId = summary.dashboard_goal_id || "all";
 
-    const goalsTarget = Math.max(summary.goals_total_target, 1);
-    const goalsPct =
-      summary.goals_total_target > 0
-        ? Math.min(Math.round((summary.goals_total_saved / goalsTarget) * 100), 100)
-        : 0;
-    const goalsRem = Math.max(summary.goals_total_target - summary.goals_total_saved, 0);
+    const goalsTarget = Math.max(summary.active_goal_target || 1, 1);
+    const goalsSaved = summary.active_goal_saved || 0;
+    const goalsPct = Math.min(Math.round((goalsSaved / goalsTarget) * 100), 100);
+    const goalsRem = Math.max(goalsTarget - goalsSaved, 0);
+
+    const showKpis = settings.dash_show_kpis !== false;
+    const showBudget = settings.dash_show_budget !== false;
+    const showCharts = settings.dash_show_charts !== false;
+    const showRecent = settings.dash_show_recent !== false;
+
+    const goalSelectorOptions = [
+      `<option value="all" ${activeGoalId === "all" ? "selected" : ""}>${tr("dash_all_goals_opt", lang)}</option>`,
+      ...goals.map(
+        (g) =>
+          `<option value="${g.id}" ${activeGoalId === g.id ? "selected" : ""}>${g.icon || "🎯"} ${escapeHtml(g.title)}</option>`
+      )
+    ].join("");
+
+    const activeGoalTitle = selectedGoal
+      ? `${selectedGoal.icon || "🎯"} ${escapeHtml(selectedGoal.title)}`
+      : `🎯 ${tr("budget_title", lang)}`;
 
     container.innerHTML = `
+      <!-- Dynamic Date & Quick Controls Banner -->
+      <div class="dynamic-date-banner">
+        <div id="liveDynamicDateBanner" class="nazanin-num" style="font-weight:800;font-size:13px;">
+          ${getDynamicTodayBanner(lang)}
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="icon-pill-btn" id="btnQuickSyncDash" title="${tr("btn_update_data", lang)}">🔄</button>
+          <button class="icon-pill-btn" id="btnCustomizeDash">${tr("dash_customize_btn", lang)}</button>
+        </div>
+      </div>
+
+      ${
+        showKpis
+          ? `
       <!-- Hero Balance Card -->
       <div class="hero-card">
         <div class="hero-top">
@@ -346,7 +389,9 @@
             <span class="hero-stat-val exp">${formatToman(summary.total_expense, lang)}</span>
           </div>
         </div>
-      </div>
+      </div>`
+          : ""
+      }
 
       <!-- Quick Add Purchase / Income Buttons -->
       <div class="quick-actions-row">
@@ -358,29 +403,54 @@
         </button>
       </div>
 
-      <!-- Overall Goals & Projects Progress Card -->
+      ${
+        showBudget
+          ? `
+      <!-- Customizable Assigned Budget Goal Progress Card -->
       <div class="ios-card">
-        <div class="card-header">
-          <h3 class="card-title">🎯 ${tr("budget_title", lang)}</h3>
-          <button class="link-btn" id="btnGoGoals">${tr("tab_goals", lang)} ←</button>
+        <div class="card-header" style="flex-wrap:wrap;gap:8px;">
+          <h3 class="card-title">${activeGoalTitle}</h3>
+          <div style="display:flex;gap:6px;align-items:center;">
+            ${
+              goals.length > 0
+                ? `<button class="icon-pill-btn" id="btnDashAddGoalEntry" style="color:var(--income);">➕</button>`
+                : ""
+            }
+            <button class="link-btn" id="btnGoGoals">${tr("tab_goals", lang)} ←</button>
+          </div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <select class="ios-select" id="dashGoalSelect" style="padding:7px 10px;font-size:13px;">
+            ${goalSelectorOptions}
+          </select>
         </div>
         <div class="progress-track">
           <div class="progress-fill" style="width:${goalsPct}%"></div>
         </div>
         <div class="budget-meta">
-          <span>${tr("budget_spent", lang)} <strong class="nazanin-num">${formatToman(summary.goals_total_saved, lang)}</strong></span>
+          <span>${tr("budget_spent", lang)} <strong class="nazanin-num">${formatToman(goalsSaved, lang)}</strong> / <strong class="nazanin-num">${formatToman(goalsTarget, lang)}</strong> (${formatNumber(goalsPct, lang)}%)</span>
           <span>${tr("budget_remaining", lang)} <strong class="nazanin-num">${formatToman(goalsRem, lang)}</strong></span>
         </div>
-      </div>
+      </div>`
+          : ""
+      }
 
+      ${
+        showCharts
+          ? `
       <!-- Category Donut Chart Card -->
       <div class="ios-card">
         <div class="card-header">
           <h3 class="card-title">🍩 ${tr("chart_cat_title", lang)}</h3>
         </div>
         ${buildDonutSvg(summary.by_category, lang)}
-      </div>
+      </div>`
+          : ""
+      }
 
+      ${
+        showRecent
+          ? `
       <!-- Recent Transactions Card -->
       <div class="ios-card">
         <div class="card-header">
@@ -394,8 +464,20 @@
               : `<div style="text-align:center;color:var(--text-secondary);padding:16px;">${tr("empty_tx", lang)}</div>`
           }
         </div>
-      </div>
+      </div>`
+          : ""
+      }
     `;
+
+    document.getElementById("btnQuickSyncDash").addEventListener("click", () => {
+      Store.updateAndSyncAllData();
+      showToast(tr("toast_data_updated", lang));
+      renderDashboard(container);
+    });
+
+    document.getElementById("btnCustomizeDash").addEventListener("click", () => {
+      openDashboardCustomizeModal();
+    });
 
     document.getElementById("btnQuickExpense").addEventListener("click", () => {
       openTransactionModal("expense");
@@ -403,14 +485,330 @@
     document.getElementById("btnQuickIncome").addEventListener("click", () => {
       openTransactionModal("income");
     });
-    document.getElementById("btnGoGoals").addEventListener("click", () => {
-      switchTab("analytics");
-    });
-    document.getElementById("btnDashViewAll").addEventListener("click", () => {
-      switchTab("transactions");
-    });
+
+    const dashGoalSelect = document.getElementById("dashGoalSelect");
+    if (dashGoalSelect) {
+      dashGoalSelect.addEventListener("change", (e) => {
+        Store.updateSetting("dashboard_goal_id", e.target.value || "all");
+        renderDashboard(container);
+      });
+    }
+
+    const btnDashAddGoalEntry = document.getElementById("btnDashAddGoalEntry");
+    if (btnDashAddGoalEntry) {
+      btnDashAddGoalEntry.addEventListener("click", () => {
+        const targetG = selectedGoal || goals[0];
+        if (targetG) openGoalEntryModal(targetG.id);
+      });
+    }
+
+    const btnGoGoals = document.getElementById("btnGoGoals");
+    if (btnGoGoals) {
+      btnGoGoals.addEventListener("click", () => {
+        switchTab("analytics");
+      });
+    }
+
+    const btnDashViewAll = document.getElementById("btnDashViewAll");
+    if (btnDashViewAll) {
+      btnDashViewAll.addEventListener("click", () => {
+        switchTab("transactions");
+      });
+    }
 
     bindTxItemButtons(container, lang);
+  }
+
+  function openDashboardCustomizeModal() {
+    const lang = getLang();
+    const settings = Store.getSettings();
+    const goals = Store.listGoals();
+    const curGoalId = settings.dashboard_goal_id || "all";
+
+    const modal = document.getElementById("txModalBackdrop");
+    const sheet = document.getElementById("txModalSheet");
+    modal.classList.add("open");
+
+    sheet.innerHTML = `
+      <div class="sheet-handle"></div>
+      <div class="card-header">
+        <h3 class="card-title">${tr("dash_customize_title", lang)}</h3>
+        <button class="icon-pill-btn" id="btnCloseModal">✕</button>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">${tr("dash_select_goal_lbl", lang)}</label>
+        <select class="ios-select" id="custGoalSelect">
+          <option value="all" ${curGoalId === "all" ? "selected" : ""}>${tr("dash_all_goals_opt", lang)}</option>
+          ${goals
+            .map(
+              (g) =>
+                `<option value="${g.id}" ${curGoalId === g.id ? "selected" : ""}>${g.icon || "🎯"} ${escapeHtml(g.title)}</option>`
+            )
+            .join("")}
+        </select>
+      </div>
+
+      <div class="form-group" style="display:flex;flex-direction:column;gap:10px;margin-top:14px;">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="chkShowKpis" ${settings.dash_show_kpis !== false ? "checked" : ""} />
+          <span>${tr("dash_show_kpis", lang)}</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="chkShowBudget" ${settings.dash_show_budget !== false ? "checked" : ""} />
+          <span>${tr("dash_show_budget", lang)}</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="chkShowCharts" ${settings.dash_show_charts !== false ? "checked" : ""} />
+          <span>${tr("dash_show_charts", lang)}</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="chkShowRecent" ${settings.dash_show_recent !== false ? "checked" : ""} />
+          <span>${tr("dash_show_recent", lang)}</span>
+        </label>
+      </div>
+
+      <div class="quick-actions-row" style="margin-bottom:0;margin-top:16px;">
+        <button type="button" class="btn-primary" id="btnSaveDashCust">${tr("btn_save", lang)}</button>
+        <button type="button" class="btn-secondary" id="btnCancelDashCust">${tr("btn_cancel", lang)}</button>
+      </div>
+    `;
+
+    document.getElementById("btnCloseModal").addEventListener("click", closeTransactionModal);
+    document.getElementById("btnCancelDashCust").addEventListener("click", closeTransactionModal);
+
+    document.getElementById("btnSaveDashCust").addEventListener("click", () => {
+      Store.updateSetting("dashboard_goal_id", document.getElementById("custGoalSelect").value || "all");
+      Store.updateSetting("dash_show_kpis", document.getElementById("chkShowKpis").checked);
+      Store.updateSetting("dash_show_budget", document.getElementById("chkShowBudget").checked);
+      Store.updateSetting("dash_show_charts", document.getElementById("chkShowCharts").checked);
+      Store.updateSetting("dash_show_recent", document.getElementById("chkShowRecent").checked);
+      closeTransactionModal();
+      showToast(tr("toast_saved", lang));
+      renderCurrentTab();
+    });
+  }
+
+  // --- CMS (Categories & Custom Data Manager) View ---
+  let cmsEditingId = null;
+  let cmsGroupFilter = "all";
+
+  function getCmsGroupLabel(gtype, lang) {
+    const map = {
+      expense_category: "cms_group_expense_cat",
+      income_category: "cms_group_income_cat",
+      account: "cms_group_account",
+      necessity: "cms_group_necessity",
+      merchant: "cms_group_merchant",
+      tag: "cms_group_tag",
+      quick_title: "cms_group_quick_title"
+    };
+    return tr(map[gtype] || gtype, lang);
+  }
+
+  function renderCms(container) {
+    const lang = getLang();
+    const allItems = Store.listCmsItems();
+    const editingItem = cmsEditingId ? allItems.find((x) => x.id === cmsEditingId) : null;
+    const filtered =
+      cmsGroupFilter === "all"
+        ? allItems
+        : allItems.filter((x) => x.group_type === cmsGroupFilter);
+
+    const groups = [
+      "expense_category",
+      "income_category",
+      "account",
+      "necessity",
+      "merchant",
+      "tag",
+      "quick_title"
+    ];
+
+    const curGroup = editingItem ? editingItem.group_type : "expense_category";
+    const curIcon = editingItem ? editingItem.icon || "" : "";
+    const curColor = editingItem ? editingItem.color || "#10B981" : "#10B981";
+
+    container.innerHTML = `
+      <div class="ios-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("cms_title", lang)}</h3>
+          <button class="icon-pill-btn" id="btnResetCmsDefaults">${tr("cms_btn_reset_defaults", lang)}</button>
+        </div>
+        <p style="font-size:12.5px;color:var(--text-secondary);margin-top:0;">
+          ${tr("cms_subtitle", lang)}
+        </p>
+
+        <div class="form-group">
+          <label class="form-label">${tr("cms_lbl_group", lang)}</label>
+          <select class="ios-select" id="cmsGroupInput">
+            ${groups
+              .map(
+                (g) =>
+                  `<option value="${g}" ${g === curGroup ? "selected" : ""}>${getCmsGroupLabel(g, lang)}</option>`
+              )
+              .join("")}
+          </select>
+        </div>
+
+        <div class="filter-selects-row form-group">
+          <div>
+            <label class="form-label">${tr("cms_lbl_name_fa", lang)}</label>
+            <input
+              type="text"
+              class="ios-input"
+              id="cmsNameFa"
+              placeholder="${tr("cms_ph_name_fa", lang)}"
+              value="${escapeHtml(editingItem ? editingItem.name_fa : "")}"
+            />
+          </div>
+          <div>
+            <label class="form-label">${tr("cms_lbl_name_en", lang)}</label>
+            <input
+              type="text"
+              class="ios-input"
+              id="cmsNameEn"
+              value="${escapeHtml(editingItem ? editingItem.name_en : "")}"
+            />
+          </div>
+        </div>
+
+        <div class="filter-selects-row form-group">
+          <div>
+            <label class="form-label">${tr("cms_lbl_icon", lang)}</label>
+            <select class="ios-select" id="cmsIconSelect">
+              ${CMS_ICON_CHOICES.map(
+                (ic) =>
+                  `<option value="${ic}" ${ic === curIcon ? "selected" : ""}>${
+                    ic === "" ? tr("cms_icon_optional_none", lang) : ic
+                  }</option>`
+              ).join("")}
+            </select>
+          </div>
+          <div>
+            <label class="form-label">${tr("cms_lbl_color", lang)}</label>
+            <select class="ios-select" id="cmsColorSelect">
+              ${CMS_COLOR_CHOICES.map(
+                (c) =>
+                  `<option value="${c.hex}" ${c.hex === curColor ? "selected" : ""}>${c[lang]}</option>`
+              ).join("")}
+            </select>
+          </div>
+        </div>
+
+        <div class="quick-actions-row" style="margin-bottom:0;">
+          <button type="button" class="btn-primary" id="btnSaveCmsItem">
+            ${editingItem ? tr("cms_btn_update", lang) : tr("cms_btn_add", lang)}
+          </button>
+          ${
+            editingItem
+              ? `<button type="button" class="btn-secondary" id="btnCancelCmsEdit">${tr("btn_cancel", lang)}</button>`
+              : ""
+          }
+        </div>
+      </div>
+
+      <div class="ios-card">
+        <div class="form-group" style="margin-bottom:12px;">
+          <select class="ios-select" id="cmsFilterGroup">
+            <option value="all" ${cmsGroupFilter === "all" ? "selected" : ""}>${tr("filter_all", lang)}</option>
+            ${groups
+              .map(
+                (g) =>
+                  `<option value="${g}" ${cmsGroupFilter === g ? "selected" : ""}>${getCmsGroupLabel(g, lang)}</option>`
+              )
+              .join("")}
+          </select>
+        </div>
+
+        <div class="fx-grid">
+          ${filtered
+            .map(
+              (item) => `
+              <div class="fx-row-card">
+                <div class="fx-left">
+                  <span class="fx-flag" style="font-size:20px;">${item.icon || "—"}</span>
+                  <div>
+                    <div class="fx-name">${escapeHtml(item.name_fa)} ${
+                item.name_en && item.name_en !== item.name_fa
+                  ? `<small style="color:var(--text-secondary)">(${escapeHtml(item.name_en)})</small>`
+                  : ""
+              }</div>
+                    <div class="fx-rate-sub" style="color:${item.color || "var(--text-secondary)"}">
+                      ${getCmsGroupLabel(item.group_type, lang)}
+                    </div>
+                  </div>
+                </div>
+                <div class="tx-icon-actions">
+                  <button type="button" class="icon-action-btn" data-edit-cms="${item.id}">✏️</button>
+                  <button type="button" class="icon-action-btn danger" data-del-cms="${item.id}">🗑️</button>
+                </div>
+              </div>
+            `
+            )
+            .join("")}
+        </div>
+      </div>
+    `;
+
+    document.getElementById("btnResetCmsDefaults").addEventListener("click", () => {
+      Store.resetDefaultCmsItems();
+      showToast(tr("toast_saved", lang));
+      renderCms(container);
+    });
+
+    document.getElementById("btnSaveCmsItem").addEventListener("click", () => {
+      const fa = document.getElementById("cmsNameFa").value.trim();
+      const en = document.getElementById("cmsNameEn").value.trim();
+      if (!fa && !en) {
+        alert(tr("err_title", lang));
+        return;
+      }
+      Store.saveCmsItem({
+        id: editingItem ? editingItem.id : undefined,
+        code: editingItem ? editingItem.code : undefined,
+        group_type: document.getElementById("cmsGroupInput").value,
+        name_fa: fa || en,
+        name_en: en || fa,
+        icon: document.getElementById("cmsIconSelect").value,
+        color: document.getElementById("cmsColorSelect").value
+      });
+      cmsEditingId = null;
+      showToast(tr("toast_saved", lang));
+      renderCms(container);
+    });
+
+    const btnCancel = document.getElementById("btnCancelCmsEdit");
+    if (btnCancel) {
+      btnCancel.addEventListener("click", () => {
+        cmsEditingId = null;
+        renderCms(container);
+      });
+    }
+
+    document.getElementById("cmsFilterGroup").addEventListener("change", (e) => {
+      cmsGroupFilter = e.target.value;
+      renderCms(container);
+    });
+
+    container.querySelectorAll("[data-edit-cms]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        cmsEditingId = btn.getAttribute("data-edit-cms");
+        renderCms(container);
+        container.scrollTop = 0;
+      });
+    });
+
+    container.querySelectorAll("[data-del-cms]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-del-cms");
+        if (window.confirm(tr("confirm_delete", lang))) {
+          Store.deleteCmsItem(id);
+          showToast(tr("toast_deleted", lang));
+          renderCms(container);
+        }
+      });
+    });
   }
 
   // --- 2. Transactions View ---
@@ -969,7 +1367,7 @@
         ${accRows}
       </div>
 
-      <!-- 6. Cross-Device Backup & Sync (iPhone <-> Windows Desktop) -->
+      <!-- 6. Cross-Device Backup, Dynamic Date Update & Sync (iPhone <-> Windows Desktop) -->
       <div class="ios-card">
         <div class="card-header">
           <h3 class="card-title">🔄 ${tr("settings_sync_title", lang)}</h3>
@@ -978,6 +1376,9 @@
           ${tr("settings_sync_desc", lang)}
         </p>
         <div style="display:flex;flex-direction:column;gap:8px;">
+          <button class="btn-primary" id="btnUpdateDataSettings" style="background:linear-gradient(135deg,#059669,#10b981);">
+            ${tr("btn_update_data", lang)}
+          </button>
           <button class="btn-primary" id="btnExportJson">${tr("btn_export_json", lang)}</button>
           <button class="btn-secondary" id="btnImportJsonTrigger">${tr("btn_import_json", lang)}</button>
           <input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none;" />
@@ -1066,6 +1467,12 @@
         applyAppearance();
         renderGoalsAndAnalytics(container);
       });
+    });
+
+    document.getElementById("btnUpdateDataSettings").addEventListener("click", () => {
+      Store.updateAndSyncAllData();
+      showToast(tr("toast_data_updated", lang));
+      renderGoalsAndAnalytics(container);
     });
 
     document.getElementById("btnExportJson").addEventListener("click", () => {
@@ -1464,9 +1871,13 @@
           type="text"
           class="ios-input"
           id="fTitle"
+          list="cmsQuickTitlesList"
           placeholder="${tr("ph_title", lang)}"
           value="${escapeHtml(existing ? existing.title : "")}"
         />
+        <datalist id="cmsQuickTitlesList">
+          ${CUSTOM_TITLES.map((qt) => `<option value="${escapeHtml(qt[lang] || qt.fa)}"></option>`).join("")}
+        </datalist>
       </div>
 
       <div class="form-group">
@@ -1519,9 +1930,13 @@
           type="text"
           class="ios-input"
           id="fMerchant"
+          list="cmsMerchantsList"
           placeholder="${tr("ph_merchant", lang)}"
           value="${escapeHtml(existing ? existing.merchant : "")}"
         />
+        <datalist id="cmsMerchantsList">
+          ${CUSTOM_MERCHANTS.map((m) => `<option value="${escapeHtml(m[lang] || m.fa)}"></option>`).join("")}
+        </datalist>
       </div>
 
       <div class="filter-selects-row form-group">
@@ -1552,6 +1967,12 @@
           placeholder="${tr("ph_tags", lang)}"
           value="${escapeHtml(existing ? existing.tags : "")}"
         />
+        <div class="chip-row">
+          ${CUSTOM_TAGS.map(
+            (tg) =>
+              `<button type="button" class="chip-btn" data-add-tag="${escapeHtml(tg[lang] || tg.fa)}">${tg.icon ? tg.icon + " " : ""}${escapeHtml(tg[lang] || tg.fa)}</button>`
+          ).join("")}
+        </div>
       </div>
 
       <div class="form-group">
@@ -1594,6 +2015,19 @@
         const next = Math.round(cur + add);
         amountEl.value = next.toLocaleString("en-US");
         document.getElementById("fAmountWords").textContent = tomanToWords(next, lang);
+      });
+    });
+
+    sheet.querySelectorAll("[data-add-tag]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tg = btn.getAttribute("data-add-tag");
+        const tagsEl = document.getElementById("fTags");
+        const parts = tagsEl.value
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (!parts.includes(tg)) parts.push(tg);
+        tagsEl.value = parts.join(", ");
       });
     });
 
@@ -1741,6 +2175,11 @@
     }
 
     applyAppearance();
+    Store.updateAndSyncAllData();
     renderCurrentTab();
+    setInterval(() => {
+      const el = document.getElementById("liveDynamicDateBanner");
+      if (el) el.textContent = getDynamicTodayBanner(getLang());
+    }, 20000);
   });
 })();

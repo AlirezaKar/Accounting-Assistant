@@ -1,14 +1,20 @@
 """
 Dashboard Overview Page for the PySide6 Windows Desktop App.
-Features KPI cards, Monthly Budget bar, custom QPainter Donut & Cashflow charts,
-and Recent Transactions list.
+Features:
+- Dynamic live Jalali (Shamsi) & Gregorian date banner with automatic QTimer updates & 1-click refresh
+- Customizable Overview layout (assign a specific Budget Goal to be shown, toggle sections, set recent tx limit)
+- KPI cards, Assigned Budget Goal progress card, custom QPainter Donut & Cashflow charts, and Recent Transactions list.
 """
 
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, List, Optional
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtCore import QRectF, Qt, QTimer
+from PySide6.QtGui import QColor, QFont, QPainter
 from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QFormLayout,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -23,8 +29,123 @@ from PySide6.QtWidgets import (
 )
 
 from core.i18n import get_account_label, get_category_label, get_category_meta, tr
-from core.jalali import format_date_display, format_number, format_toman, toman_to_words
+from core.jalali import (
+    format_date_display,
+    format_number,
+    format_toman,
+    get_dynamic_today_banner,
+    toman_to_words,
+)
 from core.theme import get_palette
+
+
+class DashboardCustomizeDialog(QDialog):
+    """Modal dialog to customize the Overview (Dashboard) page & assign a specific budget goal."""
+
+    def __init__(
+        self,
+        config: Dict[str, Any],
+        goals: List[Dict[str, Any]],
+        lang: str = "fa",
+        parent=None,
+    ):
+        super().__init__(parent)
+        self.config = dict(config)
+        self.goals = goals
+        self.lang = lang
+        self.result_config: Optional[Dict[str, Any]] = None
+
+        self.setWindowTitle(tr("dash_customize_title", lang))
+        self.setMinimumWidth(480)
+        self.setLayoutDirection(Qt.RightToLeft if lang == "fa" else Qt.LeftToRight)
+        self._build_ui()
+
+    def _build_ui(self) -> None:
+        root = QVBoxLayout(self)
+        root.setContentsMargins(24, 20, 24, 20)
+        root.setSpacing(14)
+
+        header = QLabel(tr("dash_customize_title", self.lang))
+        header.setObjectName("SectionHeader")
+        root.addWidget(header)
+
+        card = QFrame()
+        card.setObjectName("Card")
+        form = QFormLayout(card)
+        form.setContentsMargins(18, 16, 18, 16)
+        form.setSpacing(12)
+
+        # 1. Assign specific Budget Goal
+        self.goal_combo = QComboBox()
+        self.goal_combo.addItem(tr("dash_all_goals_opt", self.lang), "all")
+        for g in self.goals:
+            ic = (g.get("icon") or "🎯").strip()
+            self.goal_combo.addItem(f"{ic}  {g.get('title', '')}", g["id"])
+        cur_gid = self.config.get("dashboard_goal_id", "all")
+        g_idx = self.goal_combo.findData(cur_gid)
+        if g_idx >= 0:
+            self.goal_combo.setCurrentIndex(g_idx)
+        form.addRow(tr("dash_select_goal_lbl", self.lang), self.goal_combo)
+
+        # 2. Recent transactions count
+        self.limit_combo = QComboBox()
+        for cnt in (5, 8, 12, 15, 20):
+            self.limit_combo.addItem(str(cnt), cnt)
+        l_idx = self.limit_combo.findData(int(self.config.get("recent_limit", 8)))
+        if l_idx >= 0:
+            self.limit_combo.setCurrentIndex(l_idx)
+        form.addRow(tr("dash_recent_limit", self.lang), self.limit_combo)
+
+        root.addWidget(card)
+
+        # Section visibility checkboxes
+        sec_card = QFrame()
+        sec_card.setObjectName("Card")
+        sec_lay = QVBoxLayout(sec_card)
+        sec_lay.setContentsMargins(18, 16, 18, 16)
+        sec_lay.setSpacing(10)
+
+        self.chk_kpis = QCheckBox(tr("dash_show_kpis", self.lang))
+        self.chk_kpis.setChecked(bool(self.config.get("show_kpis", True)))
+        sec_lay.addWidget(self.chk_kpis)
+
+        self.chk_budget = QCheckBox(tr("dash_show_budget", self.lang))
+        self.chk_budget.setChecked(bool(self.config.get("show_budget", True)))
+        sec_lay.addWidget(self.chk_budget)
+
+        self.chk_charts = QCheckBox(tr("dash_show_charts", self.lang))
+        self.chk_charts.setChecked(bool(self.config.get("show_charts", True)))
+        sec_lay.addWidget(self.chk_charts)
+
+        self.chk_recent = QCheckBox(tr("dash_show_recent", self.lang))
+        self.chk_recent.setChecked(bool(self.config.get("show_recent", True)))
+        sec_lay.addWidget(self.chk_recent)
+
+        root.addWidget(sec_card)
+
+        btn_row = QHBoxLayout()
+        btn_row.addStretch()
+        btn_cancel = QPushButton(tr("btn_cancel", self.lang))
+        btn_cancel.setCursor(Qt.PointingHandCursor)
+        btn_cancel.clicked.connect(self.reject)
+        btn_save = QPushButton(tr("btn_save", self.lang))
+        btn_save.setObjectName("PrimaryButton")
+        btn_save.setCursor(Qt.PointingHandCursor)
+        btn_save.clicked.connect(self._on_save)
+        btn_row.addWidget(btn_cancel)
+        btn_row.addWidget(btn_save)
+        root.addLayout(btn_row)
+
+    def _on_save(self) -> None:
+        self.result_config = {
+            "dashboard_goal_id": self.goal_combo.currentData() or "all",
+            "recent_limit": int(self.limit_combo.currentData() or 8),
+            "show_kpis": self.chk_kpis.isChecked(),
+            "show_budget": self.chk_budget.isChecked(),
+            "show_charts": self.chk_charts.isChecked(),
+            "show_recent": self.chk_recent.isChecked(),
+        }
+        self.accept()
 
 
 class CategoryDonutWidget(QWidget):
@@ -97,7 +218,9 @@ class CategoryDonutWidget(QWidget):
             meta = get_category_meta(cat_id)
             pct = (amount / total) * 100.0
             pct_str = format_number(round(pct, 1), self.lang, decimals=1) + "%"
-            label = f"{meta['icon']} {meta[self.lang]} ({pct_str})"
+            icon_part = f"{meta['icon']} " if meta.get("icon") else ""
+            cat_name = meta.get(self.lang) or meta.get("fa") or cat_id
+            label = f"{icon_part}{cat_name} ({pct_str})"
 
             dot_rect = QRectF(legend_x, legend_y + 4, 11, 11)
             painter.setBrush(QColor(meta["color"]))
@@ -134,7 +257,6 @@ class CashflowComparisonWidget(QWidget):
         p = get_palette(self.theme)
 
         w = self.width()
-        h = self.height()
         max_val = max(self.income, self.expense, 1.0)
         bar_max_w = max(w - 50, 80)
 
@@ -152,7 +274,11 @@ class CashflowComparisonWidget(QWidget):
         for title, val, color in items:
             painter.setPen(QColor(p["text_secondary"]))
             painter.setFont(QFont("Segoe UI", 10, QFont.Bold))
-            painter.drawText(QRectF(20, y, bar_max_w, 22), Qt.AlignVCenter | Qt.AlignLeft, f"{title}:  {format_toman(val, self.lang)}")
+            painter.drawText(
+                QRectF(20, y, bar_max_w, 22),
+                Qt.AlignVCenter | Qt.AlignLeft,
+                f"{title}:  {format_toman(val, self.lang)}",
+            )
             y += 25
 
             # Background track
@@ -176,14 +302,44 @@ class DashboardPage(QWidget):
         self,
         on_add_tx: Callable[[str], None],
         on_view_all_tx: Callable[[], None],
+        on_select_goal: Optional[Callable[[str], None]] = None,
+        on_save_config: Optional[Callable[[Dict[str, Any]], None]] = None,
+        on_update_data: Optional[Callable[[], None]] = None,
+        on_add_goal_entry: Optional[Callable[[Dict[str, Any]], None]] = None,
         parent=None,
     ):
         super().__init__(parent)
+        self.setObjectName("PageContainer")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+
         self.on_add_tx = on_add_tx
         self.on_view_all_tx = on_view_all_tx
+        self.on_select_goal = on_select_goal
+        self.on_save_config = on_save_config
+        self.on_update_data = on_update_data
+        self.on_add_goal_entry = on_add_goal_entry
+
         self.lang = "fa"
         self.theme = "dark"
+        self.goals: List[Dict[str, Any]] = []
+        self.selected_goal: Optional[Dict[str, Any]] = None
+        self.dash_config: Dict[str, Any] = {
+            "dashboard_goal_id": "all",
+            "show_kpis": True,
+            "show_budget": True,
+            "show_charts": True,
+            "show_recent": True,
+            "recent_limit": 8,
+        }
+        self._updating_goal_combo = False
+
         self._build_ui()
+
+        # Live QTimer so the dynamic date & clock on the Overview page stay updated automatically
+        self._date_timer = QTimer(self)
+        self._date_timer.setInterval(20000)
+        self._date_timer.timeout.connect(self._refresh_dynamic_date_label)
+        self._date_timer.start()
 
     def _build_ui(self) -> None:
         self.root_layout = QVBoxLayout(self)
@@ -202,6 +358,11 @@ class DashboardPage(QWidget):
         top_row.addLayout(title_box)
         top_row.addStretch()
 
+        self.btn_customize = QPushButton()
+        self.btn_customize.setCursor(Qt.PointingHandCursor)
+        self.btn_customize.clicked.connect(self._open_customize_dialog)
+        top_row.addWidget(self.btn_customize)
+
         self.btn_add_expense = QPushButton()
         self.btn_add_expense.setObjectName("ExpenseButton")
         self.btn_add_expense.setCursor(Qt.PointingHandCursor)
@@ -216,8 +377,35 @@ class DashboardPage(QWidget):
 
         self.root_layout.addLayout(top_row)
 
-        # 4 KPI Cards Row
-        kpi_grid = QGridLayout()
+        # Dynamic Date & Live Sync Banner Card
+        self.date_banner = QFrame()
+        self.date_banner.setObjectName("BannerCard")
+        banner_lay = QHBoxLayout(self.date_banner)
+        banner_lay.setContentsMargins(18, 12, 18, 12)
+        banner_lay.setSpacing(12)
+
+        self.lbl_dynamic_date = QLabel()
+        self.lbl_dynamic_date.setObjectName("DynamicDateLabel")
+        self.lbl_dynamic_date.setWordWrap(True)
+        banner_lay.addWidget(self.lbl_dynamic_date, stretch=1)
+
+        self.lbl_last_sync = QLabel()
+        self.lbl_last_sync.setObjectName("PageSubtitle")
+        banner_lay.addWidget(self.lbl_last_sync)
+
+        self.btn_quick_refresh = QPushButton()
+        self.btn_quick_refresh.setObjectName("PrimaryButton")
+        self.btn_quick_refresh.setCursor(Qt.PointingHandCursor)
+        self.btn_quick_refresh.clicked.connect(self._handle_quick_refresh)
+        banner_lay.addWidget(self.btn_quick_refresh)
+
+        self.root_layout.addWidget(self.date_banner)
+
+        # 4 KPI Cards Container
+        self.kpi_container = QWidget()
+        self.kpi_container.setObjectName("TransparentContainer")
+        kpi_grid = QGridLayout(self.kpi_container)
+        kpi_grid.setContentsMargins(0, 0, 0, 0)
         kpi_grid.setSpacing(14)
 
         self.card_balance, self.lbl_kpi_balance_title, self.lbl_kpi_balance_val, self.lbl_kpi_balance_sub = (
@@ -237,32 +425,61 @@ class DashboardPage(QWidget):
         kpi_grid.addWidget(self.card_income, 0, 1)
         kpi_grid.addWidget(self.card_expense, 0, 2)
         kpi_grid.addWidget(self.card_savings, 0, 3)
-        self.root_layout.addLayout(kpi_grid)
+        self.root_layout.addWidget(self.kpi_container)
 
-        # Monthly Budget Bar Card
-        budget_card = QFrame()
-        budget_card.setObjectName("Card")
-        budget_layout = QVBoxLayout(budget_card)
+        # Customizable Budget Goal Bar Card (supports assigning any specific goal or All Goals)
+        self.budget_card = QFrame()
+        self.budget_card.setObjectName("Card")
+        budget_layout = QVBoxLayout(self.budget_card)
         budget_layout.setContentsMargins(18, 14, 18, 14)
-        budget_layout.setSpacing(8)
+        budget_layout.setSpacing(10)
 
         budget_top = QHBoxLayout()
+        budget_top.setSpacing(10)
         self.lbl_budget_title = QLabel()
         self.lbl_budget_title.setObjectName("SectionHeader")
-        self.lbl_budget_status = QLabel()
-        self.lbl_budget_status.setObjectName("CardTitle")
         budget_top.addWidget(self.lbl_budget_title)
         budget_top.addStretch()
-        budget_top.addWidget(self.lbl_budget_status)
+
+        self.lbl_assign_goal = QLabel()
+        self.lbl_assign_goal.setObjectName("CardTitle")
+        budget_top.addWidget(self.lbl_assign_goal)
+
+        self.goal_selector_combo = QComboBox()
+        self.goal_selector_combo.setMinimumWidth(230)
+        self.goal_selector_combo.currentIndexChanged.connect(self._on_goal_combo_changed)
+        budget_top.addWidget(self.goal_selector_combo)
+
+        self.btn_add_to_goal = QPushButton()
+        self.btn_add_to_goal.setObjectName("IncomeButton")
+        self.btn_add_to_goal.setCursor(Qt.PointingHandCursor)
+        self.btn_add_to_goal.clicked.connect(self._handle_add_entry_to_assigned_goal)
+        budget_top.addWidget(self.btn_add_to_goal)
+
         budget_layout.addLayout(budget_top)
 
         self.budget_progress = QProgressBar()
         self.budget_progress.setRange(0, 100)
         budget_layout.addWidget(self.budget_progress)
-        self.root_layout.addWidget(budget_card)
 
-        # Charts Row (Donut + Cashflow)
-        charts_row = QHBoxLayout()
+        budget_bottom = QHBoxLayout()
+        self.lbl_budget_status = QLabel()
+        self.lbl_budget_status.setObjectName("CardTitle")
+        self.lbl_budget_status.setWordWrap(True)
+        budget_bottom.addWidget(self.lbl_budget_status, stretch=1)
+
+        self.lbl_budget_deadline = QLabel()
+        self.lbl_budget_deadline.setObjectName("PageSubtitle")
+        budget_bottom.addWidget(self.lbl_budget_deadline)
+        budget_layout.addLayout(budget_bottom)
+
+        self.root_layout.addWidget(self.budget_card)
+
+        # Charts Row Container (Donut + Cashflow)
+        self.charts_container = QWidget()
+        self.charts_container.setObjectName("TransparentContainer")
+        charts_row = QHBoxLayout(self.charts_container)
+        charts_row.setContentsMargins(0, 0, 0, 0)
         charts_row.setSpacing(14)
 
         donut_card = QFrame()
@@ -287,12 +504,12 @@ class DashboardPage(QWidget):
         cash_layout.addWidget(self.cash_widget)
         charts_row.addWidget(cash_card, stretch=2)
 
-        self.root_layout.addLayout(charts_row)
+        self.root_layout.addWidget(self.charts_container)
 
         # Recent Transactions Section
-        recent_card = QFrame()
-        recent_card.setObjectName("Card")
-        recent_layout = QVBoxLayout(recent_card)
+        self.recent_card = QFrame()
+        self.recent_card.setObjectName("Card")
+        recent_layout = QVBoxLayout(self.recent_card)
         recent_layout.setContentsMargins(18, 14, 18, 14)
         recent_layout.setSpacing(10)
 
@@ -317,7 +534,7 @@ class DashboardPage(QWidget):
         self.recent_table.setMinimumHeight(280)
         recent_layout.addWidget(self.recent_table)
 
-        self.root_layout.addWidget(recent_card, stretch=1)
+        self.root_layout.addWidget(self.recent_card, stretch=1)
 
     def _create_kpi_card(self, val_obj_name: str):
         card = QFrame()
@@ -337,21 +554,71 @@ class DashboardPage(QWidget):
         lay.addWidget(lbl_s)
         return card, lbl_t, lbl_v, lbl_s
 
+    def _refresh_dynamic_date_label(self) -> None:
+        self.lbl_dynamic_date.setText(get_dynamic_today_banner(self.lang, include_time=True))
+
+    def _handle_quick_refresh(self) -> None:
+        self._refresh_dynamic_date_label()
+        if self.on_update_data:
+            self.on_update_data()
+
+    def _on_goal_combo_changed(self) -> None:
+        if self._updating_goal_combo:
+            return
+        gid = self.goal_selector_combo.currentData() or "all"
+        if self.on_select_goal:
+            self.on_select_goal(gid)
+
+    def _handle_add_entry_to_assigned_goal(self) -> None:
+        target_goal = self.selected_goal or (self.goals[0] if self.goals else None)
+        if target_goal and self.on_add_goal_entry:
+            self.on_add_goal_entry(target_goal)
+
+    def _open_customize_dialog(self) -> None:
+        dlg = DashboardCustomizeDialog(
+            config=self.dash_config,
+            goals=self.goals,
+            lang=self.lang,
+            parent=self,
+        )
+        if dlg.exec() == DashboardCustomizeDialog.Accepted and dlg.result_config:
+            self.dash_config = dlg.result_config
+            if self.on_save_config:
+                self.on_save_config(dlg.result_config)
+
     def refresh_data(
         self,
         summary: Dict[str, Any],
         recent_txs: List[Dict[str, Any]],
         lang: str,
         theme: str,
+        dash_config: Optional[Dict[str, Any]] = None,
     ) -> None:
         self.lang = lang
         self.theme = theme
+        if dash_config:
+            self.dash_config = dict(dash_config)
+        self.goals = summary.get("goals", [])
+        self.selected_goal = summary.get("selected_goal")
         palette = get_palette(theme)
 
         self.lbl_title.setText(tr("app_title", lang))
         self.lbl_subtitle.setText(tr("app_subtitle", lang))
+        self.btn_customize.setText(tr("dash_customize_btn", lang))
         self.btn_add_expense.setText(tr("btn_add_expense", lang))
         self.btn_add_income.setText(tr("btn_add_income", lang))
+
+        # Dynamic Date Banner
+        self._refresh_dynamic_date_label()
+        last_upd = summary.get("last_data_update", "")
+        self.lbl_last_sync.setText(f"{tr('lbl_last_updated', lang)} {last_upd}" if last_upd else "")
+        self.btn_quick_refresh.setText(tr("btn_quick_refresh", lang))
+
+        # Apply section visibility from customization
+        self.kpi_container.setVisible(bool(self.dash_config.get("show_kpis", True)))
+        self.budget_card.setVisible(bool(self.dash_config.get("show_budget", True)))
+        self.charts_container.setVisible(bool(self.dash_config.get("show_charts", True)))
+        self.recent_card.setVisible(bool(self.dash_config.get("show_recent", True)))
 
         # KPIs
         bal = summary["net_balance"]
@@ -377,13 +644,46 @@ class DashboardPage(QWidget):
         self.lbl_kpi_savings_val.setText(pct_str)
         self.lbl_kpi_savings_sub.setText(f"{tr('kpi_tx_count', lang)}: {format_number(cnt, lang)}")
 
-        # Budget bar
+        # Populate Budget Goal Selector Combo
+        self._updating_goal_combo = True
+        self.lbl_assign_goal.setText(tr("dash_select_goal_lbl", lang))
+        self.goal_selector_combo.clear()
+        self.goal_selector_combo.addItem(tr("dash_all_goals_opt", lang), "all")
+        for g in self.goals:
+            ic = (g.get("icon") or "🎯").strip()
+            self.goal_selector_combo.addItem(f"{ic}  {g.get('title', '')}", g["id"])
+
+        active_gid = summary.get("dashboard_goal_id", "all")
+        g_idx = self.goal_selector_combo.findData(active_gid)
+        if g_idx >= 0:
+            self.goal_selector_combo.setCurrentIndex(g_idx)
+        self._updating_goal_combo = False
+
+        self.btn_add_to_goal.setText(tr("dash_btn_add_goal_entry", lang))
+        self.btn_add_to_goal.setVisible(len(self.goals) > 0)
+
+        # Budget bar for either the assigned specific goal OR overall goals
         m_exp = summary["monthly_expense"]
         b_lim = max(summary["budget_limit"], 1.0)
         pct_budget = int(min(round((m_exp / b_lim) * 100), 100))
-        self.lbl_budget_title.setText(tr("budget_title", lang))
+
+        if self.selected_goal:
+            ic = (self.selected_goal.get("icon") or "🎯").strip()
+            self.lbl_budget_title.setText(f"{ic}  {self.selected_goal.get('title', '')}")
+            dl = self.selected_goal.get("deadline", "")
+            notes = self.selected_goal.get("notes", "")
+            meta_parts = []
+            if dl:
+                meta_parts.append(f"📅 {dl}")
+            if notes:
+                meta_parts.append(notes)
+            self.lbl_budget_deadline.setText("  •  ".join(meta_parts))
+        else:
+            self.lbl_budget_title.setText(f"🎯  {tr('budget_title', lang)}")
+            self.lbl_budget_deadline.setText("")
+
         rem = b_lim - m_exp
-        if rem >= 0:
+        if rem > 0:
             status_txt = (
                 f"{tr('budget_spent', lang)} {format_toman(m_exp, lang)}  |  "
                 f"{tr('budget_limit', lang)} {format_toman(b_lim, lang)}  |  "
@@ -392,7 +692,8 @@ class DashboardPage(QWidget):
         else:
             status_txt = (
                 f"{tr('budget_spent', lang)} {format_toman(m_exp, lang)}  |  "
-                f"{tr('budget_over', lang)} ({format_toman(abs(rem), lang)})"
+                f"{tr('budget_limit', lang)} {format_toman(b_lim, lang)}  |  "
+                f"{tr('budget_over', lang)}"
             )
         self.lbl_budget_status.setText(status_txt)
         self.budget_progress.setValue(pct_budget)

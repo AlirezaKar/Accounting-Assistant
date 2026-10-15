@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 from core.i18n import (
     ACCOUNTS,
     CATEGORIES,
+    format_with_optional_icon,
     get_account_label,
     get_category_label,
     get_necessity_label,
@@ -158,6 +159,8 @@ class TransactionsPage(QWidget):
         parent=None,
     ):
         super().__init__(parent)
+        self.setObjectName("PageContainer")
+        self.setAttribute(Qt.WA_StyledBackground, True)
         self.on_add_tx = on_add_tx
         self.on_edit_tx = on_edit_tx
         self.on_delete_tx = on_delete_tx
@@ -295,7 +298,8 @@ class TransactionsPage(QWidget):
         self.cat_combo.clear()
         self.cat_combo.addItem(tr("filter_all_categories", lang), "all")
         for c in CATEGORIES:
-            self.cat_combo.addItem(f"{c['icon']} {c[lang]}", c["id"])
+            lbl = format_with_optional_icon(c.get("icon", ""), c.get(lang) or c.get("fa", c["id"]))
+            self.cat_combo.addItem(lbl, c["id"])
         c_idx = self.cat_combo.findData(cur_cat)
         if c_idx >= 0:
             self.cat_combo.setCurrentIndex(c_idx)
@@ -303,7 +307,8 @@ class TransactionsPage(QWidget):
         self.acc_combo.clear()
         self.acc_combo.addItem(tr("filter_all_accounts", lang), "all")
         for a in ACCOUNTS:
-            self.acc_combo.addItem(f"{a['icon']} {a[lang]}", a["id"])
+            lbl = format_with_optional_icon(a.get("icon", ""), a.get(lang) or a.get("fa", a["id"]))
+            self.acc_combo.addItem(lbl, a["id"])
         a_idx = self.acc_combo.findData(cur_acc)
         if a_idx >= 0:
             self.acc_combo.setCurrentIndex(a_idx)
@@ -364,6 +369,7 @@ class TransactionsPage(QWidget):
 
             # Compact Icon-Only Edit & Delete Buttons
             action_widget = QWidget()
+            action_widget.setObjectName("TransparentContainer")
             action_layout = QHBoxLayout(action_widget)
             action_layout.setContentsMargins(4, 4, 4, 4)
             action_layout.setSpacing(6)

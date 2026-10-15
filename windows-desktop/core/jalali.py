@@ -42,6 +42,28 @@ JALALI_MONTHS_EN = [
     "Esfand",
 ]
 
+# Python date.weekday(): Monday is 0 ... Sunday is 6
+JALALI_WEEKDAYS_FA = [
+    "دوشنبه",
+    "سه‌شنبه",
+    "چهارشنبه",
+    "پنج‌شنبه",
+    "جمعه",
+    "شنبه",
+    "یک‌شنبه",
+]
+
+GREGORIAN_WEEKDAYS_EN = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+]
+
+
 
 def to_persian_digits(value: str | int | float) -> str:
     """Convert ASCII digits in string to Persian digits."""
@@ -141,6 +163,37 @@ def today_jalali_str() -> str:
     today = date.today()
     jy, jm, jd = gregorian_to_jalali(today.year, today.month, today.day)
     return f"{jy:04d}/{jm:02d}/{jd:02d}"
+
+
+def today_iso_str() -> str:
+    """Return today's Gregorian ISO date formatted as YYYY-MM-DD."""
+    return date.today().isoformat()
+
+
+def get_dynamic_today_banner(lang: str = "fa", include_time: bool = True) -> str:
+    """Return a formatted dynamic date (and optional live clock) string for today."""
+    now = datetime.now()
+    today = now.date()
+    jy, jm, jd = gregorian_to_jalali(today.year, today.month, today.day)
+    jal_numeric = f"{jy:04d}/{jm:02d}/{jd:02d}"
+    iso_numeric = today.isoformat()
+    time_str = now.strftime("%H:%M")
+
+    if lang == "fa":
+        weekday = JALALI_WEEKDAYS_FA[today.weekday()]
+        month_name = JALALI_MONTHS_FA[jm] if 1 <= jm <= 12 else str(jm)
+        base = to_persian_digits(f"📅 امروز: {weekday} {jd} {month_name} {jy} ({jal_numeric})  •  میلادی: {iso_numeric}")
+        if include_time:
+            base += to_persian_digits(f"  •  🕒 ساعت {time_str}")
+        return base
+    else:
+        weekday = GREGORIAN_WEEKDAYS_EN[today.weekday()]
+        month_name = JALALI_MONTHS_EN[jm] if 1 <= jm <= 12 else str(jm)
+        base = f"📅 Today: {weekday}, {iso_numeric} ({jd} {month_name} {jy} — {jal_numeric})"
+        if include_time:
+            base += f"  •  🕒 {time_str}"
+        return base
+
 
 
 def iso_to_jalali_str(iso_date: str) -> str:

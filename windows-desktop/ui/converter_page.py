@@ -39,6 +39,8 @@ class ConverterPage(QWidget):
         parent=None,
     ):
         super().__init__(parent)
+        self.setObjectName("PageContainer")
+        self.setAttribute(Qt.WA_StyledBackground, True)
         self.on_save_rates = on_save_rates
         self.on_reset_rates = on_reset_rates
         self.on_record_converted_tx = on_record_converted_tx

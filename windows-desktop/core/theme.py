@@ -1,6 +1,7 @@
 """
 Dark & Light Mode Qt Style Sheets (QSS) and Color Palettes for the PySide6 Windows Desktop App.
-Uses Vazir and B Nazanin for Persian typography.
+Uses Vazir and B Nazanin for Persian typography and enforces consistent background colors
+across QMainWindow, QScrollArea viewports, QStackedWidget, and page containers.
 """
 
 from typing import Dict
@@ -11,6 +12,7 @@ PALETTES: Dict[str, Dict[str, str]] = {
         "bg_sidebar": "#0F172A",
         "bg_card": "#1E293B",
         "bg_card_hover": "#263449",
+        "bg_banner": "#172554",
         "bg_input": "#0F172A",
         "border": "#334155",
         "text_primary": "#F8FAFC",
@@ -30,11 +32,12 @@ PALETTES: Dict[str, Dict[str, str]] = {
         "bg_sidebar": "#FFFFFF",
         "bg_card": "#FFFFFF",
         "bg_card_hover": "#F8FAFC",
+        "bg_banner": "#EEF2FF",
         "bg_input": "#F8FAFC",
-        "border": "#E2E8F0",
+        "border": "#CBD5E1",
         "text_primary": "#0F172A",
         "text_secondary": "#475569",
-        "text_muted": "#94A3B8",
+        "text_muted": "#64748B",
         "accent": "#4F46E5",
         "accent_hover": "#4338CA",
         "income": "#059669",
@@ -51,6 +54,45 @@ def get_palette(theme: str = "dark") -> Dict[str, str]:
     return PALETTES.get(theme, PALETTES["dark"])
 
 
+def apply_qt_palette(target, theme: str = "dark") -> None:
+    """
+    Apply a native QPalette matching the active theme ('dark' or 'light')
+    so QScrollArea viewports, dialogs, and unstyled child QWidgets never
+    fall back to a reversed OS system background color.
+    """
+    try:
+        from PySide6.QtGui import QColor, QPalette
+
+        p = get_palette(theme)
+        pal = QPalette()
+        bg_main = QColor(p["bg_main"])
+        bg_card = QColor(p["bg_card"])
+        bg_input = QColor(p["bg_input"])
+        txt_pri = QColor(p["text_primary"])
+        txt_sec = QColor(p["text_secondary"])
+        accent = QColor(p["accent"])
+        white = QColor("#FFFFFF")
+
+        pal.setColor(QPalette.Window, bg_main)
+        pal.setColor(QPalette.WindowText, txt_pri)
+        pal.setColor(QPalette.Base, bg_input)
+        pal.setColor(QPalette.AlternateBase, QColor(p["table_alt"]))
+        pal.setColor(QPalette.ToolTipBase, bg_card)
+        pal.setColor(QPalette.ToolTipText, txt_pri)
+        pal.setColor(QPalette.Text, txt_pri)
+        pal.setColor(QPalette.Button, bg_card)
+        pal.setColor(QPalette.ButtonText, txt_pri)
+        pal.setColor(QPalette.BrightText, white)
+        pal.setColor(QPalette.Highlight, accent)
+        pal.setColor(QPalette.HighlightedText, white)
+        if hasattr(QPalette, "PlaceholderText"):
+            pal.setColor(QPalette.PlaceholderText, txt_sec)
+
+        target.setPalette(pal)
+    except Exception:
+        pass
+
+
 def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> str:
     p = get_palette(theme)
     if font_choice == "b_nazanin":
@@ -64,7 +106,16 @@ def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> s
         base_size = "14px"
 
     return f"""
-    QMainWindow, QDialog, QScrollArea {{
+    QMainWindow,
+    QDialog,
+    QMessageBox,
+    QStackedWidget,
+    QScrollArea,
+    QScrollArea > QWidget,
+    QScrollArea > QWidget > QWidget,
+    QWidget#CentralWidget,
+    QWidget#ScrollViewport,
+    QWidget#PageContainer {{
         background-color: {p['bg_main']};
         color: {p['text_primary']};
         font-family: {font_family};
@@ -78,6 +129,12 @@ def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> s
         font-size: {base_size};
     }}
 
+    QWidget#TransparentContainer,
+    QLabel,
+    QCheckBox {{
+        background-color: transparent;
+    }}
+
     /* Sidebar */
     QFrame#Sidebar {{
         background-color: {p['bg_sidebar']};
@@ -89,11 +146,13 @@ def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> s
         font-size: 18px;
         font-weight: bold;
         color: {p['text_primary']};
+        background-color: transparent;
     }}
 
     QLabel#AppLogoSubtitle {{
         font-size: 11.5px;
         color: {p['text_secondary']};
+        background-color: transparent;
     }}
 
     QPushButton#NavButton {{
@@ -117,17 +176,32 @@ def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> s
         color: #FFFFFF;
     }}
 
-    /* Cards */
+    /* Cards & Banners */
     QFrame#Card {{
         background-color: {p['bg_card']};
         border: 1px solid {p['border']};
         border-radius: 14px;
     }}
 
+    QFrame#BannerCard {{
+        background-color: {p['bg_banner']};
+        border: 1px solid {p['accent']};
+        border-radius: 12px;
+    }}
+
+    QLabel#DynamicDateLabel {{
+        font-family: "B Nazanin", "Vazir", "Vazirmatn", sans-serif;
+        font-size: 14.5px;
+        font-weight: bold;
+        color: {p['text_primary']};
+        background-color: transparent;
+    }}
+
     QLabel#CardTitle {{
         font-size: 13px;
         font-weight: 600;
         color: {p['text_secondary']};
+        background-color: transparent;
     }}
 
     QLabel#KpiValue {{
@@ -135,6 +209,7 @@ def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> s
         font-size: 23px;
         font-weight: bold;
         color: {p['text_primary']};
+        background-color: transparent;
     }}
 
     QLabel#KpiValueIncome {{
@@ -142,6 +217,7 @@ def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> s
         font-size: 23px;
         font-weight: bold;
         color: {p['income']};
+        background-color: transparent;
     }}
 
     QLabel#KpiValueExpense {{
@@ -149,23 +225,27 @@ def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> s
         font-size: 23px;
         font-weight: bold;
         color: {p['expense']};
+        background-color: transparent;
     }}
 
     QLabel#SectionHeader {{
         font-size: 16px;
         font-weight: bold;
         color: {p['text_primary']};
+        background-color: transparent;
     }}
 
     QLabel#PageTitle {{
         font-size: 22px;
         font-weight: bold;
         color: {p['text_primary']};
+        background-color: transparent;
     }}
 
     QLabel#PageSubtitle {{
         font-size: 13px;
         color: {p['text_secondary']};
+        background-color: transparent;
     }}
 
     QLabel#WordsPreview {{
@@ -173,6 +253,7 @@ def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> s
         font-weight: 600;
         color: {p['income']};
         padding: 4px 2px;
+        background-color: transparent;
     }}
 
     /* Buttons */
@@ -219,7 +300,7 @@ def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> s
         background-color: transparent;
         color: {p['expense']};
         border: 1px solid {p['expense']};
-        padding: 5px 10px;
+        padding: 8px 14px;
     }}
 
     QPushButton#DangerButton:hover {{
@@ -287,6 +368,25 @@ def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> s
         border: 1px solid {p['border']};
         selection-background-color: {p['accent']};
         selection-color: #FFFFFF;
+    }}
+
+    QCheckBox {{
+        spacing: 8px;
+        color: {p['text_primary']};
+        font-weight: 600;
+    }}
+
+    QCheckBox::indicator {{
+        width: 18px;
+        height: 18px;
+        border-radius: 5px;
+        border: 1px solid {p['border']};
+        background-color: {p['bg_input']};
+    }}
+
+    QCheckBox::indicator:checked {{
+        background-color: {p['accent']};
+        border-color: {p['accent']};
     }}
 
     /* Tables */

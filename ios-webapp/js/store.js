@@ -212,6 +212,79 @@ window.AppStore = (() => {
     ];
   }
 
+  function getDefaultCmsItems() {
+    const I = window.AppI18n;
+    const list = [];
+    for (const c of I.DEFAULT_CATEGORIES) {
+      const gtype = c.type === "income" ? "income_category" : "expense_category";
+      list.push({
+        id: `${gtype}:${c.id}`,
+        group_type: gtype,
+        code: c.id,
+        name_fa: c.fa,
+        name_en: c.en,
+        icon: c.icon || "",
+        color: c.color || "#6366F1"
+      });
+    }
+    for (const a of I.DEFAULT_ACCOUNTS) {
+      list.push({
+        id: `account:${a.id}`,
+        group_type: "account",
+        code: a.id,
+        name_fa: a.fa,
+        name_en: a.en,
+        icon: a.icon || "",
+        color: a.color || "#6366F1"
+      });
+    }
+    for (const n of I.DEFAULT_NECESSITY_LEVELS) {
+      list.push({
+        id: `necessity:${n.id}`,
+        group_type: "necessity",
+        code: n.id,
+        name_fa: n.fa,
+        name_en: n.en,
+        icon: n.icon || "",
+        color: n.color || "#10B981"
+      });
+    }
+    for (const m of I.DEFAULT_MERCHANTS) {
+      list.push({
+        id: `merchant:${m.id}`,
+        group_type: "merchant",
+        code: m.id,
+        name_fa: m.fa,
+        name_en: m.en,
+        icon: m.icon || "",
+        color: m.color || "#3B82F6"
+      });
+    }
+    for (const t of I.DEFAULT_TAGS) {
+      list.push({
+        id: `tag:${t.id}`,
+        group_type: "tag",
+        code: t.id,
+        name_fa: t.fa,
+        name_en: t.en,
+        icon: t.icon || "",
+        color: t.color || "#8B5CF6"
+      });
+    }
+    for (const qt of I.DEFAULT_QUICK_TITLES) {
+      list.push({
+        id: `quick_title:${qt.id}`,
+        group_type: "quick_title",
+        code: qt.id,
+        name_fa: qt.fa,
+        name_en: qt.en,
+        icon: qt.icon || "",
+        color: qt.color || "#10B981"
+      });
+    }
+    return list;
+  }
+
   function createInitialState() {
     return {
       settings: {
@@ -219,9 +292,15 @@ window.AppStore = (() => {
         theme: "dark",
         font_choice: "vazir_nazanin",
         monthly_budget_toman: 25000000,
+        dashboard_goal_id: "all",
+        dash_show_kpis: true,
+        dash_show_budget: true,
+        dash_show_charts: true,
+        dash_show_recent: true,
         iphone_frame: true,
         last_rate_update: ""
       },
+      cms_items: getDefaultCmsItems(),
       currencies: JSON.parse(JSON.stringify(window.AppI18n.DEFAULT_CURRENCIES)),
       transactions: getDemoTransactions(),
       goals: getDemoGoals()
@@ -229,6 +308,7 @@ window.AppStore = (() => {
   }
 
   let state = loadState();
+  window.AppI18n.syncCmsLists(state.cms_items);
 
   function loadState() {
     try {
@@ -243,11 +323,20 @@ window.AppStore = (() => {
                 theme: "dark",
                 font_choice: "vazir_nazanin",
                 monthly_budget_toman: 25000000,
+                dashboard_goal_id: "all",
+                dash_show_kpis: true,
+                dash_show_budget: true,
+                dash_show_charts: true,
+                dash_show_recent: true,
                 iphone_frame: true,
                 last_rate_update: ""
               },
               parsed.settings || {}
             ),
+            cms_items:
+              Array.isArray(parsed.cms_items) && parsed.cms_items.length > 0
+                ? parsed.cms_items
+                : getDefaultCmsItems(),
             currencies:
               Array.isArray(parsed.currencies) && parsed.currencies.length > 0
                 ? parsed.currencies
@@ -423,6 +512,81 @@ window.AppStore = (() => {
   function resetCurrencies() {
     state.currencies = JSON.parse(JSON.stringify(window.AppI18n.DEFAULT_CURRENCIES));
     saveState();
+  }
+
+  // --- CMS Items CRUD ---
+  function listCmsItems(groupType = "all") {
+    if (!Array.isArray(state.cms_items)) state.cms_items = getDefaultCmsItems();
+    if (!groupType || groupType === "all") return state.cms_items;
+    return state.cms_items.filter((it) => it.group_type === groupType);
+  }
+
+  function saveCmsItem(data) {
+    if (!Array.isArray(state.cms_items)) state.cms_items = getDefaultCmsItems();
+    const gtype = String(data.group_type || "expense_category").trim();
+    const fa = String(data.name_fa || data.fa || "").trim();
+    const en = String(data.name_en || data.en || "").trim() || fa;
+    const icon = String(data.icon !== undefined ? data.icon : "").trim();
+    const color = String(data.color || "#6366F1").trim();
+    let code = String(data.code || "").trim();
+    if (!code) {
+      code = en.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
+      if (!code || code.length < 2) code = generateId("cms");
+    }
+    const id = data.id || `${gtype}:${code}`;
+    const item = { id, group_type: gtype, code, name_fa: fa || en, name_en: en, icon, color };
+
+    const idx = state.cms_items.findIndex((x) => x.id === id);
+    if (idx >= 0) {
+      state.cms_items[idx] = item;
+    } else {
+      state.cms_items.push(item);
+    }
+    window.AppI18n.syncCmsLists(state.cms_items);
+    saveState();
+    return item;
+  }
+
+  function deleteCmsItem(itemId) {
+    if (!Array.isArray(state.cms_items)) return;
+    state.cms_items = state.cms_items.filter((x) => x.id !== itemId);
+    window.AppI18n.syncCmsLists(state.cms_items);
+    saveState();
+  }
+
+  function resetDefaultCmsItems() {
+    state.cms_items = getDefaultCmsItems();
+    window.AppI18n.syncCmsLists(state.cms_items);
+    saveState();
+  }
+
+  function updateAndSyncAllData() {
+    const todayIso = new Date().toISOString().split("T")[0];
+    let maxIso = "";
+    for (const t of state.transactions) {
+      if (t.iso_date && t.iso_date > maxIso) maxIso = t.iso_date;
+    }
+    if (maxIso && maxIso < todayIso) {
+      const diffMs = new Date(todayIso).getTime() - new Date(maxIso).getTime();
+      const diffDays = Math.round(diffMs / 86400000);
+      if (diffDays > 0) {
+        state.transactions = state.transactions.map((t) => {
+          const d = new Date(t.iso_date || todayIso);
+          d.setDate(d.getDate() + diffDays);
+          const nextIso = d.toISOString().split("T")[0];
+          const parsed = window.AppI18n.parseDateInput(nextIso);
+          return Object.assign({}, t, {
+            iso_date: parsed.iso_date,
+            jalali_date: parsed.jalali_date
+          });
+        });
+      }
+    }
+    window.AppI18n.syncCmsLists(state.cms_items || []);
+    const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    state.settings.last_rate_update = `${window.AppI18n.todayJalaliStr()} - ${nowStr}`;
+    saveState();
+    return true;
   }
 
   // --- Goals & Projects CRUD ---
@@ -605,6 +769,15 @@ window.AppStore = (() => {
       goals_total_saved += gSaved;
     }
 
+    const dashGoalId = state.settings.dashboard_goal_id || "all";
+    const selected_goal = goals.find((g) => g.id === dashGoalId) || null;
+    const active_goal_saved = selected_goal
+      ? (selected_goal.entries || []).reduce((acc, e) => acc + (Number(e.amount_toman) || 0), 0)
+      : goals_total_saved;
+    const active_goal_target = selected_goal
+      ? Math.max(Number(selected_goal.target_toman) || 1, 1)
+      : Math.max(goals_total_target, 1);
+
     return {
       total_income,
       total_expense,
@@ -613,6 +786,11 @@ window.AppStore = (() => {
       tx_count: txs.length,
       goals_total_target,
       goals_total_saved,
+      active_goal_saved,
+      active_goal_target,
+      dashboard_goal_id: selected_goal ? selected_goal.id : "all",
+      selected_goal,
+      goals,
       by_category,
       by_necessity,
       by_account
@@ -623,15 +801,21 @@ window.AppStore = (() => {
     return JSON.stringify(
       {
         app: "Accounting-Assistant",
-        version: "1.1",
+        version: "1.2",
         exported_at: new Date().toISOString(),
         currency: "TOMAN",
         settings: {
           language: state.settings.language,
           theme: state.settings.theme,
           font_choice: state.settings.font_choice,
-          monthly_budget_toman: state.settings.monthly_budget_toman
+          monthly_budget_toman: state.settings.monthly_budget_toman,
+          dashboard_goal_id: state.settings.dashboard_goal_id || "all",
+          dash_show_kpis: state.settings.dash_show_kpis !== false,
+          dash_show_budget: state.settings.dash_show_budget !== false,
+          dash_show_charts: state.settings.dash_show_charts !== false,
+          dash_show_recent: state.settings.dash_show_recent !== false
         },
+        cms_items: listCmsItems(),
         currencies: state.currencies,
         goals: listGoals(),
         transactions: state.transactions
@@ -643,6 +827,13 @@ window.AppStore = (() => {
 
   function importJsonBackup(jsonStr) {
     const payload = JSON.parse(jsonStr);
+    if (Array.isArray(payload.cms_items) && payload.cms_items.length > 0) {
+      for (const item of payload.cms_items) {
+        if (item && (item.name_fa || item.fa)) {
+          saveCmsItem(item);
+        }
+      }
+    }
     if (Array.isArray(payload.currencies) && payload.currencies.length > 0) {
       const rateMap = {};
       for (const c of payload.currencies) {
@@ -700,6 +891,11 @@ window.AppStore = (() => {
     recalculateFromUsdBase,
     fetchLiveExchangeRates,
     resetCurrencies,
+    listCmsItems,
+    saveCmsItem,
+    deleteCmsItem,
+    resetDefaultCmsItems,
+    updateAndSyncAllData,
     listGoals,
     getGoal,
     saveGoal,

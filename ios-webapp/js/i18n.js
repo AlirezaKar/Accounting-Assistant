@@ -5,7 +5,7 @@
  */
 
 window.AppI18n = (() => {
-  const CATEGORIES = [
+  const DEFAULT_CATEGORIES = [
     // Expense / Purchase Categories
     { id: "groceries", type: "expense", icon: "🛒", color: "#10B981", fa: "خوراک و سوپرمارکت", en: "Groceries & Supermarket" },
     { id: "restaurant", type: "expense", icon: "🍔", color: "#F59E0B", fa: "رستوران و کافه", en: "Restaurant & Cafe" },
@@ -26,18 +26,69 @@ window.AppI18n = (() => {
     { id: "other_income", type: "income", icon: "✨", color: "#14B8A6", fa: "سایر درآمدها", en: "Other Income" }
   ];
 
-  const ACCOUNTS = [
-    { id: "main_card", icon: "💳", fa: "کارت بانکی اصلی", en: "Main Bank Card" },
-    { id: "savings_card", icon: "🏦", fa: "کارت پس‌انداز", en: "Savings Account" },
-    { id: "cash_wallet", icon: "💵", fa: "کیف پول / نقدی", en: "Cash Wallet" },
-    { id: "secondary_card", icon: "💳", fa: "کارت بانکی دوم", en: "Secondary Card" },
-    { id: "crypto_forex", icon: "🌍", fa: "حساب ارزی / طلا", en: "FX / Gold Wallet" }
+  const DEFAULT_ACCOUNTS = [
+    { id: "main_card", icon: "💳", color: "#6366F1", fa: "کارت بانکی اصلی", en: "Main Bank Card" },
+    { id: "savings_card", icon: "🏦", color: "#10B981", fa: "کارت پس‌انداز", en: "Savings Account" },
+    { id: "cash_wallet", icon: "💵", color: "#F59E0B", fa: "کیف پول / نقدی", en: "Cash Wallet" },
+    { id: "secondary_card", icon: "💳", color: "#3B82F6", fa: "کارت بانکی دوم", en: "Secondary Card" },
+    { id: "crypto_forex", icon: "🌍", color: "#8B5CF6", fa: "حساب ارزی / طلا", en: "FX / Gold Wallet" }
   ];
 
-  const NECESSITY_LEVELS = [
-    { id: "essential", color: "#10B981", fa: "ضروری (نیاز اصلی)", en: "Essential (Need)" },
-    { id: "optional", color: "#F59E0B", fa: "غیرضروری (خواسته/تفریحی)", en: "Optional (Want)" },
-    { id: "savings", color: "#6366F1", fa: "پس‌انداز / سرمایه‌گذاری", en: "Savings / Investment" }
+  const DEFAULT_NECESSITY_LEVELS = [
+    { id: "essential", icon: "✅", color: "#10B981", fa: "ضروری (نیاز اصلی)", en: "Essential (Need)" },
+    { id: "optional", icon: "🎯", color: "#F59E0B", fa: "غیرضروری (خواسته/تفریحی)", en: "Optional (Want)" },
+    { id: "savings", icon: "💎", color: "#6366F1", fa: "پس‌انداز / سرمایه‌گذاری", en: "Savings / Investment" }
+  ];
+
+  const DEFAULT_MERCHANTS = [
+    { id: "digikala", icon: "🛍️", color: "#EF4444", fa: "دیجی‌کالا", en: "Digikala" },
+    { id: "hyperstar", icon: "🛒", color: "#10B981", fa: "هایپراستار / سوپرمارکت", en: "Hyperstar / Supermarket" },
+    { id: "snapp", icon: "🚕", color: "#3B82F6", fa: "اسنپ / تپسی", en: "Snapp / Ride" },
+    { id: "cafe_rest", icon: "☕", color: "#F59E0B", fa: "کافه و رستوران", en: "Cafe & Restaurant" },
+    { id: "employer", icon: "🏢", color: "#6366F1", fa: "کارفرما / شرکت", en: "Employer / Client" }
+  ];
+
+  const DEFAULT_TAGS = [
+    { id: "tag_monthly", icon: "📅", color: "#6366F1", fa: "ماهانه", en: "monthly" },
+    { id: "tag_home", icon: "🏠", color: "#10B981", fa: "خانه", en: "home" },
+    { id: "tag_work", icon: "💼", color: "#3B82F6", fa: "کاری", en: "work" },
+    { id: "tag_installment", icon: "🏦", color: "#F97316", fa: "قسط", en: "installment" },
+    { id: "tag_urgent", icon: "⚡", color: "#EF4444", fa: "فوری", en: "urgent" }
+  ];
+
+  const DEFAULT_QUICK_TITLES = [
+    { id: "title_groceries", icon: "🛒", color: "#10B981", fa: "خرید هفتگی سوپرمارکت", en: "Weekly Groceries" },
+    { id: "title_rent", icon: "🏠", color: "#6366F1", fa: "اجاره خانه و شارژ ساختمان", en: "Monthly Rent & Bills" },
+    { id: "title_taxi", icon: "🚕", color: "#3B82F6", fa: "هزینه تردد و بنزین", en: "Transport & Fuel" },
+    { id: "title_salary", icon: "💼", color: "#10B981", fa: "حقوق و دستمزد ماهانه", en: "Monthly Salary" }
+  ];
+
+  const CATEGORIES = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+  const ACCOUNTS = JSON.parse(JSON.stringify(DEFAULT_ACCOUNTS));
+  const NECESSITY_LEVELS = JSON.parse(JSON.stringify(DEFAULT_NECESSITY_LEVELS));
+  const CUSTOM_MERCHANTS = JSON.parse(JSON.stringify(DEFAULT_MERCHANTS));
+  const CUSTOM_TAGS = JSON.parse(JSON.stringify(DEFAULT_TAGS));
+  const CUSTOM_TITLES = JSON.parse(JSON.stringify(DEFAULT_QUICK_TITLES));
+
+  const CMS_ICON_CHOICES = [
+    "",
+    "🛒", "🍔", "☕", "🚕", "🚗", "⛽", "🏠", "🛍️", "💊", "🏥",
+    "🎬", "🎮", "🏦", "📚", "🎓", "📦", "💼", "💻", "📈", "🏷️",
+    "🎁", "✨", "💳", "💵", "🌍", "🪙", "🎯", "✈️", "💍", "🛡️",
+    "📱", "🔧", "🐾", "🏋️", "🎨", "⚡", "🧾", "🏢", "✅", "📌"
+  ];
+
+  const CMS_COLOR_CHOICES = [
+    { hex: "#10B981", fa: "سبز زمردی (#10B981)", en: "Emerald (#10B981)" },
+    { hex: "#6366F1", fa: "نیلی / بنفش (#6366F1)", en: "Indigo (#6366F1)" },
+    { hex: "#3B82F6", fa: "آبی (#3B82F6)", en: "Blue (#3B82F6)" },
+    { hex: "#F59E0B", fa: "نارنجی طلایی (#F59E0B)", en: "Amber (#F59E0B)" },
+    { hex: "#EF4444", fa: "قرمز (#EF4444)", en: "Red (#EF4444)" },
+    { hex: "#EC4899", fa: "صورتی (#EC4899)", en: "Pink (#EC4899)" },
+    { hex: "#8B5CF6", fa: "بنفش (#8B5CF6)", en: "Purple (#8B5CF6)" },
+    { hex: "#14B8A6", fa: "فیروزه‌ای (#14B8A6)", en: "Teal (#14B8A6)" },
+    { hex: "#F97316", fa: "نارنجی تند (#F97316)", en: "Orange (#F97316)" },
+    { hex: "#64748B", fa: "خاکستری (#64748B)", en: "Slate (#64748B)" }
   ];
 
   const DEFAULT_CURRENCIES = [
@@ -64,8 +115,41 @@ window.AppI18n = (() => {
       tab_dashboard: "داشبورد",
       tab_transactions: "تراکنش‌ها",
       tab_add: "ثبت جدید",
+      tab_cms: "مدیریت داده",
       tab_converter: "مبدل ارز",
-      tab_goals: "اهداف و بودجه",
+      tab_goals: "اهداف و تنظیمات",
+      dash_customize_btn: "⚙️ سفارشی‌سازی",
+      dash_customize_title: "⚙️ سفارشی‌سازی صفحه داشبورد",
+      dash_select_goal_lbl: "هدف بودجه نمایشی در داشبورد:",
+      dash_all_goals_opt: "🎯 همه اهداف مالی (مجموع کل)",
+      dash_show_kpis: "نمایش کارت موجودی، درآمد و هزینه",
+      dash_show_budget: "نمایش کارت هدف بودجه انتخابی",
+      dash_show_charts: "نمایش نمودار دایره‌ای دسته‌بندی‌ها",
+      dash_show_recent: "نمایش لیست آخرین تراکنش‌ها",
+      btn_update_data: "🔄 بروزرسانی داده‌ها و تاریخ روز",
+      toast_data_updated: "داده‌ها، آمار داشبورد و تاریخ روز با موفقیت بروزرسانی شدند ✓",
+      cms_title: "🗂️ مدیریت دسته‌بندی‌ها و داده‌های سفارشی (CMS)",
+      cms_subtitle: "افزودن، ویرایش و حذف دسته‌بندی‌ها، کارت‌ها، اولویت‌ها، فروشندگان و برچسب‌های صفحه تراکنش (انتخاب آیکون اختیاری است)",
+      cms_lbl_group: "بخش / نوع داده:",
+      cms_lbl_name_fa: "عنوان (فارسی / اصلی):",
+      cms_ph_name_fa: "مثلاً: کافی‌شاپ، تعمیرات خودرو، بانک سامان...",
+      cms_lbl_name_en: "عنوان انگلیسی (اختیاری):",
+      cms_lbl_icon: "آیکون / نماد (اختیاری):",
+      cms_icon_optional_none: "بدون آیکون (اختیاری)",
+      cms_lbl_color: "رنگ نمایشی:",
+      cms_btn_add: "➕ افزودن به لیست",
+      cms_btn_update: "💾 ذخیره ویرایش",
+      cms_btn_reset_defaults: "🔄 بازگردانی مقادیر پیش‌فرض",
+      cms_group_expense_cat: "➖ دسته‌بندی خرید / هزینه",
+      cms_group_income_cat: "➕ دسته‌بندی درآمد",
+      cms_group_account: "💳 کارت بانکی / روش پرداخت",
+      cms_group_necessity: "⚖️ نوع نیاز / اولویت",
+      cms_group_merchant: "🏪 فروشنده / طرف حساب",
+      cms_group_tag: "🏷️ برچسب آماده (Tag)",
+      cms_group_quick_title: "📝 عنوان آماده تراکنش",
+      lbl_quick_title_pick: "انتخاب از عنوان‌های آماده:",
+      lbl_quick_tag_pick: "افزودن برچسب آماده:",
+      btn_quick_add_cat: "➕ دسته جدید",
       frame_toggle_iphone: "📱 نمای موبایل",
       frame_toggle_full: "🖥️ تمام‌صفحه",
       hero_balance_label: "موجودی خالص کل",
@@ -193,8 +277,41 @@ window.AppI18n = (() => {
       tab_dashboard: "Dashboard",
       tab_transactions: "Transactions",
       tab_add: "Quick Add",
+      tab_cms: "CMS Data",
       tab_converter: "Converter",
-      tab_goals: "Goals & Budget",
+      tab_goals: "Goals & Settings",
+      dash_customize_btn: "⚙️ Customize",
+      dash_customize_title: "⚙️ Customize Overview Page",
+      dash_select_goal_lbl: "Assigned Budget Goal on Overview:",
+      dash_all_goals_opt: "🎯 All Budget Goals (Combined Progress)",
+      dash_show_kpis: "Show Hero Balance, Income & Expense Card",
+      dash_show_budget: "Show Assigned Budget Goal Progress Card",
+      dash_show_charts: "Show Expense Category Donut Chart",
+      dash_show_recent: "Show Recent Transactions List",
+      btn_update_data: "🔄 Update Data & Dynamic Date",
+      toast_data_updated: "Overview data, statistics, and dynamic date updated ✓",
+      cms_title: "🗂️ Categories & Custom Data Manager (CMS)",
+      cms_subtitle: "Add, edit, and delete Categories, Bank Cards, Priorities, Merchants, Tags & Quick Titles for the Transaction Page (Icon is optional)",
+      cms_lbl_group: "Data Group / Type:",
+      cms_lbl_name_fa: "Title (Persian / Primary):",
+      cms_ph_name_fa: "e.g., Coffee Shop, Car Maintenance, Saman Bank...",
+      cms_lbl_name_en: "English Title (Optional):",
+      cms_lbl_icon: "Icon / Emoji (Optional):",
+      cms_icon_optional_none: "No Icon (Optional)",
+      cms_lbl_color: "Badge / Chart Color:",
+      cms_btn_add: "➕ Add Item",
+      cms_btn_update: "💾 Save Changes",
+      cms_btn_reset_defaults: "🔄 Restore Defaults",
+      cms_group_expense_cat: "➖ Expense / Purchase Category",
+      cms_group_income_cat: "➕ Income Category",
+      cms_group_account: "💳 Bank Card / Payment Account",
+      cms_group_necessity: "⚖️ Priority / Necessity Level",
+      cms_group_merchant: "🏪 Merchant / Payee",
+      cms_group_tag: "🏷️ Saved Tag",
+      cms_group_quick_title: "📝 Quick Transaction Title",
+      lbl_quick_title_pick: "Pick from saved titles:",
+      lbl_quick_tag_pick: "Add saved tag:",
+      btn_quick_add_cat: "➕ New Category",
       frame_toggle_iphone: "📱 Mobile Frame",
       frame_toggle_full: "🖥️ Full Width",
       hero_balance_label: "Total Net Balance",
@@ -522,12 +639,85 @@ window.AppI18n = (() => {
     return d[key] || DICT.en[key] || key;
   }
 
+  function getDynamicTodayBanner(lang = "fa") {
+    const now = new Date();
+    const [jy, jm, jd] = gregorianToJalali(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    const jalNum = `${jy}/${pad2(jm)}/${pad2(jd)}`;
+    const isoNum = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+    const timeStr = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+    const weekdaysFa = ["یک‌شنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه", "شنبه"];
+    const weekdaysEn = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    if (lang === "fa") {
+      const wd = weekdaysFa[now.getDay()];
+      const mName = JALALI_MONTHS_FA[jm] || String(jm);
+      return toPersianDigits(`📅 امروز: ${wd} ${jd} ${mName} ${jy} (${jalNum}) • میلادی: ${isoNum} • 🕒 ${timeStr}`);
+    }
+    return `📅 Today: ${weekdaysEn[now.getDay()]}, ${isoNum} (${jalNum}) • 🕒 ${timeStr}`;
+  }
+
+  function syncCmsLists(cmsItems) {
+    if (!Array.isArray(cmsItems) || cmsItems.length === 0) return;
+    const cats = [];
+    const accs = [];
+    const necs = [];
+    const merchants = [];
+    const tags = [];
+    const titles = [];
+
+    for (const item of cmsItems) {
+      const gtype = item.group_type || "";
+      const code = item.code || item.id || "";
+      const fa = item.name_fa || item.fa || code;
+      const en = item.name_en || item.en || fa;
+      const icon = item.icon !== undefined ? item.icon : "";
+      const color = item.color || "#6366F1";
+      const entry = { id: code, cms_id: item.id || code, icon, color, fa, en };
+
+      if (gtype === "expense_category") {
+        entry.type = "expense";
+        cats.push(entry);
+      } else if (gtype === "income_category") {
+        entry.type = "income";
+        cats.push(entry);
+      } else if (gtype === "account") {
+        accs.push(entry);
+      } else if (gtype === "necessity") {
+        necs.push(entry);
+      } else if (gtype === "merchant") {
+        merchants.push(entry);
+      } else if (gtype === "tag") {
+        tags.push(entry);
+      } else if (gtype === "quick_title") {
+        titles.push(entry);
+      }
+    }
+
+    if (cats.length > 0) {
+      CATEGORIES.length = 0;
+      CATEGORIES.push(...cats);
+    }
+    if (accs.length > 0) {
+      ACCOUNTS.length = 0;
+      ACCOUNTS.push(...accs);
+    }
+    if (necs.length > 0) {
+      NECESSITY_LEVELS.length = 0;
+      NECESSITY_LEVELS.push(...necs);
+    }
+    CUSTOM_MERCHANTS.length = 0;
+    CUSTOM_MERCHANTS.push(...merchants);
+    CUSTOM_TAGS.length = 0;
+    CUSTOM_TAGS.push(...tags);
+    CUSTOM_TITLES.length = 0;
+    CUSTOM_TITLES.push(...titles);
+  }
+
   function getCategoryMeta(catId) {
     return (
       CATEGORIES.find((c) => c.id === catId) || {
         id: catId,
         type: "expense",
-        icon: "📌",
+        icon: "",
         color: "#64748B",
         fa: catId,
         en: catId
@@ -539,7 +729,7 @@ window.AppI18n = (() => {
     return (
       ACCOUNTS.find((a) => a.id === accId) || {
         id: accId,
-        icon: "💳",
+        icon: "",
         fa: accId,
         en: accId
       }
@@ -551,14 +741,27 @@ window.AppI18n = (() => {
   }
 
   return {
+    DEFAULT_CATEGORIES,
+    DEFAULT_ACCOUNTS,
+    DEFAULT_NECESSITY_LEVELS,
+    DEFAULT_MERCHANTS,
+    DEFAULT_TAGS,
+    DEFAULT_QUICK_TITLES,
     CATEGORIES,
     ACCOUNTS,
     NECESSITY_LEVELS,
+    CUSTOM_MERCHANTS,
+    CUSTOM_TAGS,
+    CUSTOM_TITLES,
+    CMS_ICON_CHOICES,
+    CMS_COLOR_CHOICES,
     DEFAULT_CURRENCIES,
     tr,
     toPersianDigits,
     toEnglishDigits,
     todayJalaliStr,
+    getDynamicTodayBanner,
+    syncCmsLists,
     parseDateInput,
     formatDateDisplay,
     formatNumber,

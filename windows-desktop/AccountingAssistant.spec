@@ -21,6 +21,7 @@ a = Analysis(
         'ui.transaction_dialog',
         'ui.converter_page',
         'ui.analytics_page',
+        'ui.cms_page',
         'ui.settings_page',
     ],
     hookspath=[],

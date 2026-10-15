@@ -30,9 +30,11 @@
 :root,
 [data-theme="dark"] {
   --bg-page: #060b16;
+  --bg-page-top: #1e1b4b;
   --bg-app: #0b1120;
   --bg-card: #151f32;
   --bg-card-elevated: #1e293b;
+  --bg-banner: rgba(30, 58, 138, 0.35);
   --bg-input: #0f172a;
   --bg-glass: rgba(15, 23, 42, 0.88);
   --border-color: rgba(148, 163, 184, 0.18);
@@ -54,9 +56,11 @@
 
 [data-theme="light"] {
   --bg-page: #e2e8f0;
+  --bg-page-top: #dbeafe;
   --bg-app: #f1f5f9;
   --bg-card: #ffffff;
   --bg-card-elevated: #f8fafc;
+  --bg-banner: #eef2ff;
   --bg-input: #f8fafc;
   --bg-glass: rgba(255, 255, 255, 0.9);
   --border-color: rgba(15, 23, 42, 0.12);
@@ -121,7 +125,7 @@ body {
 /* Desktop Preview Wrapper vs Native Phone Viewport */
 @media (min-width: 600px) {
   body.iphone-frame-mode {
-    background: radial-gradient(circle at top, #1e1b4b 0%, var(--bg-page) 70%);
+    background: radial-gradient(circle at top, var(--bg-page-top) 0%, var(--bg-page) 70%);
     min-height: 100vh;
     display: flex;
     flex-direction: column;
@@ -182,9 +186,9 @@ body {
   margin-bottom: 10px;
   padding: 6px 14px;
   border-radius: 14px;
-  background: rgba(15, 23, 42, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #f8fafc;
+  background: var(--bg-glass);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
   font-size: 12.5px;
 }
 
@@ -970,8 +974,20 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   border-top: 1px solid var(--border-color);
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 6px));
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   align-items: center;
+}
+
+.dynamic-date-banner {
+  background: var(--bg-banner);
+  border: 1px solid var(--accent);
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 @media (min-width: 600px) {

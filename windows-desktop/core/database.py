@@ -1,19 +1,38 @@
 """
 SQLite Database Manager for the Windows Desktop Accounting Assistant.
-Provides CRUD for transactions, budget goals & goal entries, exchange rates,
-user settings, analytics queries, and 100% schema-compatible JSON/CSV import & export.
+Provides CRUD for transactions, budget goals & goal entries, custom CMS items
+(categories, accounts, priorities, merchants, tags, quick titles), exchange rates,
+user settings, overview customization, dynamic date sync, and 100% schema-compatible
+JSON/CSV import & export.
 """
 
 import csv
 import json
+import re
 import sqlite3
 import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from .i18n import DEFAULT_CURRENCIES
-from .jalali import gregorian_to_jalali, jalali_or_iso_to_iso
+from .i18n import (
+    DEFAULT_ACCOUNTS,
+    DEFAULT_CATEGORIES,
+    DEFAULT_CURRENCIES,
+    DEFAULT_MERCHANTS,
+    DEFAULT_NECESSITY_LEVELS,
+    DEFAULT_QUICK_TITLES,
+    DEFAULT_TAGS,
+    NECESSITY_LEVELS,
+    sync_cms_lists,
+)
+from .jalali import (
+    get_dynamic_today_banner,
+    gregorian_to_jalali,
+    jalali_or_iso_to_iso,
+    today_iso_str,
+    today_jalali_str,
+)
 
 
 class AccountingDatabase:
@@ -93,6 +112,21 @@ class AccountingDatabase:
             )
             cur.execute(
                 """
+                CREATE TABLE IF NOT EXISTS cms_items (
+                    id TEXT PRIMARY KEY,
+                    group_type TEXT NOT NULL,
+                    code TEXT NOT NULL,
+                    name_fa TEXT NOT NULL,
+                    name_en TEXT NOT NULL,
+                    icon TEXT DEFAULT '',
+                    color TEXT DEFAULT '#6366F1',
+                    sort_order INTEGER DEFAULT 0,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            cur.execute(
+                """
                 CREATE TABLE IF NOT EXISTS settings (
                     key TEXT PRIMARY KEY,
                     value TEXT NOT NULL
@@ -102,6 +136,7 @@ class AccountingDatabase:
             conn.commit()
 
         self._seed_defaults_if_needed()
+        self.sync_cms_to_i18n()
 
     def _seed_defaults_if_needed(self) -> None:
         with self._connect() as conn:
@@ -111,7 +146,15 @@ class AccountingDatabase:
                 "theme": "dark",
                 "font_choice": "vazir_nazanin",
                 "monthly_budget_toman": "25000000",
+                "dashboard_goal_id": "all",
+                "dash_show_kpis": "1",
+                "dash_show_budget": "1",
+                "dash_show_charts": "1",
+                "dash_show_recent": "1",
+                "dash_recent_limit": "8",
+                "last_data_update": f"{today_jalali_str()} ({today_iso_str()})",
                 "seeded_demo": "0",
+                "seeded_cms": "0",
             }
             for k, v in defaults.items():
                 cur.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, v))
@@ -127,6 +170,14 @@ class AccountingDatabase:
                         (c["code"], c["symbol"], c["flag"], c["fa"], c["en"], c["rate_toman"]),
                     )
 
+            cur.execute("SELECT value FROM settings WHERE key = 'seeded_cms'")
+            cms_row = cur.fetchone()
+            cur.execute("SELECT COUNT(*) as cnt FROM cms_items")
+            cms_cnt = cur.fetchone()["cnt"]
+            if (cms_row and cms_row["value"] == "0") or cms_cnt == 0:
+                self._insert_default_cms_items(conn)
+                cur.execute("UPDATE settings SET value = '1' WHERE key = 'seeded_cms'")
+
             cur.execute("SELECT value FROM settings WHERE key = 'seeded_demo'")
             row = cur.fetchone()
             if row and row["value"] == "0":
@@ -138,6 +189,111 @@ class AccountingDatabase:
                     self._insert_sample_goals(conn)
                 cur.execute("UPDATE settings SET value = '1' WHERE key = 'seeded_demo'")
             conn.commit()
+
+    def _insert_default_cms_items(self, conn: sqlite3.Connection) -> None:
+        cur = conn.cursor()
+        now_iso = datetime.now().isoformat()
+        order_idx = 0
+
+        def _insert_row(gtype: str, code: str, fa: str, en: str, icon: str, color: str):
+            nonlocal order_idx
+            order_idx += 1
+            item_id = f"{gtype}:{code}"
+            cur.execute(
+                """
+                INSERT OR IGNORE INTO cms_items (
+                    id, group_type, code, name_fa, name_en, icon, color, sort_order, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (item_id, gtype, code, fa, en, icon, color, order_idx, now_iso),
+            )
+
+        for c in DEFAULT_CATEGORIES:
+            gtype = "income_category" if c["type"] == "income" else "expense_category"
+            _insert_row(gtype, c["id"], c["fa"], c["en"], c.get("icon", ""), c.get("color", "#6366F1"))
+
+        for a in DEFAULT_ACCOUNTS:
+            _insert_row("account", a["id"], a["fa"], a["en"], a.get("icon", ""), a.get("color", "#6366F1"))
+
+        for n in DEFAULT_NECESSITY_LEVELS:
+            _insert_row("necessity", n["id"], n["fa"], n["en"], n.get("icon", ""), n.get("color", "#10B981"))
+
+        for m in DEFAULT_MERCHANTS:
+            _insert_row("merchant", m["id"], m["fa"], m["en"], m.get("icon", ""), m.get("color", "#3B82F6"))
+
+        for t in DEFAULT_TAGS:
+            _insert_row("tag", t["id"], t["fa"], t["en"], t.get("icon", ""), t.get("color", "#8B5CF6"))
+
+        for qt in DEFAULT_QUICK_TITLES:
+            _insert_row("quick_title", qt["id"], qt["fa"], qt["en"], qt.get("icon", ""), qt.get("color", "#10B981"))
+
+    # --- CMS Items CRUD ---
+    def list_cms_items(self, group_type: Optional[str] = None) -> List[Dict[str, Any]]:
+        query = "SELECT * FROM cms_items WHERE 1=1"
+        params: List[Any] = []
+        if group_type and group_type != "all":
+            query += " AND group_type = ?"
+            params.append(group_type)
+        query += " ORDER BY sort_order ASC, created_at ASC"
+        with self._connect() as conn:
+            rows = conn.execute(query, params).fetchall()
+            return [dict(r) for r in rows]
+
+    def sync_cms_to_i18n(self) -> None:
+        all_items = self.list_cms_items()
+        sync_cms_lists(all_items)
+
+    def save_cms_item(self, data: Dict[str, Any]) -> str:
+        group_type = (data.get("group_type") or "expense_category").strip()
+        name_fa = (data.get("name_fa") or data.get("fa") or "").strip()
+        name_en = (data.get("name_en") or data.get("en") or "").strip() or name_fa
+        if not name_fa:
+            name_fa = name_en
+        icon = (data.get("icon") or "").strip()
+        color = (data.get("color") or "#6366F1").strip()
+
+        raw_code = (data.get("code") or "").strip()
+        if not raw_code:
+            slug = re.sub(r"[^a-zA-Z0-9_]+", "_", name_en.lower()).strip("_")
+            if not slug or len(slug) < 2:
+                slug = f"custom_{uuid.uuid4().hex[:8]}"
+            raw_code = slug
+
+        item_id = data.get("id") or f"{group_type}:{raw_code}"
+        now_iso = data.get("created_at") or datetime.now().isoformat()
+
+        with self._connect() as conn:
+            existing = conn.execute("SELECT sort_order FROM cms_items WHERE id = ?", (item_id,)).fetchone()
+            if existing:
+                sort_order = existing["sort_order"]
+            else:
+                max_row = conn.execute("SELECT COALESCE(MAX(sort_order), 0) as m FROM cms_items").fetchone()
+                sort_order = int(max_row["m"]) + 1
+
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO cms_items (
+                    id, group_type, code, name_fa, name_en, icon, color, sort_order, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (item_id, group_type, raw_code, name_fa, name_en, icon, color, sort_order, now_iso),
+            )
+            conn.commit()
+
+        self.sync_cms_to_i18n()
+        return item_id
+
+    def delete_cms_item(self, item_id: str) -> None:
+        with self._connect() as conn:
+            conn.execute("DELETE FROM cms_items WHERE id = ?", (item_id,))
+            conn.commit()
+        self.sync_cms_to_i18n()
+
+    def reset_default_cms_items(self) -> None:
+        with self._connect() as conn:
+            self._insert_default_cms_items(conn)
+            conn.commit()
+        self.sync_cms_to_i18n()
 
     def _insert_sample_goals(self, conn: sqlite3.Connection) -> None:
         today = date.today()
@@ -385,6 +541,7 @@ class AccountingDatabase:
             self._insert_sample_transactions(conn)
             self._insert_sample_goals(conn)
             conn.commit()
+        self.set_setting("last_data_update", f"{today_jalali_str()} ({today_iso_str()}) - {datetime.now().strftime('%H:%M')}")
 
     def clear_all_transactions(self) -> None:
         with self._connect() as conn:
@@ -393,7 +550,82 @@ class AccountingDatabase:
             conn.execute("DELETE FROM goals")
             conn.commit()
 
-    # --- Settings ---
+    def update_and_sync_all_data(self, shift_dates_to_today: bool = True) -> Dict[str, Any]:
+        """
+        Dynamically synchronize all dates, transactions, goal entries, and CMS data:
+        - Normalizes all iso_date <-> jalali_date pairs.
+        - If shift_dates_to_today is True and existing transactions are older than today,
+          shifts the transaction dates forward by the delta so the latest transaction aligns
+          with today's dynamic date.
+        - Updates 'last_data_update' setting with the current dynamic Jalali & Gregorian timestamp.
+        """
+        today = date.today()
+        today_iso = today.isoformat()
+        today_jal = today_jalali_str()
+        updated_count = 0
+
+        with self._connect() as conn:
+            cur = conn.cursor()
+            rows = cur.execute("SELECT id, iso_date, jalali_date FROM transactions").fetchall()
+            delta_days = 0
+            if shift_dates_to_today and rows:
+                parsed_dates = []
+                for r in rows:
+                    iso_d, _ = jalali_or_iso_to_iso(r["iso_date"] or r["jalali_date"] or "")
+                    try:
+                        parsed_dates.append(date.fromisoformat(iso_d))
+                    except ValueError:
+                        pass
+                if parsed_dates:
+                    max_date = max(parsed_dates)
+                    if max_date < today:
+                        delta_days = (today - max_date).days
+
+            for r in rows:
+                iso_d, jal_d = jalali_or_iso_to_iso(r["iso_date"] or r["jalali_date"] or "")
+                if delta_days > 0:
+                    try:
+                        d_obj = date.fromisoformat(iso_d) + timedelta(days=delta_days)
+                        jy, jm, jd = gregorian_to_jalali(d_obj.year, d_obj.month, d_obj.day)
+                        iso_d = d_obj.isoformat()
+                        jal_d = f"{jy:04d}/{jm:02d}/{jd:02d}"
+                    except ValueError:
+                        pass
+                cur.execute(
+                    "UPDATE transactions SET iso_date = ?, jalali_date = ? WHERE id = ?",
+                    (iso_d, jal_d, r["id"]),
+                )
+                updated_count += 1
+
+            g_rows = cur.execute("SELECT id, iso_date, jalali_date FROM goal_entries").fetchall()
+            for gr in g_rows:
+                iso_d, jal_d = jalali_or_iso_to_iso(gr["iso_date"] or gr["jalali_date"] or "")
+                if delta_days > 0:
+                    try:
+                        d_obj = date.fromisoformat(iso_d) + timedelta(days=delta_days)
+                        jy, jm, jd = gregorian_to_jalali(d_obj.year, d_obj.month, d_obj.day)
+                        iso_d = d_obj.isoformat()
+                        jal_d = f"{jy:04d}/{jm:02d}/{jd:02d}"
+                    except ValueError:
+                        pass
+                cur.execute(
+                    "UPDATE goal_entries SET iso_date = ?, jalali_date = ? WHERE id = ?",
+                    (iso_d, jal_d, gr["id"]),
+                )
+
+            conn.commit()
+
+        self.sync_cms_to_i18n()
+        stamp = f"{today_jal} ({today_iso}) - {datetime.now().strftime('%H:%M:%S')}"
+        self.set_setting("last_data_update", stamp)
+        return {
+            "updated_transactions": updated_count,
+            "today_jalali": today_jal,
+            "today_iso": today_iso,
+            "timestamp": stamp,
+        }
+
+    # --- Settings & Dashboard Customization ---
     def get_setting(self, key: str, default: str = "") -> str:
         with self._connect() as conn:
             row = conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
@@ -406,6 +638,35 @@ class AccountingDatabase:
                 (key, str(value)),
             )
             conn.commit()
+
+    def get_dashboard_config(self) -> Dict[str, Any]:
+        limit_str = self.get_setting("dash_recent_limit", "8")
+        try:
+            recent_limit = max(int(limit_str), 1)
+        except ValueError:
+            recent_limit = 8
+        return {
+            "dashboard_goal_id": self.get_setting("dashboard_goal_id", "all") or "all",
+            "show_kpis": self.get_setting("dash_show_kpis", "1") != "0",
+            "show_budget": self.get_setting("dash_show_budget", "1") != "0",
+            "show_charts": self.get_setting("dash_show_charts", "1") != "0",
+            "show_recent": self.get_setting("dash_show_recent", "1") != "0",
+            "recent_limit": recent_limit,
+        }
+
+    def set_dashboard_config(self, config: Dict[str, Any]) -> None:
+        if "dashboard_goal_id" in config:
+            self.set_setting("dashboard_goal_id", str(config["dashboard_goal_id"] or "all"))
+        if "show_kpis" in config:
+            self.set_setting("dash_show_kpis", "1" if config["show_kpis"] else "0")
+        if "show_budget" in config:
+            self.set_setting("dash_show_budget", "1" if config["show_budget"] else "0")
+        if "show_charts" in config:
+            self.set_setting("dash_show_charts", "1" if config["show_charts"] else "0")
+        if "show_recent" in config:
+            self.set_setting("dash_show_recent", "1" if config["show_recent"] else "0")
+        if "recent_limit" in config:
+            self.set_setting("dash_recent_limit", str(int(config["recent_limit"])))
 
     # --- Goals & Projects CRUD ---
     def list_goals(self) -> List[Dict[str, Any]]:
@@ -450,6 +711,8 @@ class AccountingDatabase:
             conn.execute("DELETE FROM goal_entries WHERE goal_id = ?", (goal_id,))
             conn.execute("DELETE FROM goals WHERE id = ?", (goal_id,))
             conn.commit()
+        if self.get_setting("dashboard_goal_id", "all") == goal_id:
+            self.set_setting("dashboard_goal_id", "all")
 
     def add_goal_entry(self, goal_id: str, data: Dict[str, Any]) -> str:
         entry_id = data.get("id") or str(uuid.uuid4())
@@ -579,13 +842,22 @@ class AccountingDatabase:
             for g in goals
         )
 
+        dash_goal_id = self.get_setting("dashboard_goal_id", "all") or "all"
+        selected_goal = next((g for g in goals if g["id"] == dash_goal_id), None)
+        if selected_goal:
+            active_goal_saved = sum(float(e.get("amount_toman", 0)) for e in selected_goal.get("entries", []))
+            active_goal_target = max(float(selected_goal.get("target_toman", 0)), 1.0)
+        else:
+            active_goal_saved = goals_total_saved
+            active_goal_target = max(goals_total_target, 1.0)
+
         by_category: Dict[str, float] = {}
         for t in txs:
             if t["tx_type"] == "expense":
                 cat = t["category"]
                 by_category[cat] = by_category.get(cat, 0.0) + t["amount_toman"]
 
-        by_necessity: Dict[str, float] = {"essential": 0.0, "optional": 0.0, "savings": 0.0}
+        by_necessity: Dict[str, float] = {n["id"]: 0.0 for n in NECESSITY_LEVELS}
         for t in txs:
             if t["tx_type"] == "expense":
                 nec = t.get("necessity", "essential")
@@ -609,10 +881,18 @@ class AccountingDatabase:
             "net_balance": net_balance,
             "savings_rate": savings_rate,
             "tx_count": len(txs),
-            "monthly_expense": goals_total_saved,
-            "budget_limit": max(goals_total_target, 1.0),
+            "monthly_expense": active_goal_saved,
+            "budget_limit": active_goal_target,
             "goals_total_target": goals_total_target,
             "goals_total_saved": goals_total_saved,
+            "dashboard_goal_id": selected_goal["id"] if selected_goal else "all",
+            "selected_goal": selected_goal,
+            "goals": goals,
+            "today_jalali": today_jalali_str(),
+            "today_iso": today_iso_str(),
+            "dynamic_date_fa": get_dynamic_today_banner("fa"),
+            "dynamic_date_en": get_dynamic_today_banner("en"),
+            "last_data_update": self.get_setting("last_data_update", ""),
             "by_category": by_category,
             "by_necessity": by_necessity,
             "by_account": by_account,
@@ -649,14 +929,21 @@ class AccountingDatabase:
     def export_json_dict(self) -> Dict[str, Any]:
         return {
             "app": "Accounting-Assistant",
-            "version": "1.1",
+            "version": "1.2",
             "exported_at": datetime.now().isoformat(),
             "currency": "TOMAN",
             "settings": {
                 "language": self.get_setting("language", "fa"),
                 "theme": self.get_setting("theme", "dark"),
                 "font_choice": self.get_setting("font_choice", "vazir_nazanin"),
+                "dashboard_goal_id": self.get_setting("dashboard_goal_id", "all"),
+                "dash_show_kpis": self.get_setting("dash_show_kpis", "1"),
+                "dash_show_budget": self.get_setting("dash_show_budget", "1"),
+                "dash_show_charts": self.get_setting("dash_show_charts", "1"),
+                "dash_show_recent": self.get_setting("dash_show_recent", "1"),
+                "dash_recent_limit": self.get_setting("dash_recent_limit", "8"),
             },
+            "cms_items": self.list_cms_items(),
             "currencies": self.get_currencies(),
             "goals": self.list_goals(),
             "transactions": self.list_transactions(),
@@ -670,6 +957,23 @@ class AccountingDatabase:
     def import_from_json_dict(self, payload: Dict[str, Any], merge: bool = True) -> int:
         if not merge:
             self.clear_all_transactions()
+
+        if "settings" in payload and isinstance(payload["settings"], dict):
+            for k in (
+                "dashboard_goal_id",
+                "dash_show_kpis",
+                "dash_show_budget",
+                "dash_show_charts",
+                "dash_show_recent",
+                "dash_recent_limit",
+            ):
+                if k in payload["settings"] and payload["settings"][k] is not None:
+                    self.set_setting(k, str(payload["settings"][k]))
+
+        if "cms_items" in payload and isinstance(payload["cms_items"], list):
+            for item in payload["cms_items"]:
+                if isinstance(item, dict) and (item.get("name_fa") or item.get("fa")):
+                    self.save_cms_item(item)
 
         if "currencies" in payload and isinstance(payload["currencies"], list):
             for c in payload["currencies"]:

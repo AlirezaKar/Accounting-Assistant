@@ -2,7 +2,8 @@
 Main Application Window for the PySide6 Windows Desktop Accounting Assistant.
 Wraps every page in a smooth QScrollArea so content is spacious and never cramped,
 and coordinates RTL/LTR layout switching, Vazir / B Nazanin Persian fonts,
-Dark/Light themes, and all 5 views.
+Dark/Light themes (with full QPalette + WA_StyledBackground enforcement),
+Overview customization, Dynamic Date updates, and the CMS Page.
 """
 
 from typing import Any, Dict, Optional
@@ -25,8 +26,9 @@ from PySide6.QtWidgets import (
 
 from core.database import AccountingDatabase
 from core.i18n import tr
-from core.theme import get_stylesheet
-from ui.analytics_page import AnalyticsPage
+from core.theme import apply_qt_palette, get_stylesheet
+from ui.analytics_page import AnalyticsPage, GoalEntryDialog
+from ui.cms_page import CMSPage
 from ui.converter_page import ConverterPage
 from ui.dashboard_page import DashboardPage
 from ui.settings_page import SettingsPage
@@ -38,29 +40,50 @@ class MainWindow(QMainWindow):
     def __init__(self, db: Optional[AccountingDatabase] = None):
         super().__init__()
         self.db = db or AccountingDatabase()
+        # Ensure dynamic dates and CMS lists are synchronized on startup
+        self.db.update_and_sync_all_data(shift_dates_to_today=True)
+
         self.lang = self.db.get_setting("language", "fa")
         self.theme = self.db.get_setting("theme", "dark")
         self.font_choice = self.db.get_setting("font_choice", "vazir_nazanin")
 
         self.setMinimumSize(1024, 680)
         self.resize(1280, 840)
+        self.setAttribute(Qt.WA_StyledBackground, True)
 
         self._build_ui()
         self._apply_theme_and_language()
         self._switch_page(0)
 
     def _wrap_in_scroll_area(self, page_widget: QWidget) -> QScrollArea:
+        page_widget.setObjectName("PageContainer")
+        page_widget.setAttribute(Qt.WA_StyledBackground, True)
+        page_widget.setAutoFillBackground(True)
+
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setAttribute(Qt.WA_StyledBackground, True)
+        scroll.setAutoFillBackground(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+
+        vp = scroll.viewport()
+        if vp:
+            vp.setObjectName("ScrollViewport")
+            vp.setAttribute(Qt.WA_StyledBackground, True)
+            vp.setAutoFillBackground(True)
+
         scroll.setWidget(page_widget)
         return scroll
 
     def _build_ui(self) -> None:
         central = QWidget()
+        central.setObjectName("CentralWidget")
+        central.setAttribute(Qt.WA_StyledBackground, True)
+        central.setAutoFillBackground(True)
         self.setCentralWidget(central)
+
         self.main_layout = QHBoxLayout(central)
         self.main_layout.setContentsMargins(0, 0, 0, 0)
         self.main_layout.setSpacing(0)
@@ -68,7 +91,8 @@ class MainWindow(QMainWindow):
         # Sidebar
         self.sidebar = QFrame()
         self.sidebar.setObjectName("Sidebar")
-        self.sidebar.setFixedWidth(260)
+        self.sidebar.setAttribute(Qt.WA_StyledBackground, True)
+        self.sidebar.setFixedWidth(265)
         side_lay = QVBoxLayout(self.sidebar)
         side_lay.setContentsMargins(16, 22, 16, 18)
         side_lay.setSpacing(8)
@@ -83,13 +107,14 @@ class MainWindow(QMainWindow):
         side_lay.addWidget(self.lbl_logo_sub)
         side_lay.addSpacing(14)
 
-        # Navigation Buttons
+        # Navigation Buttons (6 views including CMS)
         self.nav_buttons = []
         nav_keys = [
             "nav_dashboard",
             "nav_transactions",
             "nav_converter",
             "nav_analytics",
+            "nav_cms",
             "nav_settings",
         ]
         for idx, key in enumerate(nav_keys):
@@ -117,9 +142,16 @@ class MainWindow(QMainWindow):
 
         # Stacked Pages — Each wrapped in a smooth QScrollArea
         self.stack = QStackedWidget()
+        self.stack.setAttribute(Qt.WA_StyledBackground, True)
+        self.stack.setAutoFillBackground(True)
+
         self.page_dashboard = DashboardPage(
             on_add_tx=self.open_add_transaction_dialog,
             on_view_all_tx=lambda: self._switch_page(1),
+            on_select_goal=self.select_dashboard_goal,
+            on_save_config=self.save_dashboard_config,
+            on_update_data=self.update_app_data,
+            on_add_goal_entry=self.open_goal_entry_from_dashboard,
         )
         self.page_transactions = TransactionsPage(
             on_add_tx=self.open_add_transaction_dialog,
@@ -139,6 +171,11 @@ class MainWindow(QMainWindow):
             on_add_goal_entry=self.add_goal_entry,
             on_delete_goal_entry=self.delete_goal_entry,
         )
+        self.page_cms = CMSPage(
+            on_save_item=self.save_cms_item,
+            on_delete_item=self.delete_cms_item,
+            on_reset_defaults=self.reset_cms_defaults,
+        )
         self.page_settings = SettingsPage(
             on_toggle_lang=self.toggle_language,
             on_toggle_theme=self.toggle_theme,
@@ -148,12 +185,15 @@ class MainWindow(QMainWindow):
             on_export_csv=self.export_csv_dialog,
             on_reset_demo=self.reset_demo_data,
             on_clear_all=self.clear_all_data,
+            on_update_data=self.update_app_data_with_message,
+            on_open_cms=lambda: self._switch_page(4),
         )
 
         self.stack.addWidget(self._wrap_in_scroll_area(self.page_dashboard))
         self.stack.addWidget(self._wrap_in_scroll_area(self.page_transactions))
         self.stack.addWidget(self._wrap_in_scroll_area(self.page_converter))
         self.stack.addWidget(self._wrap_in_scroll_area(self.page_analytics))
+        self.stack.addWidget(self._wrap_in_scroll_area(self.page_cms))
         self.stack.addWidget(self._wrap_in_scroll_area(self.page_settings))
 
         self.main_layout.addWidget(self.stack, stretch=1)
@@ -169,10 +209,13 @@ class MainWindow(QMainWindow):
     def _apply_theme_and_language(self) -> None:
         direction = Qt.RightToLeft if self.lang == "fa" else Qt.LeftToRight
         self.setLayoutDirection(direction)
+
+        apply_qt_palette(self, self.theme)
         qss = get_stylesheet(self.theme, self.font_choice)
         app = QApplication.instance()
         if app:
             app.setLayoutDirection(direction)
+            apply_qt_palette(app, self.theme)
             app.setStyleSheet(qss)
         else:
             self.setStyleSheet(qss)
@@ -185,22 +228,42 @@ class MainWindow(QMainWindow):
             btn.setText(tr(key, self.lang))
 
         self.btn_side_theme.setText(
-            tr("btn_theme_light", self.lang) if self.theme == "dark" else tr("btn_theme_dark", self.lang)
+            tr("btn_theme_light", self.lang)
+            if self.theme == "dark"
+            else tr("btn_theme_dark", self.lang)
         )
         self.btn_side_lang.setText(tr("btn_lang", self.lang))
 
-        self.page_transactions.rebuild_filter_labels(self.lang)
         self.refresh_all()
 
     def refresh_all(self) -> None:
+        self.db.sync_cms_to_i18n()
+        dash_config = self.db.get_dashboard_config()
+        recent_limit = int(dash_config.get("recent_limit", 8))
+
         summary = self.db.get_summary()
-        recent_txs = self.db.list_transactions(limit=8)
-        goals = self.db.list_goals()
-        self.page_dashboard.refresh_data(summary, recent_txs, self.lang, self.theme)
+        recent_txs = self.db.list_transactions(limit=recent_limit)
+        goals = summary.get("goals", [])
+        cms_items = self.db.list_cms_items()
+
+        self.page_transactions.rebuild_filter_labels(self.lang)
+        self.page_dashboard.refresh_data(
+            summary=summary,
+            recent_txs=recent_txs,
+            lang=self.lang,
+            theme=self.theme,
+            dash_config=dash_config,
+        )
         self._refresh_transactions_table()
         self.page_converter.load_currencies(self.db.get_currencies(), self.lang, self.theme)
         self.page_analytics.refresh_analytics(summary, goals, self.lang, self.theme)
-        self.page_settings.refresh_labels(self.lang, self.theme, self.font_choice)
+        self.page_cms.refresh_cms(cms_items, self.lang, self.theme)
+        self.page_settings.refresh_labels(
+            lang=self.lang,
+            theme=self.theme,
+            font_choice=self.font_choice,
+            last_update=summary.get("last_data_update", ""),
+        )
 
     def _refresh_transactions_table(self) -> None:
         filters = self.page_transactions.get_current_filters()
@@ -212,7 +275,53 @@ class MainWindow(QMainWindow):
         )
         self.page_transactions.populate_table(txs, self.lang, self.theme)
 
-    # --- Actions ---
+    # --- Overview Customization & Dynamic Date Update Actions ---
+    def select_dashboard_goal(self, goal_id: str) -> None:
+        self.db.set_setting("dashboard_goal_id", goal_id or "all")
+        self.refresh_all()
+
+    def save_dashboard_config(self, config: Dict[str, Any]) -> None:
+        self.db.set_dashboard_config(config)
+        self.refresh_all()
+
+    def open_goal_entry_from_dashboard(self, goal: Dict[str, Any]) -> None:
+        dlg = GoalEntryDialog(goal_title=goal.get("title", ""), lang=self.lang, parent=self)
+        if dlg.exec() == GoalEntryDialog.Accepted and dlg.result_data:
+            self.db.add_goal_entry(goal["id"], dlg.result_data)
+            self.refresh_all()
+
+    def update_app_data(self) -> None:
+        self.db.update_and_sync_all_data(shift_dates_to_today=True)
+        self.refresh_all()
+
+    def update_app_data_with_message(self) -> None:
+        self.db.update_and_sync_all_data(shift_dates_to_today=True)
+        self.refresh_all()
+        QMessageBox.information(self, "", tr("msg_data_updated", self.lang))
+
+    # --- CMS Actions ---
+    def save_cms_item(self, data: Dict[str, Any]) -> str:
+        item_id = self.db.save_cms_item(data)
+        self.refresh_all()
+        return item_id
+
+    def delete_cms_item(self, item_id: str) -> None:
+        ans = QMessageBox.question(
+            self,
+            "",
+            tr("msg_confirm_delete", self.lang),
+            QMessageBox.Yes | QMessageBox.No,
+        )
+        if ans == QMessageBox.Yes:
+            self.db.delete_cms_item(item_id)
+            self.refresh_all()
+
+    def reset_cms_defaults(self) -> None:
+        self.db.reset_default_cms_items()
+        self.refresh_all()
+        QMessageBox.information(self, "", tr("msg_saved", self.lang))
+
+    # --- Appearance & Transaction Actions ---
     def toggle_language(self) -> None:
         self.lang = "en" if self.lang == "fa" else "fa"
         self.db.set_setting("language", self.lang)
@@ -229,9 +338,16 @@ class MainWindow(QMainWindow):
         self._apply_theme_and_language()
 
     def open_add_transaction_dialog(self, default_type: str = "expense") -> None:
-        dlg = TransactionDialog(self, lang=self.lang, default_type=default_type)
+        dlg = TransactionDialog(
+            self,
+            lang=self.lang,
+            default_type=default_type,
+            on_quick_add_cms=self.db.save_cms_item,
+        )
         if dlg.exec() == TransactionDialog.Accepted and dlg.result_data:
             self.db.add_transaction(dlg.result_data)
+            self.refresh_all()
+        else:
             self.refresh_all()
 
     def open_prefilled_transaction_dialog(self, amount_toman: float, notes: str) -> None:
@@ -241,18 +357,28 @@ class MainWindow(QMainWindow):
             default_type="expense",
             prefill_amount=amount_toman,
             prefill_notes=notes,
+            on_quick_add_cms=self.db.save_cms_item,
         )
         if dlg.exec() == TransactionDialog.Accepted and dlg.result_data:
             self.db.add_transaction(dlg.result_data)
+            self.refresh_all()
+        else:
             self.refresh_all()
 
     def open_edit_transaction_dialog(self, tx_id: str) -> None:
         existing = self.db.get_transaction(tx_id)
         if not existing:
             return
-        dlg = TransactionDialog(self, lang=self.lang, tx_data=existing)
+        dlg = TransactionDialog(
+            self,
+            lang=self.lang,
+            tx_data=existing,
+            on_quick_add_cms=self.db.save_cms_item,
+        )
         if dlg.exec() == TransactionDialog.Accepted and dlg.result_data:
             self.db.update_transaction(tx_id, dlg.result_data)
+            self.refresh_all()
+        else:
             self.refresh_all()
 
     def delete_transaction(self, tx_id: str) -> None:

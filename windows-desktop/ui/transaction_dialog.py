@@ -1,9 +1,11 @@
 """
 Modal Dialog for Adding or Editing a Transaction (Purchase/Expense or Income)
-with live Toman-to-Words (حروفی) preview and quick multiplier buttons.
+with live Toman-to-Words (حروفی) preview, quick multiplier buttons,
+and full integration with CMS custom categories, accounts, priorities,
+merchants, tags, and quick titles (with optional icons).
 """
 
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -19,8 +21,82 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from core.i18n import ACCOUNTS, CATEGORIES, NECESSITY_LEVELS, tr
+from core.i18n import (
+    ACCOUNTS,
+    CATEGORIES,
+    CMS_ICON_CHOICES,
+    CUSTOM_MERCHANTS,
+    CUSTOM_TAGS,
+    CUSTOM_TITLES,
+    NECESSITY_LEVELS,
+    format_with_optional_icon,
+    tr,
+)
 from core.jalali import today_jalali_str, to_english_digits, toman_to_words
+
+
+class QuickCategoryDialog(QDialog):
+    """Compact popup to add a new custom Category (with optional icon) on the fly."""
+
+    def __init__(self, tx_type: str = "expense", lang: str = "fa", parent=None):
+        super().__init__(parent)
+        self.tx_type = tx_type
+        self.lang = lang
+        self.result_item: Optional[Dict[str, Any]] = None
+        self.setWindowTitle(tr("btn_quick_add_cat", lang))
+        self.setMinimumWidth(380)
+        self.setLayoutDirection(Qt.RightToLeft if lang == "fa" else Qt.LeftToRight)
+        self._build_ui()
+
+    def _build_ui(self) -> None:
+        root = QVBoxLayout(self)
+        root.setContentsMargins(20, 18, 20, 18)
+        root.setSpacing(12)
+
+        form = QFormLayout()
+        form.setSpacing(10)
+
+        self.name_input = QLineEdit()
+        self.name_input.setPlaceholderText(tr("cms_ph_name_fa", self.lang))
+        form.addRow(tr("cms_lbl_name_fa", self.lang), self.name_input)
+
+        self.icon_combo = QComboBox()
+        self.icon_combo.setEditable(True)
+        for ic in CMS_ICON_CHOICES:
+            lbl = tr("cms_icon_optional_none", self.lang) if ic == "" else ic
+            self.icon_combo.addItem(lbl, ic)
+        form.addRow(tr("cms_lbl_icon", self.lang), self.icon_combo)
+
+        root.addLayout(form)
+
+        btn_row = QHBoxLayout()
+        btn_row.addStretch()
+        btn_cancel = QPushButton(tr("btn_cancel", self.lang))
+        btn_cancel.clicked.connect(self.reject)
+        btn_save = QPushButton(tr("btn_save", self.lang))
+        btn_save.setObjectName("PrimaryButton")
+        btn_save.clicked.connect(self._on_save)
+        btn_row.addWidget(btn_cancel)
+        btn_row.addWidget(btn_save)
+        root.addLayout(btn_row)
+
+    def _on_save(self) -> None:
+        name = self.name_input.text().strip()
+        if not name:
+            QMessageBox.warning(self, "", tr("msg_invalid_title", self.lang))
+            return
+        txt = self.icon_combo.currentText().strip()
+        none_lbl = tr("cms_icon_optional_none", self.lang)
+        icon = "" if txt == none_lbl else txt
+
+        self.result_item = {
+            "group_type": "income_category" if self.tx_type == "income" else "expense_category",
+            "name_fa": name,
+            "name_en": name,
+            "icon": icon,
+            "color": "#10B981" if self.tx_type == "income" else "#6366F1",
+        }
+        self.accept()
 
 
 class TransactionDialog(QDialog):
@@ -32,6 +108,7 @@ class TransactionDialog(QDialog):
         tx_data: Optional[Dict[str, Any]] = None,
         prefill_amount: Optional[float] = None,
         prefill_notes: str = "",
+        on_quick_add_cms: Optional[Callable[[Dict[str, Any]], str]] = None,
     ):
         super().__init__(parent)
         self.lang = lang
@@ -39,10 +116,11 @@ class TransactionDialog(QDialog):
         self.default_type = tx_data.get("tx_type", default_type) if tx_data else default_type
         self.prefill_amount = prefill_amount
         self.prefill_notes = prefill_notes
+        self.on_quick_add_cms = on_quick_add_cms
         self.result_data: Optional[Dict[str, Any]] = None
 
         self.setWindowTitle(tr("dlg_edit_title" if tx_data else "dlg_add_title", self.lang))
-        self.setMinimumWidth(520)
+        self.setMinimumWidth(560)
         self.setLayoutDirection(Qt.RightToLeft if self.lang == "fa" else Qt.LeftToRight)
         self._build_ui()
         if tx_data:
@@ -74,10 +152,25 @@ class TransactionDialog(QDialog):
         self.type_combo.currentIndexChanged.connect(self._on_type_changed)
         form.addRow(tr("lbl_type", self.lang), self.type_combo)
 
-        # 2. Title
+        # 2. Title + Quick CMS Titles selector
+        title_box = QVBoxLayout()
+        title_box.setSpacing(6)
+        title_row = QHBoxLayout()
         self.title_input = QLineEdit()
         self.title_input.setPlaceholderText(tr("ph_title", self.lang))
-        form.addRow(tr("lbl_title", self.lang), self.title_input)
+        title_row.addWidget(self.title_input, stretch=2)
+
+        if CUSTOM_TITLES:
+            self.quick_title_combo = QComboBox()
+            self.quick_title_combo.addItem(f"📝 {tr('lbl_quick_title_pick', self.lang)}", "")
+            for qt in CUSTOM_TITLES:
+                lbl = format_with_optional_icon(qt.get("icon", ""), qt.get(self.lang) or qt.get("fa", ""))
+                self.quick_title_combo.addItem(lbl, qt.get(self.lang) or qt.get("fa", ""))
+            self.quick_title_combo.currentIndexChanged.connect(self._on_quick_title_picked)
+            title_row.addWidget(self.quick_title_combo, stretch=1)
+
+        title_box.addLayout(title_row)
+        form.addRow(tr("lbl_title", self.lang), title_box)
 
         # 3. Amount in Toman + Quick Multipliers + Live Word Preview
         amount_box = QVBoxLayout()
@@ -108,21 +201,40 @@ class TransactionDialog(QDialog):
 
         form.addRow(tr("lbl_amount", self.lang), amount_box)
 
-        # 4. Category
+        # 4. Category (from CMS) + Quick Add Category button
+        cat_row = QHBoxLayout()
         self.category_combo = QComboBox()
         self._populate_categories(self.default_type)
-        form.addRow(tr("lbl_category", self.lang), self.category_combo)
+        cat_row.addWidget(self.category_combo, stretch=1)
 
-        # 5. Account / Card
+        if self.on_quick_add_cms is not None:
+            btn_add_cat = QPushButton(tr("btn_quick_add_cat", self.lang))
+            btn_add_cat.setCursor(Qt.PointingHandCursor)
+            btn_add_cat.clicked.connect(self._handle_quick_add_category)
+            cat_row.addWidget(btn_add_cat)
+
+        form.addRow(tr("lbl_category", self.lang), cat_row)
+
+        # 5. Account / Card (from CMS)
         self.account_combo = QComboBox()
         for acc in ACCOUNTS:
-            self.account_combo.addItem(f"{acc['icon']}  {acc[self.lang]}", acc["id"])
+            lbl = format_with_optional_icon(acc.get("icon", ""), acc.get(self.lang) or acc.get("fa", ""))
+            self.account_combo.addItem(lbl, acc["id"])
         form.addRow(tr("lbl_account", self.lang), self.account_combo)
 
-        # 6. Merchant / Payee
-        self.merchant_input = QLineEdit()
-        self.merchant_input.setPlaceholderText(tr("ph_merchant", self.lang))
-        form.addRow(tr("lbl_merchant", self.lang), self.merchant_input)
+        # 6. Merchant / Payee (Editable ComboBox populated from CMS CUSTOM_MERCHANTS)
+        self.merchant_combo = QComboBox()
+        self.merchant_combo.setEditable(True)
+        self.merchant_combo.addItem("", "")
+        for m in CUSTOM_MERCHANTS:
+            m_name = m.get(self.lang) or m.get("fa", "")
+            lbl = format_with_optional_icon(m.get("icon", ""), m_name)
+            self.merchant_combo.addItem(lbl, m_name)
+        self.merchant_combo.setCurrentIndex(0)
+        if self.merchant_combo.lineEdit():
+            self.merchant_combo.lineEdit().setPlaceholderText(tr("ph_merchant", self.lang))
+        self.merchant_combo.currentIndexChanged.connect(self._on_merchant_combo_selected)
+        form.addRow(tr("lbl_merchant", self.lang), self.merchant_combo)
 
         # 7. Date (Jalali or Gregorian) + Today button
         date_row = QHBoxLayout()
@@ -134,16 +246,30 @@ class TransactionDialog(QDialog):
         date_row.addWidget(btn_today)
         form.addRow(tr("lbl_date", self.lang), date_row)
 
-        # 8. Necessity / Priority
+        # 8. Necessity / Priority (from CMS)
         self.necessity_combo = QComboBox()
         for nec in NECESSITY_LEVELS:
-            self.necessity_combo.addItem(nec[self.lang], nec["id"])
+            lbl = format_with_optional_icon(nec.get("icon", ""), nec.get(self.lang) or nec.get("fa", ""))
+            self.necessity_combo.addItem(lbl, nec["id"])
         form.addRow(tr("lbl_necessity", self.lang), self.necessity_combo)
 
-        # 9. Tags
+        # 9. Tags + Quick CMS Tag picker
+        tags_row = QHBoxLayout()
         self.tags_input = QLineEdit()
         self.tags_input.setPlaceholderText(tr("ph_tags", self.lang))
-        form.addRow(tr("lbl_tags", self.lang), self.tags_input)
+        tags_row.addWidget(self.tags_input, stretch=2)
+
+        if CUSTOM_TAGS:
+            self.quick_tag_combo = QComboBox()
+            self.quick_tag_combo.addItem(f"🏷️ {tr('lbl_quick_tag_pick', self.lang)}", "")
+            for tg in CUSTOM_TAGS:
+                t_name = tg.get(self.lang) or tg.get("fa", "")
+                lbl = format_with_optional_icon(tg.get("icon", ""), t_name)
+                self.quick_tag_combo.addItem(lbl, t_name)
+            self.quick_tag_combo.currentIndexChanged.connect(self._on_quick_tag_picked)
+            tags_row.addWidget(self.quick_tag_combo, stretch=1)
+
+        form.addRow(tr("lbl_tags", self.lang), tags_row)
 
         # 10. Notes / Description
         self.notes_input = QTextEdit()
@@ -173,12 +299,45 @@ class TransactionDialog(QDialog):
     def _populate_categories(self, tx_type: str) -> None:
         self.category_combo.clear()
         for cat in CATEGORIES:
-            if cat["type"] == tx_type:
-                self.category_combo.addItem(f"{cat['icon']}  {cat[self.lang]}", cat["id"])
+            if cat.get("type") == tx_type:
+                lbl = format_with_optional_icon(
+                    cat.get("icon", ""),
+                    cat.get(self.lang) or cat.get("fa", cat["id"]),
+                )
+                self.category_combo.addItem(lbl, cat["id"])
 
     def _on_type_changed(self) -> None:
         tx_type = self.type_combo.currentData()
         self._populate_categories(tx_type)
+
+    def _on_quick_title_picked(self) -> None:
+        val = self.quick_title_combo.currentData()
+        if val:
+            self.title_input.setText(str(val))
+            self.quick_title_combo.setCurrentIndex(0)
+
+    def _on_merchant_combo_selected(self, idx: int) -> None:
+        val = self.merchant_combo.itemData(idx)
+        if val and self.merchant_combo.lineEdit():
+            self.merchant_combo.lineEdit().setText(str(val))
+
+    def _on_quick_tag_picked(self) -> None:
+        val = self.quick_tag_combo.currentData()
+        if val:
+            cur = self.tags_input.text().strip()
+            existing_parts = [p.strip() for p in cur.split(",") if p.strip()]
+            if str(val) not in existing_parts:
+                existing_parts.append(str(val))
+            self.tags_input.setText(", ".join(existing_parts))
+            self.quick_tag_combo.setCurrentIndex(0)
+
+    def _handle_quick_add_category(self) -> None:
+        tx_type = self.type_combo.currentData() or "expense"
+        dlg = QuickCategoryDialog(tx_type=tx_type, lang=self.lang, parent=self)
+        if dlg.exec() == QuickCategoryDialog.Accepted and dlg.result_item and self.on_quick_add_cms:
+            self.on_quick_add_cms(dlg.result_item)
+            self._populate_categories(tx_type)
+            self.category_combo.setCurrentIndex(max(self.category_combo.count() - 1, 0))
 
     def _parse_raw_amount(self) -> float:
         raw = to_english_digits(self.amount_input.text()).replace(",", "").replace(" ", "").strip()
@@ -220,7 +379,7 @@ class TransactionDialog(QDialog):
         if acc_idx >= 0:
             self.account_combo.setCurrentIndex(acc_idx)
 
-        self.merchant_input.setText(data.get("merchant", ""))
+        self.merchant_combo.setEditText(data.get("merchant", ""))
         self.date_input.setText(data.get("jalali_date") or data.get("iso_date") or today_jalali_str())
 
         nec_idx = self.necessity_combo.findData(data.get("necessity", "essential"))
@@ -241,13 +400,15 @@ class TransactionDialog(QDialog):
             QMessageBox.warning(self, "", tr("msg_invalid_amount", self.lang))
             return
 
+        merchant_txt = self.merchant_combo.currentText().strip()
+
         self.result_data = {
             "tx_type": self.type_combo.currentData(),
             "title": title,
             "amount_toman": amount,
             "category": self.category_combo.currentData(),
             "account": self.account_combo.currentData(),
-            "merchant": self.merchant_input.text().strip(),
+            "merchant": merchant_txt,
             "date": self.date_input.text().strip(),
             "necessity": self.necessity_combo.currentData(),
             "tags": self.tags_input.text().strip(),
