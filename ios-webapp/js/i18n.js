@@ -183,8 +183,8 @@ window.AppI18n = (() => {
       ph_title: "عنوان",
       lbl_amount: "مبلغ (تومان)",
       ph_amount: "مبلغ",
-      mul_k: "× هزار",
-      mul_m: "× میلیون",
+      add_k: "+ هزار",
+      add_m: "+ میلیون",
       lbl_category: "دسته‌بندی",
       lbl_account: "حساب",
       lbl_merchant: "طرف حساب",
@@ -202,10 +202,10 @@ window.AppI18n = (() => {
       btn_delete: "حذف",
       conv_title: "مبدل هوشمند تومان و ارزهای جهانی",
       conv_subtitle: "تبدیل آنی تومان به دلار، یورو، لیر، ین، درهم، پوند و طلا",
-      conv_live_btn: "🌐 دریافت آنلاین آخرین نرخ روز (API رایگان)",
+      conv_live_btn: "بروزرسانی داده‌ها",
       conv_live_fetching: "⏳ در حال دریافت آخرین نرخ‌ها از وب‌سرویس...",
       conv_live_success: "✅ نرخ‌های روز با موفقیت از API بروزرسانی شدند!",
-      conv_live_err: "⚠️ خطا در اتصال؛ نرخ‌های جهانی بروز شد. در صورت نیاز نرخ دلار تومان را دستی تنظیم کنید.",
+      conv_live_err: "بروزرسانی انجام نشد؛ داده‌های قبلی حفظ شد.",
       conv_last_update: "آخرین بروزرسانی نرخ‌ها:",
       conv_usd_base_lbl: "نرخ دلار (تومان)",
       conv_usd_base_hint: "با تغییر نرخ دلار، قیمت یورو، پوند، لیر، درهم، ین و طلا به صورت خودکار بر اساس نسبت جهانی محاسبه می‌شود.",
@@ -215,7 +215,7 @@ window.AppI18n = (() => {
       conv_lbl_fx_amount: "مبلغ ارز",
       conv_lbl_fx_select: "ارز",
       conv_btn_record_tx: "➕ ثبت این مبلغ به عنوان تراکنش",
-      conv_rates_header: "جدول نرخ روز ارزها (قابل ویرایش به تومان)",
+      conv_rates_header: "ارزش هر واحد به تومان",
       conv_btn_save_rates: "💾 ذخیره نرخ‌ها",
       conv_btn_reset_rates: "🔄 بازنشانی",
       goals_header: "🎯 پروژه‌ها، اهداف مالی و بودجه‌بندی",
@@ -345,8 +345,8 @@ window.AppI18n = (() => {
       ph_title: "Title",
       lbl_amount: "Amount (Toman)",
       ph_amount: "Amount",
-      mul_k: "× 1,000",
-      mul_m: "× 1,000,000",
+      add_k: "+ 1,000",
+      add_m: "+ 1,000,000",
       lbl_category: "Category",
       lbl_account: "Account",
       lbl_merchant: "Merchant",
@@ -364,10 +364,10 @@ window.AppI18n = (() => {
       btn_delete: "Delete",
       conv_title: "Toman ↔ World Currency Converter",
       conv_subtitle: "Instant conversion between Toman and USD, EUR, TRY, JPY, AED, GBP, CAD, CNY & Gold",
-      conv_live_btn: "🌐 Fetch Latest Live Market Rates (Free API)",
+      conv_live_btn: "Refresh data",
       conv_live_fetching: "⏳ Fetching latest exchange rates from live API...",
       conv_live_success: "✅ Latest exchange rates updated from live API!",
-      conv_live_err: "⚠️ Global cross-rates updated. You can also adjust the base USD/Toman rate below.",
+      conv_live_err: "Refresh failed; previous data kept.",
       conv_last_update: "Last Rate Update:",
       conv_usd_base_lbl: "USD rate (Toman)",
       conv_usd_base_hint: "Changing the USD rate automatically recalculates EUR, GBP, TRY, AED, JPY, CAD, CNY & Gold using live global ratios.",
@@ -377,7 +377,7 @@ window.AppI18n = (() => {
       conv_lbl_fx_amount: "FX amount",
       conv_lbl_fx_select: "Currency",
       conv_btn_record_tx: "➕ Record as Transaction",
-      conv_rates_header: "Daily Exchange Rates Table (Editable in Toman)",
+      conv_rates_header: "Unit rates in Toman",
       conv_btn_save_rates: "💾 Save Rates",
       conv_btn_reset_rates: "🔄 Reset Defaults",
       goals_header: "🎯 Budget Projects & Financial Goals",
@@ -611,8 +611,7 @@ window.AppI18n = (() => {
         temp = Math.floor(temp / 1000);
         scaleIdx++;
       }
-      const rialStr = toPersianDigits((n * 10).toLocaleString("en-US"));
-      return `${chunks.join(" و ")} تومان (معادل ${rialStr} ریال)`;
+      return `${chunks.join(" و ")} تومان`;
     } else {
       const scales = [
         [1e12, "Trillion"],
@@ -630,7 +629,7 @@ window.AppI18n = (() => {
           parts.push(`${cnt.toLocaleString("en-US")} ${label}`.trim());
         }
       }
-      return `${parts.join(", ")} Toman (${(n * 10).toLocaleString("en-US")} Rial)`;
+      return `${parts.join(", ")} Toman`;
     }
   }
 

@@ -907,7 +907,7 @@
     const lang = getLang();
     const currencies = Store.getCurrencies();
     const lastUpdate = Store.getSettings().last_rate_update || "—";
-    const usdCurrency = currencies.find((c) => c.code === "USD") || { rate_toman: 92500 };
+
 
     const fxOptions = currencies
       .map((c) => {
@@ -917,7 +917,7 @@
       .join("");
 
     container.innerHTML = `
-      <!-- Live API Sync & Base USD Rate Card -->
+      <!-- Live API Sync Card -->
       <div class="ios-card">
         <div class="card-header">
           <h3 class="card-title">💱 ${tr("conv_title", lang)}</h3>
@@ -933,23 +933,10 @@
           ${tr("conv_last_update", lang)} <strong class="nazanin-num">${escapeHtml(lastUpdate)}</strong>
         </div>
 
-        <div style="padding-top:10px;border-top:1px dashed var(--border-color);">
-          <label class="form-label">${tr("conv_usd_base_lbl", lang)}</label>
-          <div style="display:flex;gap:8px;">
-            <input
-              type="text"
-              class="ios-input nazanin-num"
-              id="usdBaseRateInput"
-              value="${Math.round(usdCurrency.rate_toman).toLocaleString("en-US")}"
-            />
-            <button class="btn-secondary" style="width:auto;white-space:nowrap;" id="btnApplyUsdBase">
-              ⚡ ${lang === "fa" ? "محاسبه خودکار سایر ارزها" : "Auto-Calc All"}
-            </button>
-          </div>
-          <div style="font-size:11.5px;color:var(--text-secondary);margin-top:5px;">
-            ${tr("conv_usd_base_hint", lang)}
-          </div>
-        </div>
+      </div>
+
+      <div class="ios-card"><h3 class="card-title">${tr("conv_rates_header", lang)}</h3>
+        <div class="fx-grid">${currencies.map((c) => `<div class="fx-row-card"><span>${c.flag} ${lang === "fa" ? c.name_fa : c.name_en}</span><strong class="nazanin-num">1 ${c.code} = ${Store.getSettings().api_rates_verified && c.rate_toman > 0 ? formatToman(c.rate_toman, lang) : "—"}</strong></div>`).join("")}</div>
       </div>
 
       <!-- Card 1: Toman -> Popular World Currencies -->
@@ -965,19 +952,19 @@
           value="${converterState.tomanAmount.toLocaleString("en-US")}"
         />
         <div class="chip-row">
-          <button class="chip-btn" data-conv-mul="1000">${tr("mul_k", lang)}</button>
-          <button class="chip-btn" data-conv-mul="1000000">${tr("mul_m", lang)}</button>
-          <button class="chip-btn" data-conv-set="1000000">1M</button>
-          <button class="chip-btn" data-conv-set="10000000">10M</button>
-          <button class="chip-btn" data-conv-set="50000000">50M</button>
-          <button class="chip-btn" data-conv-set="100000000">100M</button>
+          <button class="chip-btn" data-conv-increment="1000">${tr("add_k", lang)}</button>
+          <button class="chip-btn" data-conv-increment="1000000">${tr("add_m", lang)}</button>
+          <button class="chip-btn" data-conv-set="1000000">+1M</button>
+          <button class="chip-btn" data-conv-set="10000000">+10M</button>
+          <button class="chip-btn" data-conv-set="50000000">+50M</button>
+          <button class="chip-btn" data-conv-set="100000000">+100M</button>
         </div>
         <div class="words-preview" id="convTomanWords"></div>
 
         <div class="fx-grid" id="convResultsGrid" style="margin-top:12px;"></div>
       </div>
 
-      <!-- Card 2: Foreign Currency -> Toman & Rial -->
+      <!-- Card 2: Foreign Currency -> Toman -->
       <div class="ios-card">
         <div class="card-header">
           <h3 class="card-title">${tr("conv_mode_f2t", lang)}</h3>
@@ -1006,44 +993,11 @@
         </button>
       </div>
 
-      <!-- Card 3: Editable Market Exchange Rates -->
-      <div class="ios-card">
-        <div class="card-header">
-          <h3 class="card-title">⚙️ ${tr("conv_rates_header", lang)}</h3>
-        </div>
-        <div id="ratesEditorList">
-          ${currencies
-            .map((c) => {
-              const name = lang === "fa" ? c.name_fa : c.name_en;
-              return `
-                <div class="rate-edit-row">
-                  <span>${c.flag} <strong>${name}</strong> <small style="color:var(--text-secondary)">(${c.code})</small></span>
-                  <input
-                    type="text"
-                    class="ios-input rate-input"
-                    data-rate-code="${c.code}"
-                    value="${Math.round(c.rate_toman).toLocaleString("en-US")}"
-                  />
-                </div>
-              `;
-            })
-            .join("")}
-        </div>
-        <div class="quick-actions-row" style="margin-top:12px;margin-bottom:0;">
-          <button class="btn-primary" id="btnSaveRates">${tr("conv_btn_save_rates", lang)}</button>
-          <button class="btn-secondary" id="btnResetRates">${tr("conv_btn_reset_rates", lang)}</button>
-        </div>
-      </div>
     `;
 
     function getLiveRatesMap() {
-      const map = {};
-      container.querySelectorAll("[data-rate-code]").forEach((inp) => {
-        const code = inp.getAttribute("data-rate-code");
-        const val = parseFloat(toEnglishDigits(inp.value).replace(/,/g, ""));
-        if (!isNaN(val) && val > 0) map[code] = val;
-      });
-      return map;
+      if (!Store.getSettings().api_rates_verified) return {};
+      return Object.fromEntries(currencies.map((c) => [c.code, c.rate_toman]));
     }
 
     function updateConverterCalculations() {
@@ -1059,7 +1013,7 @@
       const gridEl = document.getElementById("convResultsGrid");
       gridEl.innerHTML = currencies
         .map((c) => {
-          const rate = liveRates[c.code] || c.rate_toman;
+          const rate = liveRates[c.code] || 0;
           const equiv = rate > 0 ? converterState.tomanAmount / rate : 0;
           const name = lang === "fa" ? c.name_fa : c.name_en;
           return `
@@ -1068,11 +1022,11 @@
                 <span class="fx-flag">${c.flag}</span>
                 <div>
                   <div class="fx-name">${name} (${c.code})</div>
-                  <div class="fx-rate-sub nazanin-num">1 ${c.code} = ${formatToman(rate, lang)}</div>
+                  <div class="fx-rate-sub nazanin-num">1 ${c.code} = ${rate > 0 ? formatToman(rate, lang) : "—"}</div>
                 </div>
               </div>
               <div class="fx-right">
-                <div class="fx-equiv-val">${formatNumber(equiv, lang, 2)} ${c.symbol}</div>
+                <div class="fx-equiv-val">${rate > 0 ? formatNumber(equiv, lang, 2) : "—"} ${c.symbol}</div>
               </div>
             </div>
           `;
@@ -1084,14 +1038,16 @@
       );
       converterState.fxAmount = !isNaN(rawFx) && rawFx >= 0 ? rawFx : 0;
       converterState.fxCode = document.getElementById("convFxSelect").value;
-      const selRate = liveRates[converterState.fxCode] || 1;
+      const selRate = liveRates[converterState.fxCode] || 0;
       const tomanTotal = Math.round(converterState.fxAmount * selRate);
 
-      document.getElementById("convFxToTomanVal").textContent = formatToman(tomanTotal, lang);
-      document.getElementById("convFxToTomanWords").textContent = tomanToWords(tomanTotal, lang);
+      document.getElementById("convFxToTomanVal").textContent = selRate > 0 ? formatToman(tomanTotal, lang) : "—";
+      document.getElementById("convFxToTomanWords").textContent = selRate > 0 ? tomanToWords(tomanTotal, lang) : "";
     }
 
     document.getElementById("btnFetchLiveRates").addEventListener("click", async () => {
+      const button = document.getElementById("btnFetchLiveRates");
+      button.disabled = true;
       const statusEl = document.getElementById("liveRateStatus");
       statusEl.textContent = tr("conv_live_fetching", lang);
       const res = await Store.fetchLiveExchangeRates();
@@ -1099,32 +1055,15 @@
       renderConverter(container);
     });
 
-    document.getElementById("btnApplyUsdBase").addEventListener("click", () => {
-      const rawUsd = parseFloat(
-        toEnglishDigits(document.getElementById("usdBaseRateInput").value).replace(/,/g, "")
-      );
-      if (!rawUsd || rawUsd <= 0) {
-        alert(tr("err_amount", lang));
-        return;
-      }
-      Store.recalculateFromUsdBase(rawUsd);
-      showToast(tr("toast_saved", lang));
-      renderConverter(container);
-    });
-
     document.getElementById("convTomanInput").addEventListener("input", updateConverterCalculations);
     document.getElementById("convFxAmountInput").addEventListener("input", updateConverterCalculations);
     document.getElementById("convFxSelect").addEventListener("change", updateConverterCalculations);
 
-    container.querySelectorAll("[data-rate-code]").forEach((inp) => {
-      inp.addEventListener("input", updateConverterCalculations);
-    });
-
-    container.querySelectorAll("[data-conv-mul]").forEach((btn) => {
+    container.querySelectorAll("[data-conv-increment]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const factor = Number(btn.getAttribute("data-conv-mul"));
-        const base = converterState.tomanAmount > 0 ? converterState.tomanAmount : 1;
-        converterState.tomanAmount = Math.round(base * factor);
+        const factor = Number(btn.getAttribute("data-conv-increment"));
+        const base = converterState.tomanAmount;
+        converterState.tomanAmount = Math.round(base + factor);
         document.getElementById("convTomanInput").value = converterState.tomanAmount.toLocaleString("en-US");
         updateConverterCalculations();
       });
@@ -1132,27 +1071,15 @@
 
     container.querySelectorAll("[data-conv-set]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        converterState.tomanAmount = Number(btn.getAttribute("data-conv-set"));
+        converterState.tomanAmount += Number(btn.getAttribute("data-conv-set"));
         document.getElementById("convTomanInput").value = converterState.tomanAmount.toLocaleString("en-US");
         updateConverterCalculations();
       });
     });
 
-    document.getElementById("btnSaveRates").addEventListener("click", () => {
-      Store.updateCurrencyRates(getLiveRatesMap());
-      showToast(tr("toast_saved", lang));
-      renderConverter(container);
-    });
-
-    document.getElementById("btnResetRates").addEventListener("click", () => {
-      Store.resetCurrencies();
-      showToast(tr("toast_saved", lang));
-      renderConverter(container);
-    });
-
     document.getElementById("btnRecordConvertedTx").addEventListener("click", () => {
       const liveRates = getLiveRatesMap();
-      const rate = liveRates[converterState.fxCode] || 1;
+      const rate = liveRates[converterState.fxCode] || 0;
       const tomanTotal = Math.round(converterState.fxAmount * rate);
       if (tomanTotal <= 0) {
         alert(tr("err_amount", lang));
@@ -1583,10 +1510,10 @@
           value="${existing ? Number(existing.target_toman).toLocaleString("en-US") : ""}"
         />
         <div class="chip-row">
-          <button type="button" class="chip-btn" data-g-mul="1000">${tr("mul_k", lang)}</button>
-          <button type="button" class="chip-btn" data-g-mul="1000000">${tr("mul_m", lang)}</button>
-          <button type="button" class="chip-btn" data-g-set="10000000">10M</button>
-          <button type="button" class="chip-btn" data-g-set="50000000">50M</button>
+          <button type="button" class="chip-btn" data-g-increment="1000">${tr("add_k", lang)}</button>
+          <button type="button" class="chip-btn" data-g-increment="1000000">${tr("add_m", lang)}</button>
+          <button type="button" class="chip-btn" data-g-set="10000000">+10M</button>
+          <button type="button" class="chip-btn" data-g-set="50000000">+50M</button>
         </div>
         <div class="words-preview" id="gTargetWords">
           ${existing ? tomanToWords(existing.target_toman, lang) : ""}
@@ -1641,10 +1568,10 @@
       document.getElementById("gTargetWords").textContent = v > 0 ? tomanToWords(v, lang) : "";
     });
 
-    sheet.querySelectorAll("[data-g-mul]").forEach((btn) => {
+    sheet.querySelectorAll("[data-g-increment]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const factor = Number(btn.getAttribute("data-g-mul"));
-        const next = Math.round((parseGoalAmt() || 1) * factor);
+        const factor = Number(btn.getAttribute("data-g-increment"));
+        const next = Math.round(parseGoalAmt() + factor);
         targetEl.value = next.toLocaleString("en-US");
         document.getElementById("gTargetWords").textContent = tomanToWords(next, lang);
       });
@@ -1652,7 +1579,7 @@
 
     sheet.querySelectorAll("[data-g-set]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const next = Number(btn.getAttribute("data-g-set"));
+        const next = parseGoalAmt() + Number(btn.getAttribute("data-g-set"));
         targetEl.value = next.toLocaleString("en-US");
         document.getElementById("gTargetWords").textContent = tomanToWords(next, lang);
       });
@@ -1722,8 +1649,8 @@
           placeholder="${tr("ph_amount", lang)}"
         />
         <div class="chip-row">
-          <button type="button" class="chip-btn" data-ge-mul="1000">${tr("mul_k", lang)}</button>
-          <button type="button" class="chip-btn" data-ge-mul="1000000">${tr("mul_m", lang)}</button>
+          <button type="button" class="chip-btn" data-ge-increment="1000">${tr("add_k", lang)}</button>
+          <button type="button" class="chip-btn" data-ge-increment="1000000">${tr("add_m", lang)}</button>
           <button type="button" class="chip-btn" data-ge-set="1000000">+1M</button>
           <button type="button" class="chip-btn" data-ge-set="5000000">+5M</button>
         </div>
@@ -1758,10 +1685,10 @@
       document.getElementById("geWords").textContent = v > 0 ? tomanToWords(v, lang) : "";
     });
 
-    sheet.querySelectorAll("[data-ge-mul]").forEach((btn) => {
+    sheet.querySelectorAll("[data-ge-increment]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const factor = Number(btn.getAttribute("data-ge-mul"));
-        const next = Math.round((parseEntryAmt() || 1) * factor);
+        const factor = Number(btn.getAttribute("data-ge-increment"));
+        const next = Math.round(parseEntryAmt() + factor);
         amtEl.value = next.toLocaleString("en-US");
         document.getElementById("geWords").textContent = tomanToWords(next, lang);
       });
@@ -1890,8 +1817,8 @@
           value="${initAmount !== "" ? Number(initAmount).toLocaleString("en-US") : ""}"
         />
         <div class="chip-row">
-          <button type="button" class="chip-btn" data-f-mul="1000">${tr("mul_k", lang)}</button>
-          <button type="button" class="chip-btn" data-f-mul="1000000">${tr("mul_m", lang)}</button>
+          <button type="button" class="chip-btn" data-f-add="1000">${tr("add_k", lang)}</button>
+          <button type="button" class="chip-btn" data-f-add="1000000">${tr("add_m", lang)}</button>
           <button type="button" class="chip-btn" data-f-add="100000">+100k</button>
           <button type="button" class="chip-btn" data-f-add="500000">+500k</button>
           <button type="button" class="chip-btn" data-f-add="1000000">+1M</button>
@@ -1996,16 +1923,6 @@
     amountEl.addEventListener("input", () => {
       const v = parseModalAmount();
       document.getElementById("fAmountWords").textContent = v > 0 ? tomanToWords(v, lang) : "";
-    });
-
-    sheet.querySelectorAll("[data-f-mul]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const factor = Number(btn.getAttribute("data-f-mul"));
-        const cur = parseModalAmount() || 1;
-        const next = Math.round(cur * factor);
-        amountEl.value = next.toLocaleString("en-US");
-        document.getElementById("fAmountWords").textContent = tomanToWords(next, lang);
-      });
     });
 
     sheet.querySelectorAll("[data-f-add]").forEach((btn) => {

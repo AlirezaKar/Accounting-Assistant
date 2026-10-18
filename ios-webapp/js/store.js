@@ -415,7 +415,8 @@ window.AppStore = (() => {
   }
 
   async function fetchLiveExchangeRates() {
-    let usdToman = (state.currencies.find((c) => c.code === "USD") || {}).rate_toman || 92500;
+    let usdToman = 0;
+    globalUsdRatios = {};
     let fetchedIranMarket = false;
 
     // 1. Try public Iranian USDT/Toman market APIs (Nobitex / TetherLand)
@@ -468,7 +469,7 @@ window.AppStore = (() => {
       if (fxRes.ok) {
         const fxData = await fxRes.json();
         const u = fxData && fxData.usd;
-        if (u) {
+        if (u && ["eur", "gbp", "try", "aed", "cad", "jpy", "cny"].every((key) => Number.isFinite(Number(u[key])) && Number(u[key]) > 0)) {
           if (u.eur) globalUsdRatios.EUR = Number(u.eur);
           if (u.gbp) globalUsdRatios.GBP = Number(u.gbp);
           if (u.try) globalUsdRatios.TRY = Number(u.try);
@@ -488,7 +489,7 @@ window.AppStore = (() => {
         if (erRes.ok) {
           const erData = await erRes.json();
           const r = erData && erData.rates;
-          if (r) {
+          if (r && ["EUR", "GBP", "TRY", "AED", "CAD", "JPY", "CNY"].every((key) => Number.isFinite(Number(r[key])) && Number(r[key]) > 0)) {
             if (r.EUR) globalUsdRatios.EUR = Number(r.EUR);
             if (r.GBP) globalUsdRatios.GBP = Number(r.GBP);
             if (r.TRY) globalUsdRatios.TRY = Number(r.TRY);
@@ -502,13 +503,20 @@ window.AppStore = (() => {
       } catch (_) {}
     }
 
+    if (!fetchedIranMarket || !fetchedGlobalFx) {
+      return { ok: false, fetchedIranMarket, fetchedGlobalFx };
+    }
     recalculateFromUsdBase(usdToman);
+    if (!globalUsdRatios.XAU) {
+      state.currencies = state.currencies.map((c) => c.code === "GOLD18" ? { ...c, rate_toman: 0 } : c);
+    }
+    state.settings.api_rates_verified = true;
     const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     state.settings.last_rate_update = `${window.AppI18n.todayJalaliStr()} - ${nowStr}`;
     saveState();
 
     return {
-      ok: fetchedIranMarket || fetchedGlobalFx,
+      ok: fetchedIranMarket && fetchedGlobalFx,
       fetchedIranMarket,
       fetchedGlobalFx,
       usdToman

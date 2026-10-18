@@ -1,4 +1,4 @@
-const CACHE_NAME = "accounting-assistant-ios-v4";
+const CACHE_NAME = "accounting-assistant-ios-v5";
 const ASSETS = [
   "./",
   "./index.html",
