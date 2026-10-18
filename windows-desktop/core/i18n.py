@@ -26,7 +26,37 @@ DEFAULT_CATEGORIES: List[Dict[str, Any]] = [
     {"id": "sales", "type": "income", "icon": "🏷️", "color": "#F59E0B", "fa": "فروش کالا یا خدمات", "en": "Sales & Business"},
     {"id": "gift", "type": "income", "icon": "🎁", "color": "#EC4899", "fa": "هدیه و پاداش", "en": "Gifts & Bonuses"},
     {"id": "other_income", "type": "income", "icon": "✨", "color": "#14B8A6", "fa": "سایر درآمدها", "en": "Other Income"},
+    # Micro-transaction Categories (small, routine & repeatable daily costs)
+    {"id": "micro_commute", "type": "micro", "icon": "🚇", "color": "#0EA5E9", "fa": "رفت‌وآمد روزانه", "en": "Daily Commute"},
+    {"id": "micro_coffee", "type": "micro", "icon": "☕", "color": "#F59E0B", "fa": "قهوه و میان‌وعده", "en": "Coffee & Snacks"},
+    {"id": "micro_transit", "type": "micro", "icon": "🚌", "color": "#8B5CF6", "fa": "بلیط و کرایه", "en": "Tickets & Fares"},
+    {"id": "micro_parking", "type": "micro", "icon": "🅿️", "color": "#14B8A6", "fa": "پارکینگ و عوارض", "en": "Parking & Tolls"},
+    {"id": "micro_daily", "type": "micro", "icon": "🧾", "color": "#EC4899", "fa": "خریدهای خرد روزانه", "en": "Small Daily Purchases"},
+    {"id": "other_micro", "type": "micro", "icon": "⚡", "color": "#64748B", "fa": "سایر هزینه‌های خرد", "en": "Other Micro"},
 ]
+
+# Supported transaction types: expense (خرید), income (درآمد) and micro (میکروتراکنش).
+# A micro-transaction is a small, routine & repeatable expense (daily commute, coffee,
+# fares...), so it is counted as an expense in every total, budget and chart.
+TX_TYPES = ("expense", "income", "micro")
+EXPENSE_LIKE_TYPES = ("expense", "micro")
+
+
+def normalize_tx_type(value: Any, fallback: str = "expense") -> str:
+    """Coerce any stored/imported value into one of the supported transaction types."""
+    raw = str(value or "").strip().lower()
+    if raw in TX_TYPES:
+        return raw
+    return fallback if fallback in TX_TYPES else "expense"
+
+
+def category_group_for_type(tx_type: str) -> str:
+    """Map a transaction type to its CMS category group."""
+    if tx_type == "income":
+        return "income_category"
+    if tx_type == "micro":
+        return "micro_category"
+    return "expense_category"
 
 DEFAULT_ACCOUNTS: List[Dict[str, str]] = [
     {"id": "main_card", "icon": "💳", "color": "#6366F1", "fa": "کارت بانکی اصلی", "en": "Main Bank Card"},
@@ -185,7 +215,13 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "col_actions": "عملیات",
         "type_expense": "خرید / هزینه",
         "type_income": "درآمد",
-        "filter_all_types": "همه انواع (خرید و درآمد)",
+        "type_micro": "میکروتراکنش",
+        "micro_hint": "هزینه‌های خرد و تکرارپذیر روزانه (رفت‌وآمد، قهوه، بلیط و کرایه...)",
+        "mul_five_k": "+ ۵ هزار",
+        "mul_twenty_k": "+ ۲۰ هزار",
+        "cms_group_micro_cat": "دسته‌های خرد",
+        "filter_all_types": "همه انواع (خرید، درآمد و خرد)",
+        "filter_micro": "میکروتراکنش‌های خرد",
         "filter_all_categories": "همه دسته‌بندی‌ها",
         "filter_all_accounts": "همه کارت‌ها و حساب‌ها",
         "search_placeholder": "جستجو",
@@ -275,6 +311,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "cms_filter_all": "همه بخش‌ها و داده‌ها",
         "cms_group_expense_cat": "هزینه‌ها",
         "cms_group_income_cat": "درآمدها",
+        "cms_group_micro_cat": "دسته‌های خرد",
         "cms_group_account": "حساب‌ها",
         "cms_group_necessity": "اولویت‌ها",
         "cms_group_merchant": "طرف حساب‌ها",
@@ -380,7 +417,13 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "col_actions": "Actions",
         "type_expense": "Purchase / Expense",
         "type_income": "Income",
-        "filter_all_types": "All Types (Income & Expense)",
+        "type_micro": "Micro-transaction",
+        "micro_hint": "Small repeatable daily costs (commute, coffee, fares...)",
+        "mul_five_k": "+ 5,000",
+        "mul_twenty_k": "+ 20,000",
+        "cms_group_micro_cat": "Micro Categories",
+        "filter_all_types": "All Types (Income, Expense & Micro)",
+        "filter_micro": "Micro-transactions",
         "filter_all_categories": "All Categories",
         "filter_all_accounts": "All Cards & Accounts",
         "search_placeholder": "Search",
@@ -470,6 +513,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "cms_filter_all": "All Data Groups",
         "cms_group_expense_cat": "Expenses",
         "cms_group_income_cat": "Income",
+        "cms_group_micro_cat": "Micro Categories",
         "cms_group_account": "Accounts",
         "cms_group_necessity": "Priorities",
         "cms_group_merchant": "Merchants",
@@ -539,6 +583,9 @@ def sync_cms_lists(cms_items: List[Dict[str, Any]]) -> None:
             cats.append(entry)
         elif gtype == "income_category":
             entry["type"] = "income"
+            cats.append(entry)
+        elif gtype == "micro_category":
+            entry["type"] = "micro"
             cats.append(entry)
         elif gtype == "account":
             suffix = f" • {item['card_number'][-4:]}" if item.get("card_number") else ""
@@ -620,6 +667,7 @@ def get_cms_group_label(group_type: str, lang: str = "fa") -> str:
     mapping = {
         "expense_category": "cms_group_expense_cat",
         "income_category": "cms_group_income_cat",
+        "micro_category": "cms_group_micro_cat",
         "account": "cms_group_account",
         "necessity": "cms_group_necessity",
         "merchant": "cms_group_merchant",

@@ -117,6 +117,30 @@ window.AppStore = (() => {
         notes: "هزینه تردد هفتگی و سوخت"
       },
       {
+        tx_type: "micro",
+        title: "رفت‌وآمد روزانه (مترو و اتوبوس)",
+        amount_toman: 18000,
+        category: "micro_commute",
+        account: "cash_wallet",
+        merchant: "مترو و اتوبوسرانی",
+        days_ago: 1,
+        necessity: "essential",
+        tags: "رفت‌وآمد, روزانه",
+        notes: "کرایه رفت و برگشت محل کار"
+      },
+      {
+        tx_type: "micro",
+        title: "قهوه و میان‌وعده روزانه",
+        amount_toman: 45000,
+        category: "micro_coffee",
+        account: "cash_wallet",
+        merchant: "کافه محل",
+        days_ago: 0,
+        necessity: "optional",
+        tags: "قهوه, روزانه",
+        notes: "قهوه صبحگاهی و میان‌وعده"
+      },
+      {
         tx_type: "expense",
         title: "تمدید اینترنت فیبر نوری و اشتراک‌ها",
         amount_toman: 640000,
@@ -216,7 +240,7 @@ window.AppStore = (() => {
     const I = window.AppI18n;
     const list = [];
     for (const c of I.DEFAULT_CATEGORIES) {
-      const gtype = c.type === "income" ? "income_category" : "expense_category";
+      const gtype = I.categoryGroupForType(c.type);
       list.push({
         id: `${gtype}:${c.id}`,
         group_type: gtype,
@@ -315,6 +339,7 @@ window.AppStore = (() => {
     const parsed = raw ? await window.SecureStorage.decryptState(raw) : null;
     if (parsed && !Array.isArray(parsed.transactions)) throw new Error("Invalid stored data; nothing was overwritten.");
     state = loadState(parsed);
+    ensureDefaultCmsItems();
     window.AppI18n.syncCmsLists(state.cms_items);
     saveState();
     await flush(); // Also migrates legacy plaintext before exposing the UI.
@@ -369,6 +394,23 @@ window.AppStore = (() => {
     }
     const initial = createInitialState();
     return initial;
+  }
+
+  // Seeds any default CMS item (e.g. the new micro-transaction categories) that an
+  // existing installation is missing, without touching the user's own edits.
+  function ensureDefaultCmsItems() {
+    if (!Array.isArray(state.cms_items)) state.cms_items = [];
+    const defaults = getDefaultCmsItems();
+    const known = new Set(state.cms_items.map((item) => item.id));
+    let added = false;
+    for (const item of defaults) {
+      if (!known.has(item.id)) {
+        state.cms_items.push(item);
+        added = true;
+      }
+    }
+    if (added) window.AppI18n.syncCmsLists(state.cms_items);
+    return added;
   }
 
   function saveState(nextState = state) {
@@ -715,9 +757,14 @@ window.AppStore = (() => {
     const { tx_type = "all", category = "all", account = "all", search = "" } = filters;
     const q = String(search || "").trim().toLowerCase();
 
+    // "expense" also returns micro-transactions (they are small routine expenses),
+    // while "micro" isolates them. "all" returns everything.
+    const wantedTypes =
+      tx_type === "all" ? null : tx_type === "expense" ? ["expense", "micro"] : [tx_type];
+
     return state.transactions
       .filter((t) => {
-        if (tx_type !== "all" && t.tx_type !== tx_type) return false;
+        if (wantedTypes && wantedTypes.indexOf(t.tx_type) < 0) return false;
         if (category !== "all" && t.category !== category) return false;
         if (account !== "all" && t.account !== account) return false;
         if (q) {
@@ -741,12 +788,13 @@ window.AppStore = (() => {
     const parsedDates = window.AppI18n.parseDateInput(
       data.date || data.jalali_date || data.iso_date || ""
     );
+    const txType = window.AppI18n.normalizeTxType(data.tx_type);
     const tx = {
       id: data.id || generateId("tx"),
-      tx_type: data.tx_type === "income" ? "income" : "expense",
+      tx_type: txType,
       title: String(data.title || "").trim(),
       amount_toman: Math.round(Number(data.amount_toman) || 0),
-      category: data.category || "other_expense",
+      category: data.category || (txType === "micro" ? "other_micro" : "other_expense"),
       account: data.account || "main_card",
       merchant: String(data.merchant || "").trim(),
       iso_date: parsedDates.iso_date,

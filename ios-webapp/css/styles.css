@@ -1114,7 +1114,7 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 
 .segmented-control {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 6px;
   background: var(--bg-input);
   padding: 4px;
@@ -1126,12 +1126,19 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   border: none;
   background: transparent;
   color: var(--text-secondary);
-  padding: 8px;
+  padding: 8px 6px;
   border-radius: 9px;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
+  /* Label stays centred even when it wraps to two lines on narrow iPhones. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.35;
+  min-height: 34px;
 }
 
 .seg-btn.active.expense {
@@ -1142,6 +1149,33 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 .seg-btn.active.income {
   background: var(--income);
   color: #ffffff;
+}
+
+.seg-btn.active.micro {
+  background: var(--warning);
+  color: #ffffff;
+}
+
+/* Micro-transaction (routine, repeatable small expense) accents */
+.micro-hint {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--warning);
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px dashed var(--warning);
+  border-radius: 10px;
+  padding: 7px 10px;
+  margin: -4px 0 12px;
+}
+
+.tx-type-badge.micro {
+  color: var(--warning);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.tx-amount.micro {
+  color: var(--warning);
 }
 
 /* Toast Notification */

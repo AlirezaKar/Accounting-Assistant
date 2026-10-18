@@ -202,6 +202,7 @@
   // --- Transaction Item Card HTML (Click Title to Expand + Compact Icon Buttons) ---
   function buildTxCardHtml(tx, lang, readOnly = false) {
     const isInc = tx.tx_type === "income";
+    const isMicro = tx.tx_type === "micro";
     const cat = getCategoryMeta(tx.category);
     const acc = getAccountMeta(tx.account);
     const nec = getNecessityMeta(tx.necessity);
@@ -222,14 +223,14 @@
                 <span class="tx-expand-chevron">${isExpanded ? "▴" : "▾"}</span>
               </button>
               <div class="tx-sub">
-                ${cat[lang]} ${tx.merchant ? `• ${escapeHtml(tx.merchant)}` : ""}
+                ${isMicro ? `<span class="tx-type-badge micro">⚡ ${tr("type_micro", lang)}</span> ` : ""}${cat[lang]} ${tx.merchant ? `• ${escapeHtml(tx.merchant)}` : ""}
               </div>
             </div>
           </div>
 
           <div class="tx-right">
             <div class="tx-amount-col">
-              <div class="tx-amount ${isInc ? "income" : "expense"}">
+              <div class="tx-amount ${isInc ? "income" : isMicro ? "micro" : "expense"}">
                 ${sign}${formatToman(tx.amount_toman, lang)}
               </div>
               <div class="tx-date">${dateStr}</div>
@@ -536,6 +537,7 @@
     const map = {
       expense_category: "cms_group_expense_cat",
       income_category: "cms_group_income_cat",
+      micro_category: "cms_group_micro_cat",
       account: "cms_group_account",
       necessity: "cms_group_necessity",
       merchant: "cms_group_merchant",
@@ -557,6 +559,7 @@
     const groups = [
       "expense_category",
       "income_category",
+      "micro_category",
       "account",
       "necessity",
       "merchant",
@@ -776,6 +779,9 @@
           </button>
           <button class="pill-btn ${txFilters.tx_type === "income" ? "active" : ""}" data-type-pill="income">
             ➕ ${tr("filter_income", lang)}
+          </button>
+          <button class="pill-btn ${txFilters.tx_type === "micro" ? "active" : ""}" data-type-pill="micro">
+            ⚡ ${tr("filter_micro", lang)}
           </button>
         </div>
         <div class="filter-selects-row">
@@ -1648,7 +1654,23 @@
     const txType = modalState.tx_type;
     const relevantCats = CATEGORIES.filter((c) => c.type === txType);
 
-    const selectedCat = existing ? existing.category : relevantCats[0].id;
+    const fallbackCatId =
+      txType === "micro" ? "other_micro" : txType === "income" ? "other_income" : "other_expense";
+    const selectedCat = existing
+      ? existing.category
+      : relevantCats.length > 0
+      ? relevantCats[0].id
+      : fallbackCatId;
+    const catOptionsHtml = (() => {
+      const options = relevantCats.map(
+        (c) => `<option value="${c.id}" ${c.id === selectedCat ? "selected" : ""}>${c.icon} ${c[lang]}</option>`
+      );
+      if (!relevantCats.some((c) => c.id === selectedCat)) {
+        const meta = getCategoryMeta(selectedCat);
+        options.unshift(`<option value="${escapeHtml(selectedCat)}" selected>${meta.icon} ${meta[lang]}</option>`);
+      }
+      return options.join("");
+    })();
     const savedCard = Store.listCmsItems("account").find((item) => item.code.startsWith("card") || item.card_number || item.iban || item.account_number);
     const selectedAcc = existing ? existing.account : savedCard ? savedCard.code : "main_card";
     const selectedNec = existing ? existing.necessity : "essential";
@@ -1677,7 +1699,11 @@
         <button type="button" class="seg-btn income ${txType === "income" ? "active" : ""}" id="segIncome">
           ➕ ${tr("type_income", lang)}
         </button>
+        <button type="button" class="seg-btn micro ${txType === "micro" ? "active" : ""}" id="segMicro">
+          ⚡ ${tr("type_micro", lang)}
+        </button>
       </div>
+      ${txType === "micro" ? `<div class="micro-hint">💡 ${tr("micro_hint", lang)}</div>` : ""}
 
       <div class="form-group">
         <label class="form-label">${tr("lbl_title", lang)}</label>
@@ -1704,11 +1730,18 @@
           value="${initAmount !== "" ? Number(initAmount).toLocaleString("en-US") : ""}"
         />
         <div class="chip-row">
-          <button type="button" class="chip-btn" data-f-add="1000">${tr("add_k", lang)}</button>
+          ${
+            txType === "micro"
+              ? `<button type="button" class="chip-btn" data-f-add="5000">${tr("micro_add_5k", lang)}</button>
+          <button type="button" class="chip-btn" data-f-add="10000">${tr("micro_add_10k", lang)}</button>
+          <button type="button" class="chip-btn" data-f-add="20000">${tr("micro_add_20k", lang)}</button>
+          <button type="button" class="chip-btn" data-f-add="50000">${tr("micro_add_50k", lang)}</button>`
+              : `<button type="button" class="chip-btn" data-f-add="1000">${tr("add_k", lang)}</button>
           <button type="button" class="chip-btn" data-f-add="1000000">${tr("add_m", lang)}</button>
           <button type="button" class="chip-btn" data-f-add="100000">+100k</button>
           <button type="button" class="chip-btn" data-f-add="500000">+500k</button>
-          <button type="button" class="chip-btn" data-f-add="1000000">+1M</button>
+          <button type="button" class="chip-btn" data-f-add="1000000">+1M</button>`
+          }
         </div>
         <div class="words-preview" id="fAmountWords">
           ${initAmount ? tomanToWords(initAmount, lang) : ""}
@@ -1719,12 +1752,7 @@
         <div>
           <label class="form-label">${tr("lbl_category", lang)}</label>
           <select class="ios-select" id="fCategory">
-            ${relevantCats
-              .map(
-                (c) =>
-                  `<option value="${c.id}" ${c.id === selectedCat ? "selected" : ""}>${c.icon} ${c[lang]}</option>`
-              )
-              .join("")}
+            ${catOptionsHtml}
           </select>
         </div>
         <div>
@@ -1843,6 +1871,11 @@
 
     document.getElementById("segIncome").addEventListener("click", () => {
       modalState.tx_type = "income";
+      renderModalForm(existing, parseModalAmount() || null, document.getElementById("fNotes").value, lang);
+    });
+
+    document.getElementById("segMicro").addEventListener("click", () => {
+      modalState.tx_type = "micro";
       renderModalForm(existing, parseModalAmount() || null, document.getElementById("fNotes").value, lang);
     });
 

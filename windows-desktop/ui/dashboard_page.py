@@ -722,8 +722,14 @@ class DashboardPage(QWidget):
 
         for row_idx, tx in enumerate(recent_txs):
             is_inc = tx["tx_type"] == "income"
+            is_micro = tx["tx_type"] == "micro"
             date_str = format_date_display(tx.get("iso_date", ""), tx.get("jalali_date", ""), lang)
-            type_str = f"➕ {tr('type_income', lang)}" if is_inc else f"➖ {tr('type_expense', lang)}"
+            if is_inc:
+                type_str = f"➕ {tr('type_income', lang)}"
+            elif is_micro:
+                type_str = f"⚡ {tr('type_micro', lang)}"
+            else:
+                type_str = f"➖ {tr('type_expense', lang)}"
             cat_str = get_category_label(tx.get("category", ""), lang)
             acc_str = get_account_label(tx.get("account", "main_card"), lang)
             amt_str = ("+ " if is_inc else "- ") + format_toman(tx["amount_toman"], lang)
@@ -733,5 +739,8 @@ class DashboardPage(QWidget):
                 item = QTableWidgetItem(text)
                 item.setTextAlignment(Qt.AlignCenter)
                 if col_idx == 5:
-                    item.setForeground(QColor(palette["income"] if is_inc else palette["expense"]))
+                    amount_color = (
+                        palette["income"] if is_inc else palette["warning"] if is_micro else palette["expense"]
+                    )
+                    item.setForeground(QColor(amount_color))
                 self.recent_table.setItem(row_idx, col_idx, item)

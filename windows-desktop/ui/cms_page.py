@@ -37,6 +37,7 @@ from core.theme import get_palette
 CMS_GROUPS = [
     "expense_category",
     "income_category",
+    "micro_category",
     "account",
     "necessity",
     "merchant",
