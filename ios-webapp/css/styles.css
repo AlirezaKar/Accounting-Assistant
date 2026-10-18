@@ -974,7 +974,7 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   border-top: 1px solid var(--border-color);
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 6px));
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr);
   align-items: center;
 }
 
@@ -997,6 +997,19 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
     border-bottom-right-radius: 36px;
     padding-bottom: 12px;
   }
+}
+
+.tab-group {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
+  min-width: 0;
+}
+
+.tab-add {
+  display: flex;
+  justify-content: center;
 }
 
 .tab-item {

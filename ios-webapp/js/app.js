@@ -1579,7 +1579,7 @@
           type="text"
           class="ios-input nazanin-num"
           id="gTarget"
-          placeholder="مثلاً: 50,000,000"
+          placeholder="${tr("ph_amount", lang)}"
           value="${existing ? Number(existing.target_toman).toLocaleString("en-US") : ""}"
         />
         <div class="chip-row">
@@ -1608,7 +1608,7 @@
             type="text"
             class="ios-input nazanin-num"
             id="gDeadline"
-            placeholder="1405/12/01"
+            placeholder="${tr("lbl_date", lang)}"
             value="${escapeHtml(existing ? existing.deadline : "")}"
           />
         </div>
@@ -1719,7 +1719,7 @@
           type="text"
           class="ios-input nazanin-num"
           id="geAmount"
-          placeholder="مثلاً: 5,000,000"
+          placeholder="${tr("ph_amount", lang)}"
         />
         <div class="chip-row">
           <button type="button" class="chip-btn" data-ge-mul="1000">${tr("mul_k", lang)}</button>

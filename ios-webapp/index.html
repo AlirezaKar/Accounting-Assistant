@@ -48,29 +48,33 @@
 
     <!-- Bottom iOS Glass Tab Bar -->
     <nav class="ios-tabbar">
-      <button class="tab-item active" data-tab="dashboard">
-        <span class="tab-icon">📊</span>
-        <span id="lblTabDashboard">داشبورد</span>
-      </button>
-      <button class="tab-item" data-tab="transactions">
-        <span class="tab-icon">🧾</span>
-        <span id="lblTabTransactions">تراکنش‌ها</span>
-      </button>
-      <div style="display:flex;justify-content:center;">
+      <div class="tab-group">
+        <button class="tab-item active" data-tab="dashboard">
+          <span class="tab-icon">📊</span>
+          <span id="lblTabDashboard">داشبورد</span>
+        </button>
+        <button class="tab-item" data-tab="transactions">
+          <span class="tab-icon">🧾</span>
+          <span id="lblTabTransactions">تراکنش‌ها</span>
+        </button>
+      </div>
+      <div class="tab-add">
         <button class="tab-fab" id="btnFabAdd" aria-label="Add Transaction">+</button>
       </div>
-      <button class="tab-item" data-tab="cms">
-        <span class="tab-icon">🗂️</span>
-        <span id="lblTabCms">مدیریت داده</span>
-      </button>
-      <button class="tab-item" data-tab="converter">
-        <span class="tab-icon">💱</span>
-        <span id="lblTabConverter">مبدل ارز</span>
-      </button>
-      <button class="tab-item" data-tab="analytics">
-        <span class="tab-icon">⚙️</span>
-        <span id="lblTabAnalytics">اهداف و تنظیمات</span>
-      </button>
+      <div class="tab-group">
+        <button class="tab-item" data-tab="cms">
+          <span class="tab-icon">🗂️</span>
+          <span id="lblTabCms">مدیریت داده</span>
+        </button>
+        <button class="tab-item" data-tab="converter">
+          <span class="tab-icon">💱</span>
+          <span id="lblTabConverter">مبدل ارز</span>
+        </button>
+        <button class="tab-item" data-tab="analytics">
+          <span class="tab-icon">⚙️</span>
+          <span id="lblTabAnalytics">اهداف و تنظیمات</span>
+        </button>
+      </div>
     </nav>
   </div>
 
