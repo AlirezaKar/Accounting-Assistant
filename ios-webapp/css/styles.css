@@ -1205,3 +1205,8 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   font-size: 30px;
   margin: 0 auto 14px;
 }
+
+/* CMS content-type subpages remain easy to reach on narrow RTL/LTR screens. */
+.cms-subnav { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 14px; }
+.cms-subnav .chip-btn { flex: 0 0 auto; }
+.cms-subnav .chip-btn.active { background: var(--accent); color: white; }

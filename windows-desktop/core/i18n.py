@@ -108,6 +108,19 @@ DEFAULT_CURRENCIES: List[Dict[str, Any]] = [
 
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "fa": {
+        "bank_cards": "کارت‌های بانکی",
+        "card_name": "نام کارت",
+        "card_number": "شماره کارت",
+        "iban": "شبا",
+        "account_number": "شماره حساب",
+        "card_holder": "صاحب حساب",
+        "bank_name": "بانک",
+        "cards_privacy": "اطلاعات فقط روی این دستگاه و در فایل پشتیبان ذخیره می‌شود و رمزنگاری نشده است. رمز، CVV2 و تاریخ انقضا را وارد نکنید.",
+        "card_invalid": "شماره کارت باید ۱۶ رقم، شبا IR و ۲۴ رقم، و شماره حساب فقط رقم باشد.",
+        "card_in_use": "این حساب در تراکنش‌ها استفاده شده و قابل حذف نیست.",
+        "cards_empty": "هنوز کارتی ثبت نشده است.",
+        "card_add": "افزودن کارت",
+
         "app_title": "دستیار حسابداری شخصی",
         "app_subtitle": "مدیریت هوشمند خریدها، درآمدها، اهداف بودجه و تبدیل ارز (تومان)",
         "nav_dashboard": "📊  داشبورد خلاصه",
@@ -252,13 +265,13 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "cms_btn_cancel_edit": "لغو ویرایش",
         "cms_btn_reset_defaults": "🔄 بازگردانی مقادیر پیش‌فرض",
         "cms_filter_all": "همه بخش‌ها و داده‌ها",
-        "cms_group_expense_cat": "➖ دسته‌بندی خرید / هزینه",
-        "cms_group_income_cat": "➕ دسته‌بندی درآمد",
-        "cms_group_account": "💳 کارت بانکی / روش پرداخت",
-        "cms_group_necessity": "⚖️ نوع نیاز / اولویت",
-        "cms_group_merchant": "🏪 فروشنده / طرف حساب",
-        "cms_group_tag": "🏷️ برچسب آماده (Tag)",
-        "cms_group_quick_title": "📝 عنوان آماده تراکنش",
+        "cms_group_expense_cat": "هزینه‌ها",
+        "cms_group_income_cat": "درآمدها",
+        "cms_group_account": "حساب‌ها",
+        "cms_group_necessity": "اولویت‌ها",
+        "cms_group_merchant": "طرف حساب‌ها",
+        "cms_group_tag": "برچسب‌ها",
+        "cms_group_quick_title": "عنوان‌ها",
         "cms_col_group": "نوع داده / بخش",
         "cms_col_icon": "آیکون",
         "cms_col_name_fa": "عنوان فارسی",
@@ -282,6 +295,19 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "empty_tx": "هیچ موردی یافت نشد.",
     },
     "en": {
+        "bank_cards": "Bank cards",
+        "card_name": "Card name",
+        "card_number": "Card number",
+        "iban": "Sheba / IBAN",
+        "account_number": "Account number",
+        "card_holder": "Account holder",
+        "bank_name": "Bank",
+        "cards_privacy": "Stored locally and in backups, without encryption. Do not enter PINs, CVV2, or expiry dates.",
+        "card_invalid": "Use 16 digits for a card, IR plus 24 digits for Sheba, and digits only for an account number.",
+        "card_in_use": "This account is used by transactions and cannot be deleted.",
+        "cards_empty": "No cards saved yet.",
+        "card_add": "Add card",
+
         "app_title": "Personal Accounting Assistant",
         "app_subtitle": "Smart Personal Finance, Purchases, Incomes, Budget Goals & Toman Converter",
         "nav_dashboard": "📊  Dashboard Overview",
@@ -426,13 +452,13 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "cms_btn_cancel_edit": "Cancel Edit",
         "cms_btn_reset_defaults": "🔄 Restore Built-in Defaults",
         "cms_filter_all": "All Data Groups",
-        "cms_group_expense_cat": "➖ Expense / Purchase Category",
-        "cms_group_income_cat": "➕ Income Category",
-        "cms_group_account": "💳 Bank Card / Payment Account",
-        "cms_group_necessity": "⚖️ Priority / Necessity Level",
-        "cms_group_merchant": "🏪 Merchant / Payee",
-        "cms_group_tag": "🏷️ Saved Tag",
-        "cms_group_quick_title": "📝 Quick Transaction Title",
+        "cms_group_expense_cat": "Expenses",
+        "cms_group_income_cat": "Income",
+        "cms_group_account": "Accounts",
+        "cms_group_necessity": "Priorities",
+        "cms_group_merchant": "Merchants",
+        "cms_group_tag": "Tags",
+        "cms_group_quick_title": "Titles",
         "cms_col_group": "Data Group",
         "cms_col_icon": "Icon",
         "cms_col_name_fa": "Persian Title",
@@ -499,6 +525,9 @@ def sync_cms_lists(cms_items: List[Dict[str, Any]]) -> None:
             entry["type"] = "income"
             cats.append(entry)
         elif gtype == "account":
+            suffix = f" • {item['card_number'][-4:]}" if item.get("card_number") else ""
+            entry["fa"] += suffix
+            entry["en"] += suffix
             accs.append(entry)
         elif gtype == "necessity":
             necs.append(entry)

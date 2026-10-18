@@ -48,6 +48,9 @@ Accounting-Assistant/
 - **🧾 Rich Purchase & Income Tracking**:
   - Record **Type** (`خرید / هزینه` Purchase/Expense or `درآمد` Income), **Title**, **Amount (Toman)**, **Category**, **Bank Card / Wallet**, **Merchant / Payee**, **Shamsi / Gregorian Date**, **Priority / Necessity** (`ضروری` Essential Need vs. `غیرضروری` Optional Want vs. `پس‌انداز` Savings), **Tags**, and **Notes**.
   - Live search, filtering by Type / Category / Card, editing, and deletion.
+- **🗂️ Content-Type CMS Subpages**: Separate pages for expense categories, income categories, accounts, priorities, merchants, tags, and saved titles. Each page scopes both its editor and list to that content type.
+- **💳 Multiple Bank Cards**: In Settings, add/edit cards with a name, bank, holder, card number, Iranian Sheba/IBAN, and account number. Saved cards are selectable for transactions; their labels show only the last four card digits. Existing transactions keep their account links when a card is renamed, and referenced cards cannot be deleted.
+  - No PIN, CVV2, or expiry fields. Card metadata is stored locally **without encryption** and included in JSON backups—keep backup files private. Updated Windows and web versions preserve this metadata when transferring backups.
 - **💱 Toman ↔ Popular World Currencies & Gold Converter**:
   - Convert **Toman** to **USD ($), EUR (€), GBP (£), TRY (₺), AED (د.إ), CAD (C$), JPY (¥), CNY (¥), and 18K Gold Gram** simultaneously, OR convert any foreign currency back into Toman & Rial.
   - **Editable Exchange Rates**: Update rates anytime to match daily open-market rates (`نرخ روز بازار آزاد`).

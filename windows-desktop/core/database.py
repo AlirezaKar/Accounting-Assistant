@@ -125,6 +125,10 @@ class AccountingDatabase:
                 )
                 """
             )
+            columns = {row[1] for row in cur.execute("PRAGMA table_info(cms_items)")}
+            for field in ("card_number", "iban", "account_number", "card_holder", "bank_name"):
+                if field not in columns:
+                    cur.execute(f"ALTER TABLE cms_items ADD COLUMN {field} TEXT DEFAULT ''")
             cur.execute(
                 """
                 CREATE TABLE IF NOT EXISTS settings (
@@ -263,7 +267,7 @@ class AccountingDatabase:
         now_iso = data.get("created_at") or datetime.now().isoformat()
 
         with self._connect() as conn:
-            existing = conn.execute("SELECT sort_order FROM cms_items WHERE id = ?", (item_id,)).fetchone()
+            existing = conn.execute("SELECT * FROM cms_items WHERE id = ?", (item_id,)).fetchone()
             if existing:
                 sort_order = existing["sort_order"]
             else:
@@ -278,13 +282,29 @@ class AccountingDatabase:
                 """,
                 (item_id, group_type, raw_code, name_fa, name_en, icon, color, sort_order, now_iso),
             )
+            fields = ("card_number", "iban", "account_number", "card_holder", "bank_name")
+            for field in fields:
+                value = str(data[field] if field in data else (existing[field] if existing else "") or "").strip()
+                conn.execute(f"UPDATE cms_items SET {field} = ? WHERE id = ?", (value, item_id))
             conn.commit()
 
         self.sync_cms_to_i18n()
         return item_id
 
+    def save_bank_card(self, data: Dict[str, Any]) -> str:
+        from .bank_cards import normalize_card
+        payload = normalize_card(data)
+        payload.update(group_type="account", icon="💳")
+        payload["code"] = data.get("code") or f"card_{uuid.uuid4().hex}"
+        return self.save_cms_item(payload)
+
     def delete_cms_item(self, item_id: str) -> None:
         with self._connect() as conn:
+            item = conn.execute("SELECT * FROM cms_items WHERE id = ?", (item_id,)).fetchone()
+            if item and item["group_type"] == "account" and conn.execute(
+                "SELECT 1 FROM transactions WHERE account = ? LIMIT 1", (item["code"],)
+            ).fetchone():
+                raise ValueError("card_in_use")
             conn.execute("DELETE FROM cms_items WHERE id = ?", (item_id,))
             conn.commit()
         self.sync_cms_to_i18n()

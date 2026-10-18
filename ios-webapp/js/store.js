@@ -551,6 +551,12 @@ window.AppStore = (() => {
     const item = { id, group_type: gtype, code, name_fa: fa || en, name_en: en, icon, color };
 
     const idx = state.cms_items.findIndex((x) => x.id === id);
+    const previous = idx >= 0 ? state.cms_items[idx] : {};
+    if (gtype === "account") {
+      for (const key of ["card_number", "iban", "account_number", "card_holder", "bank_name"]) {
+        item[key] = String(data[key] !== undefined ? data[key] : previous[key] || "").trim();
+      }
+    }
     if (idx >= 0) {
       state.cms_items[idx] = item;
     } else {
@@ -561,15 +567,36 @@ window.AppStore = (() => {
     return item;
   }
 
+  function saveBankCard(data) {
+    const normalized = { ...data };
+    for (const key of ["card_number", "iban", "account_number"]) {
+      normalized[key] = window.AppI18n.toEnglishDigits(String(data[key] || "")).replace(/[\s-]/g, "").toUpperCase();
+    }
+    if ((normalized.card_number && !/^\d{16}$/.test(normalized.card_number)) ||
+        (normalized.iban && !/^IR\d{24}$/.test(normalized.iban)) ||
+        (normalized.account_number && !/^\d{1,34}$/.test(normalized.account_number))) {
+      throw new Error("card_invalid");
+    }
+    if (!String(data.name_fa || "").trim()) throw new Error("err_title");
+    return saveCmsItem({ ...normalized, group_type: "account", icon: "💳",
+      code: data.code || generateId("card"), color: data.color || "#6366F1" });
+  }
+
   function deleteCmsItem(itemId) {
     if (!Array.isArray(state.cms_items)) return;
+    const item = state.cms_items.find((x) => x.id === itemId);
+    if (item && item.group_type === "account" && state.transactions.some((tx) => tx.account === item.code)) {
+      throw new Error("card_in_use");
+    }
     state.cms_items = state.cms_items.filter((x) => x.id !== itemId);
     window.AppI18n.syncCmsLists(state.cms_items);
     saveState();
   }
 
   function resetDefaultCmsItems() {
-    state.cms_items = getDefaultCmsItems();
+    const accounts = state.cms_items.filter((item) => item.group_type === "account");
+    const defaults = getDefaultCmsItems();
+    state.cms_items = defaults.filter((item) => !accounts.some((account) => account.id === item.id)).concat(accounts);
     window.AppI18n.syncCmsLists(state.cms_items);
     saveState();
   }
@@ -907,6 +934,7 @@ window.AppStore = (() => {
     resetCurrencies,
     listCmsItems,
     saveCmsItem,
+    saveBankCard,
     deleteCmsItem,
     resetDefaultCmsItems,
     updateAndSyncAllData,

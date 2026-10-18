@@ -189,6 +189,8 @@ class MainWindow(QMainWindow):
             on_clear_all=self.clear_all_data,
             on_update_data=self.update_app_data_with_message,
             on_open_cms=lambda: self._switch_page(4),
+            on_save_card=self.save_bank_card,
+            on_delete_card=self.delete_cms_item,
         )
 
         self.stack.addWidget(self._wrap_in_scroll_area(self.page_dashboard))
@@ -268,6 +270,7 @@ class MainWindow(QMainWindow):
             theme=self.theme,
             font_choice=self.font_choice,
             last_update=summary.get("last_data_update", ""),
+            cards=cms_items,
         )
 
     def _refresh_transactions_table(self) -> None:
@@ -318,7 +321,11 @@ class MainWindow(QMainWindow):
             QMessageBox.Yes | QMessageBox.No,
         )
         if ans == QMessageBox.Yes:
-            self.db.delete_cms_item(item_id)
+            try:
+                self.db.delete_cms_item(item_id)
+            except ValueError as error:
+                QMessageBox.warning(self, "", tr(str(error), self.lang))
+                return
             self.refresh_all()
 
     def reset_cms_defaults(self) -> None:
@@ -418,6 +425,14 @@ class MainWindow(QMainWindow):
 
     def delete_goal_entry(self, entry_id: str) -> None:
         self.db.delete_goal_entry(entry_id)
+        self.refresh_all()
+
+    def save_bank_card(self, data: Dict[str, Any]) -> None:
+        try:
+            self.db.save_bank_card(data)
+        except ValueError as error:
+            QMessageBox.warning(self, "", tr(str(error), self.lang))
+            return
         self.refresh_all()
 
     def save_currency_rates(self, rates: Dict[str, float]) -> None:

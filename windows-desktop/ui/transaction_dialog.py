@@ -220,6 +220,9 @@ class TransactionDialog(QDialog):
         for acc in ACCOUNTS:
             lbl = format_with_optional_icon(acc.get("icon", ""), acc.get(self.lang) or acc.get("fa", ""))
             self.account_combo.addItem(lbl, acc["id"])
+        saved_card = next((acc for acc in ACCOUNTS if str(acc["id"]).startswith("card") or " • " in acc.get("fa", "")), None)
+        if saved_card:
+            self.account_combo.setCurrentIndex(self.account_combo.findData(saved_card["id"]))
         form.addRow(tr("lbl_account", self.lang), self.account_combo)
 
         # 6. Merchant / Payee (Editable ComboBox populated from CMS CUSTOM_MERCHANTS)

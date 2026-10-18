@@ -110,6 +110,19 @@ window.AppI18n = (() => {
 
   const DICT = {
     fa: {
+      bank_cards: "کارت‌های بانکی",
+      card_name: "نام کارت",
+      card_number: "شماره کارت",
+      iban: "شبا",
+      account_number: "شماره حساب",
+      card_holder: "صاحب حساب",
+      bank_name: "بانک",
+      cards_privacy: "اطلاعات فقط روی این دستگاه و در فایل پشتیبان ذخیره می‌شود و رمزنگاری نشده است. رمز، CVV2 و تاریخ انقضا را وارد نکنید.",
+      card_invalid: "شماره کارت باید ۱۶ رقم، شبا IR و ۲۴ رقم، و شماره حساب فقط رقم باشد.",
+      card_in_use: "این حساب در تراکنش‌ها استفاده شده و قابل حذف نیست.",
+      cards_empty: "هنوز کارتی ثبت نشده است.",
+      card_add: "افزودن کارت",
+
       app_title: "دستیار حسابداری",
       app_subtitle: "مدیریت مالی شخصی • واحد پول: تومان",
       tab_dashboard: "داشبورد",
@@ -140,13 +153,13 @@ window.AppI18n = (() => {
       cms_btn_add: "➕ افزودن به لیست",
       cms_btn_update: "💾 ذخیره ویرایش",
       cms_btn_reset_defaults: "🔄 بازگردانی مقادیر پیش‌فرض",
-      cms_group_expense_cat: "➖ دسته‌بندی خرید / هزینه",
-      cms_group_income_cat: "➕ دسته‌بندی درآمد",
-      cms_group_account: "💳 کارت بانکی / روش پرداخت",
-      cms_group_necessity: "⚖️ نوع نیاز / اولویت",
-      cms_group_merchant: "🏪 فروشنده / طرف حساب",
-      cms_group_tag: "🏷️ برچسب آماده (Tag)",
-      cms_group_quick_title: "📝 عنوان آماده تراکنش",
+      cms_group_expense_cat: "هزینه‌ها",
+      cms_group_income_cat: "درآمدها",
+      cms_group_account: "حساب‌ها",
+      cms_group_necessity: "اولویت‌ها",
+      cms_group_merchant: "طرف حساب‌ها",
+      cms_group_tag: "برچسب‌ها",
+      cms_group_quick_title: "عنوان‌ها",
       lbl_quick_title_pick: "عنوان آماده",
       lbl_quick_tag_pick: "برچسب آماده",
       btn_quick_add_cat: "➕ دسته جدید",
@@ -272,6 +285,19 @@ window.AppI18n = (() => {
       err_pin_wrong: "رمز وارد شده اشتباه است!"
     },
     en: {
+      bank_cards: "Bank cards",
+      card_name: "Card name",
+      card_number: "Card number",
+      iban: "Sheba / IBAN",
+      account_number: "Account number",
+      card_holder: "Account holder",
+      bank_name: "Bank",
+      cards_privacy: "Stored locally and in backups, without encryption. Do not enter PINs, CVV2, or expiry dates.",
+      card_invalid: "Use 16 digits for a card, IR plus 24 digits for Sheba, and digits only for an account number.",
+      card_in_use: "This account is used by transactions and cannot be deleted.",
+      cards_empty: "No cards saved yet.",
+      card_add: "Add card",
+
       app_title: "Accounting Assistant",
       app_subtitle: "Personal Finance • Main Currency: Toman",
       tab_dashboard: "Dashboard",
@@ -302,13 +328,13 @@ window.AppI18n = (() => {
       cms_btn_add: "➕ Add Item",
       cms_btn_update: "💾 Save Changes",
       cms_btn_reset_defaults: "🔄 Restore Defaults",
-      cms_group_expense_cat: "➖ Expense / Purchase Category",
-      cms_group_income_cat: "➕ Income Category",
-      cms_group_account: "💳 Bank Card / Payment Account",
-      cms_group_necessity: "⚖️ Priority / Necessity Level",
-      cms_group_merchant: "🏪 Merchant / Payee",
-      cms_group_tag: "🏷️ Saved Tag",
-      cms_group_quick_title: "📝 Quick Transaction Title",
+      cms_group_expense_cat: "Expenses",
+      cms_group_income_cat: "Income",
+      cms_group_account: "Accounts",
+      cms_group_necessity: "Priorities",
+      cms_group_merchant: "Merchants",
+      cms_group_tag: "Tags",
+      cms_group_quick_title: "Titles",
       lbl_quick_title_pick: "Saved title",
       lbl_quick_tag_pick: "Saved tag",
       btn_quick_add_cat: "➕ New Category",
@@ -679,6 +705,9 @@ window.AppI18n = (() => {
         entry.type = "income";
         cats.push(entry);
       } else if (gtype === "account") {
+        const suffix = item.card_number ? ` • ${item.card_number.slice(-4)}` : "";
+        entry.fa += suffix;
+        entry.en += suffix;
         accs.push(entry);
       } else if (gtype === "necessity") {
         necs.push(entry);

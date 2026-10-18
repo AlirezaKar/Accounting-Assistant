@@ -591,7 +591,7 @@
 
   // --- CMS (Categories & Custom Data Manager) View ---
   let cmsEditingId = null;
-  let cmsGroupFilter = "all";
+  let cmsGroupFilter = "expense_category";
 
   function getCmsGroupLabel(gtype, lang) {
     const map = {
@@ -625,11 +625,14 @@
       "quick_title"
     ];
 
-    const curGroup = editingItem ? editingItem.group_type : "expense_category";
+    const curGroup = cmsGroupFilter;
     const curIcon = editingItem ? editingItem.icon || "" : "";
     const curColor = editingItem ? editingItem.color || "#10B981" : "#10B981";
 
     container.innerHTML = `
+      <div class="cms-subnav" role="tablist" aria-label="${tr("cms_title", lang)}">
+        ${groups.map((g) => `<button type="button" role="tab" aria-selected="${g === cmsGroupFilter}" class="chip-btn ${g === cmsGroupFilter ? "active" : ""}" data-cms-page="${g}">${getCmsGroupLabel(g, lang)}</button>`).join("")}
+      </div>
       <div class="ios-card">
         <div class="card-header">
           <h3 class="card-title">${tr("cms_title", lang)}</h3>
@@ -639,18 +642,8 @@
           ${tr("cms_subtitle", lang)}
         </p>
 
-        <div class="form-group">
-          <label class="form-label">${tr("cms_lbl_group", lang)}</label>
-          <select class="ios-select" id="cmsGroupInput">
-            ${groups
-              .map(
-                (g) =>
-                  `<option value="${g}" ${g === curGroup ? "selected" : ""}>${getCmsGroupLabel(g, lang)}</option>`
-              )
-              .join("")}
-          </select>
-        </div>
-
+        <h4>${getCmsGroupLabel(curGroup, lang)}</h4>
+        <input type="hidden" id="cmsGroupInput" value="${curGroup}" />
         <div class="filter-selects-row form-group">
           <div>
             <label class="form-label">${tr("cms_lbl_name_fa", lang)}</label>
@@ -709,18 +702,6 @@
       </div>
 
       <div class="ios-card">
-        <div class="form-group" style="margin-bottom:12px;">
-          <select class="ios-select" id="cmsFilterGroup">
-            <option value="all" ${cmsGroupFilter === "all" ? "selected" : ""}>${tr("filter_all", lang)}</option>
-            ${groups
-              .map(
-                (g) =>
-                  `<option value="${g}" ${cmsGroupFilter === g ? "selected" : ""}>${getCmsGroupLabel(g, lang)}</option>`
-              )
-              .join("")}
-          </select>
-        </div>
-
         <div class="fx-grid">
           ${filtered
             .map(
@@ -786,9 +767,12 @@
       });
     }
 
-    document.getElementById("cmsFilterGroup").addEventListener("change", (e) => {
-      cmsGroupFilter = e.target.value;
-      renderCms(container);
+    container.querySelectorAll("[data-cms-page]").forEach((button) => {
+      button.addEventListener("click", () => {
+        cmsGroupFilter = button.dataset.cmsPage;
+        cmsEditingId = null;
+        renderCms(container);
+      });
     });
 
     container.querySelectorAll("[data-edit-cms]").forEach((btn) => {
@@ -803,7 +787,7 @@
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-del-cms");
         if (window.confirm(tr("confirm_delete", lang))) {
-          Store.deleteCmsItem(id);
+          try { Store.deleteCmsItem(id); } catch (error) { alert(tr(error.message, lang)); return; }
           showToast(tr("toast_deleted", lang));
           renderCms(container);
         }
@@ -1095,6 +1079,55 @@
     updateConverterCalculations();
   }
 
+  function bankCardsHtml(lang) {
+    const cards = Store.listCmsItems("account").filter((item) => item.code.startsWith("card") || item.card_number || item.iban || item.account_number);
+    return `<section class="ios-card">
+      <div class="card-header"><h3 class="card-title">💳 ${tr("bank_cards", lang)}</h3>
+        <button class="btn-secondary" style="width:auto" id="btnAddBankCard">${tr("card_add", lang)}</button></div>
+      <p class="words-preview">${tr("cards_privacy", lang)}</p>
+      ${cards.length ? cards.map((card) => `<div class="fx-row-card">
+        <div><strong>${escapeHtml(card[lang === "fa" ? "name_fa" : "name_en"] || card.name_fa)}</strong>
+          <div dir="ltr" class="words-preview">${card.card_number ? "•••• " + escapeHtml(card.card_number.slice(-4)) : ""}</div>
+          <small>${escapeHtml(card.bank_name || "")}</small></div>
+        <div class="tx-icon-actions"><button class="icon-action-btn" data-edit-bank-card="${escapeHtml(card.id)}" aria-label="${tr("btn_edit", lang)}">✏️</button>
+          <button class="icon-action-btn danger" data-delete-bank-card="${escapeHtml(card.id)}" aria-label="${tr("btn_delete", lang)}">🗑️</button></div>
+      </div>`).join("") : `<p>${tr("cards_empty", lang)}</p>`}
+    </section>`;
+  }
+
+  function bindBankCards(container, lang) {
+    document.getElementById("btnAddBankCard").addEventListener("click", () => openBankCardModal());
+    container.querySelectorAll("[data-edit-bank-card]").forEach((button) => button.addEventListener("click", () => openBankCardModal(button.dataset.editBankCard)));
+    container.querySelectorAll("[data-delete-bank-card]").forEach((button) => button.addEventListener("click", () => {
+      if (!confirm(tr("confirm_delete", lang))) return;
+      try { Store.deleteCmsItem(button.dataset.deleteBankCard); }
+      catch (error) { alert(tr(error.message, lang)); return; }
+      renderGoalsAndAnalytics(container);
+    }));
+  }
+
+  function openBankCardModal(id = null) {
+    const lang = getLang();
+    const card = Store.listCmsItems("account").find((item) => item.id === id) || {};
+    const fields = [["name_fa", "card_name"], ["bank_name", "bank_name"], ["card_holder", "card_holder"], ["card_number", "card_number"], ["iban", "iban"], ["account_number", "account_number"]];
+    const sheet = document.getElementById("txModalSheet");
+    document.getElementById("txModalBackdrop").classList.add("open");
+    sheet.innerHTML = `<div class="sheet-handle"></div><h3>${tr("bank_cards", lang)}</h3>
+      <p class="words-preview">${tr("cards_privacy", lang)}</p>
+      ${fields.map(([key, label]) => `<div class="form-group"><label class="form-label" for="bank_${key}">${tr(label, lang)}</label>
+        <input class="ios-input" id="bank_${key}" value="${escapeHtml(card[key] || "")}" placeholder="${tr(label, lang)}" autocomplete="off" ${["card_number", "account_number"].includes(key) ? 'inputmode="numeric" dir="ltr"' : key === "iban" ? 'dir="ltr"' : ""} /></div>`).join("")}
+      <div class="quick-actions-row"><button class="btn-primary" id="btnSaveBankCard">${tr("btn_save", lang)}</button><button class="btn-secondary" id="btnCancelBankCard">${tr("btn_cancel", lang)}</button></div>`;
+    document.getElementById("btnCancelBankCard").addEventListener("click", closeTransactionModal);
+    document.getElementById("btnSaveBankCard").addEventListener("click", () => {
+      const data = Object.fromEntries(fields.map(([key]) => [key, document.getElementById(`bank_${key}`).value.trim()]));
+      try { Store.saveBankCard({ ...data, id: card.id, code: card.code, name_en: data.name_fa }); }
+      catch (error) { alert(tr(error.message, lang)); return; }
+      closeTransactionModal();
+      renderCurrentTab();
+      showToast(tr("toast_saved", lang));
+    });
+  }
+
   // --- 4. Goals & Projects Budget Manager + Analytics & Settings View ---
   function renderGoalsAndAnalytics(container) {
     const lang = getLang();
@@ -1294,6 +1327,8 @@
         ${accRows}
       </div>
 
+      ${bankCardsHtml(lang)}
+
       <!-- 6. Cross-Device Backup, Dynamic Date Update & Sync (iPhone <-> Windows Desktop) -->
       <div class="ios-card">
         <div class="card-header">
@@ -1349,6 +1384,8 @@
         </div>
       </div>
     `;
+
+    bindBankCards(container, lang);
 
     // Bind Goal Actions
     document.getElementById("btnCreateNewGoal").addEventListener("click", () => {
@@ -1763,7 +1800,8 @@
     const relevantCats = CATEGORIES.filter((c) => c.type === txType);
 
     const selectedCat = existing ? existing.category : relevantCats[0].id;
-    const selectedAcc = existing ? existing.account : "main_card";
+    const savedCard = Store.listCmsItems("account").find((item) => item.code.startsWith("card") || item.card_number || item.iban || item.account_number);
+    const selectedAcc = existing ? existing.account : savedCard ? savedCard.code : "main_card";
     const selectedNec = existing ? existing.necessity : "essential";
     const initAmount = existing
       ? existing.amount_toman
