@@ -3,8 +3,10 @@ const assert = require('node:assert/strict');
 global.window = {};
 global.localStorage = { getItem: () => null, setItem: () => {} };
 require('../js/i18n.js');
+require('./vault-helper.cjs').setupVault();
 require('../js/store.js');
 const store = window.AppStore;
+require('node:test').before(async () => { await store.ready; });
 
 test('word amounts contain Toman only', () => {
   for (const lang of ['fa', 'en']) {

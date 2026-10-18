@@ -308,19 +308,31 @@ window.AppStore = (() => {
   }
 
   let state = null;
-  state = loadState();
-  window.AppI18n.syncCmsLists(state.cms_items);
+  let pendingSave = Promise.resolve();
+  let storageError = null;
+  const ready = (async () => {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const parsed = raw ? await window.SecureStorage.decryptState(raw) : null;
+    if (parsed && !Array.isArray(parsed.transactions)) throw new Error("Invalid stored data; nothing was overwritten.");
+    state = loadState(parsed);
+    window.AppI18n.syncCmsLists(state.cms_items);
+    saveState();
+    await flush(); // Also migrates legacy plaintext before exposing the UI.
+  })();
+
+  async function flush() {
+    await pendingSave;
+    if (storageError) throw storageError;
+  }
 
   // Request persistent on-device storage so mobile browsers never auto-clear user data
   if (typeof navigator !== "undefined" && navigator.storage && navigator.storage.persist) {
     navigator.storage.persist().catch(() => {});
   }
 
-  function loadState() {
+  function loadState(parsed) {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
+      if (parsed) {
         if (parsed && Array.isArray(parsed.transactions)) {
           return {
             settings: Object.assign(
@@ -356,17 +368,21 @@ window.AppStore = (() => {
       console.warn("Could not read localStorage state:", e);
     }
     const initial = createInitialState();
-    saveState(initial);
     return initial;
   }
 
   function saveState(nextState = state) {
     state = nextState;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) {
-      console.warn("Could not save state:", e);
-    }
+    const snapshot = JSON.stringify(state);
+    pendingSave = pendingSave.then(async () => {
+      const encrypted = await window.SecureStorage.encryptState(snapshot);
+      localStorage.setItem(STORAGE_KEY, encrypted);
+      storageError = null;
+    }).catch((error) => {
+      storageError = error;
+      console.error("Encrypted save failed:", error);
+      window.dispatchEvent?.(new CustomEvent("storage-error"));
+    });
   }
 
   function getSettings() {
@@ -925,6 +941,8 @@ window.AppStore = (() => {
   }
 
   return {
+    ready,
+    flush,
     getSettings,
     updateSetting,
     getCurrencies,

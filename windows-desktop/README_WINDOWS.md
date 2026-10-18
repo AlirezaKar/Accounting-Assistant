@@ -4,8 +4,8 @@ A fast, native Windows Desktop personal accounting application built with **Pyth
 
 ## ✨ Key Features
 - **Toman-First Accounting (`تومان`)**:
-  - Designed specifically around **Iranian Toman** with automatic thousand-separator formatting and live **Persian/English words readout (`حروفی`)** + Rial (`ریال`) equivalent as you type.
-  - Quick multiplier buttons (`× هزار (+000)` and `× میلیون (+000,000)`) so you never miscount zeros.
+  - Designed specifically around **Iranian Toman** with automatic thousand-separator formatting and live **Persian/English words readout (`حروفی`)** in Toman only.
+  - Additive shortcuts (`+ هزار` and `+ میلیون`) increase the current amount.
 - **Bilingual UI (Persian RTL `فارسی` + English LTR)**:
   - Defaults to Persian (`فارسی`) with full Right-to-Left layout and Shamsi (Jalali) calendar (`۱۴۰۵/۰۷/۲۳`).
   - Switch to **English** (Left-to-Right) at any time with 1 click.
@@ -13,13 +13,16 @@ A fast, native Windows Desktop personal accounting application built with **Pyth
   - Instant switching between sleek Dark Mode and crisp Light Mode.
 - **Detailed Purchase & Income Tracking**:
   - Record Title, Amount (Toman), Category, Bank Card / Wallet, Merchant / Store, Date (Shamsi or Gregorian), Necessity/Priority (`ضروری` Essential vs `غیرضروری` Want vs `پس‌انداز` Savings), Tags, and Notes.
-- **Dedicated Toman ↔ World Currency & Gold Converter**:
-  - Convert Toman to **USD ($), EUR (€), GBP (£), TRY (₺), AED (د.إ), CAD (C$), JPY (¥), CNY (¥), and 18K Gold Gram**, or convert any foreign currency back into Toman & Rial.
-  - Edit exchange rates anytime to match daily open-market rates (`نرخ روز بازار آزاد`), and record any converted amount directly as a transaction with 1 click.
+- **Currency → Toman Converter**: One selected-currency input, API-only refresh, and Toman/words output. No manual rates or transaction-recording action.
+- **Jalali Calendar Picker**: Day calendar → 12-month grid → six-year grid, with previous/next arrows and Today.
+- **Overview Configuration**: Open Settings → سفارشی‌سازی to change Overview sections and budget assignment.
+- **Encrypted Storage**: The complete database is encrypted with AES-256-GCM and its key is protected by Windows DPAPI. Existing SQLite data migrates automatically. See [storage and recovery notes](../README.md#-storage-migration--recovery).
 - **Compatible Backup & Sync with iPhone (iOS Web App)**:
   - Export/Import `.json` backups that work seamlessly with the companion `ios-webapp/` version, plus `.csv` export (UTF-8 with BOM) for Microsoft Excel.
 
 ---
+
+Requires **Python 3.11+** when running from source. JSON backup exports now require a passphrase; keep it safe. CSV is an explicitly warned plaintext export.
 
 ## 🚀 How to Run on Windows
 

@@ -1210,3 +1210,14 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 .cms-subnav { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 14px; }
 .cms-subnav .chip-btn { flex: 0 0 auto; }
 .cms-subnav .chip-btn.active { background: var(--accent); color: white; }
+
+.jalali-date-input { cursor: pointer; }
+.jalali-calendar { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 16px; padding: 10px; margin: 8px 0; width: min(100%, 340px); box-sizing: border-box; box-shadow: 0 8px 24px #0003; }
+.jalali-calendar-header { display: grid; grid-template-columns: 40px 1fr 40px; gap: 4px; margin-bottom: 8px; }
+.jalali-calendar button { border: 0; border-radius: 8px; background: var(--bg-input); color: var(--text-primary); font: inherit; min-height: 38px; cursor: pointer; }
+.jalali-calendar-grid { display: grid; gap: 4px; margin-bottom: 8px; text-align: center; }
+.jalali-calendar-grid.days { grid-template-columns: repeat(7,minmax(0,1fr)); }
+.jalali-calendar-grid.months, .jalali-calendar-grid.years { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.jalali-calendar-grid span { font-size: 12px; color: var(--text-secondary); }
+.jalali-calendar button.selected { background: var(--accent); color: white; }
+.jalali-calendar button:hover, .jalali-calendar button:focus-visible { outline: 2px solid var(--accent); }

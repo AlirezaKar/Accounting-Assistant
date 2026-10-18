@@ -10,6 +10,9 @@ import csv
 import json
 import re
 import sqlite3
+import threading
+from contextlib import contextmanager
+from .secure_storage import DeviceCipher, MAGIC, atomic_write, encrypt_backup, decrypt_backup
 import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -35,18 +38,50 @@ from .jalali import (
 )
 
 
+def _memory_sqlite_image(image: bytes) -> bytes:
+    # serialize() can retain WAL read/write header flags from a legacy database.
+    # Deserialized RAM databases have no WAL files, so use rollback-journal flags.
+    if image.startswith(b"SQLite format 3\0"):
+        return image[:18] + b"\x01\x01" + image[20:]
+    return image
+
+
 class AccountingDatabase:
     def __init__(self, db_path: Optional[str] = None):
         if db_path is None:
             base_dir = Path(__file__).resolve().parent.parent
             db_path = str(base_dir / "accounting_data.db")
         self.db_path = db_path
+        self._lock = threading.RLock()
+        self._memory = sqlite3.connect(":memory:", check_same_thread=False)
+        self._memory.row_factory = sqlite3.Row
+        disk = Path(db_path)
+        raw = disk.read_bytes() if disk.exists() else b""
+        self._cipher = DeviceCipher(db_path, raw.startswith(MAGIC))
+        if raw.startswith(MAGIC):
+            self._memory.deserialize(_memory_sqlite_image(self._cipher.decrypt(raw)))
+        elif raw:
+            # SQLite backup includes any committed WAL pages before migrating.
+            with sqlite3.connect(db_path) as legacy:
+                legacy.backup(self._memory)
+            legacy.close()
+            atomic_write(db_path, self._cipher.encrypt(_memory_sqlite_image(self._memory.serialize())))
+            for suffix in ("-wal", "-shm", "-journal"):
+                Path(str(db_path) + suffix).unlink(missing_ok=True)
+        self._memory.execute("PRAGMA temp_store=MEMORY")
         self._init_db()
 
-    def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        return conn
+    @contextmanager
+    def _connect(self):
+        # Decrypted SQLite pages live only in RAM, never in temp files/journals.
+        with self._lock:
+            before = self._memory.total_changes
+            schema = self._memory.execute("PRAGMA schema_version").fetchone()[0]
+            with self._memory:
+                yield self._memory
+            if (self._memory.total_changes != before or
+                    self._memory.execute("PRAGMA schema_version").fetchone()[0] != schema):
+                atomic_write(self.db_path, self._cipher.encrypt(_memory_sqlite_image(self._memory.serialize())))
 
     def _init_db(self) -> None:
         with self._connect() as conn:
@@ -969,8 +1004,10 @@ class AccountingDatabase:
             "transactions": self.list_transactions(),
         }
 
-    def export_to_json_file(self, file_path: str) -> None:
+    def export_to_json_file(self, file_path: str, password: Optional[str] = None) -> None:
         payload = self.export_json_dict()
+        if password is not None:
+            payload = encrypt_backup(payload, password)
         with open(file_path, "w", encoding="utf-8") as f:
             json.dump(payload, f, ensure_ascii=False, indent=2)
 
@@ -1017,10 +1054,10 @@ class AccountingDatabase:
                     imported_count += 1
         return imported_count
 
-    def import_from_json_file(self, file_path: str, merge: bool = True) -> int:
+    def import_from_json_file(self, file_path: str, merge: bool = True, password: Optional[str] = None) -> int:
         with open(file_path, "r", encoding="utf-8") as f:
             payload = json.load(f)
-        return self.import_from_json_dict(payload, merge=merge)
+        return self.import_from_json_dict(decrypt_backup(payload, password), merge=merge)
 
     def export_to_csv_file(self, file_path: str) -> None:
         txs = self.list_transactions()

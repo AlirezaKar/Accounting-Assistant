@@ -27,6 +27,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ui.jalali_picker import JalaliDateInput
+
 from core.i18n import (
     get_account_label,
     get_category_label,
@@ -187,7 +189,7 @@ class GoalEntryDialog(QDialog):
         amt_box.addWidget(self.lbl_words)
         form.addRow(tr("lbl_amount", self.lang), amt_box)
 
-        self.date_input = QLineEdit(today_jalali_str())
+        self.date_input = JalaliDateInput(today_jalali_str(), self.lang)
         form.addRow(tr("lbl_date", self.lang), self.date_input)
 
         self.notes_input = QLineEdit()

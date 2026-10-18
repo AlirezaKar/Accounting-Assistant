@@ -42,7 +42,6 @@ class TestAmountShortcuts(unittest.TestCase):
         from types import SimpleNamespace
         root = Path(__file__).resolve().parent.parent / 'ui'
         cases = [
-            ('converter_page.py', '_add_toman', '_parse_toman_input', 'toman_input', (1000,), 1000),
             ('transaction_dialog.py', '_add_amount', '_parse_raw_amount', 'amount_input', (1000,), 1000),
             ('analytics_page.py', '_add_million', '_parse_amt', 'target_input', (), 1000000),
             ('analytics_page.py', '_add_million', '_parse_amt', 'amount_input', (), 1000000),

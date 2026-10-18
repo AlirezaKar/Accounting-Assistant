@@ -158,6 +158,17 @@ def jalali_to_gregorian(jy: int, jm: int, jd: int) -> Tuple[int, int, int]:
     return gy, gm, gd
 
 
+def jalali_days_in_month(year: int, month: int) -> int:
+    """Month length based on the same conversion engine used for saved dates."""
+    if not 1 <= month <= 12:
+        raise ValueError("Invalid Jalali month")
+    if month <= 6:
+        return 31
+    if month <= 11:
+        return 30
+    return (date(*jalali_to_gregorian(year + 1, 1, 1)) - date(*jalali_to_gregorian(year, 1, 1))).days - 336
+
+
 def today_jalali_str() -> str:
     """Return today's Jalali date formatted as YYYY/MM/DD in ASCII digits."""
     today = date.today()

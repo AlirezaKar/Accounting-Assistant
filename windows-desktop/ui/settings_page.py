@@ -38,6 +38,7 @@ class SettingsPage(QWidget):
         parent=None,
         on_save_card=None,
         on_delete_card=None,
+        on_customize_dashboard=None,
     ):
         super().__init__(parent)
         self.setObjectName("PageContainer")
@@ -53,6 +54,7 @@ class SettingsPage(QWidget):
         self.on_clear_all = on_clear_all
         self.on_update_data = on_update_data
         self.on_open_cms = on_open_cms
+        self.on_customize_dashboard = on_customize_dashboard
         self.on_save_card = on_save_card
         self.on_delete_card = on_delete_card
         self._updating = False
@@ -103,6 +105,10 @@ class SettingsPage(QWidget):
         btn_row.addStretch()
 
         app_lay.addLayout(btn_row)
+        self.btn_customize_dashboard = QPushButton()
+        if self.on_customize_dashboard:
+            self.btn_customize_dashboard.clicked.connect(self.on_customize_dashboard)
+        app_lay.addWidget(self.btn_customize_dashboard)
         root.addWidget(app_card)
 
         self.bank_cards = BankCardsWidget(self.on_save_card, self.on_delete_card)
@@ -225,6 +231,7 @@ class SettingsPage(QWidget):
         self._updating = True
         self.bank_cards.refresh(cards or [], lang)
         self.lbl_title.setText(tr("settings_title", lang))
+        self.btn_customize_dashboard.setText(tr("dash_customize_btn", lang))
         self.lbl_appearance.setText(tr("settings_appearance", lang))
         self.lbl_current_theme.setText(
             tr("lbl_current_theme_dark", lang)

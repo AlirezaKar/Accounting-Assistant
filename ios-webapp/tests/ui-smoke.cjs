@@ -1,0 +1,41 @@
+const {JSDOM}=require('jsdom');
+const {indexedDB}=require('fake-indexeddb');
+const {webcrypto}=require('node:crypto');
+const fs=require('fs');const assert=require('node:assert/strict');
+const root=require('node:path').join(__dirname,'..')+'/';
+async function main(){
+ const dom=new JSDOM(fs.readFileSync(root+'index.html','utf8'),{url:'https://test.local',runScripts:'outside-only',pretendToBeVisual:true});
+ const w=dom.window,d=w.document,errors=[];
+ w.addEventListener('error',e=>errors.push(e.error));w.alert=message=>{throw new Error(message)};w.confirm=()=>true;
+ Object.defineProperty(w,'crypto',{value:webcrypto});w.indexedDB=indexedDB;w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;
+ w.setInterval=()=>0;
+ for(const file of ['i18n','secure-storage','store','jalali-picker','app'])w.eval(fs.readFileSync(root+'js/'+file+'.js','utf8'));
+ await w.AppStore.ready;await new Promise(resolve=>setTimeout(resolve,20));
+ assert(!d.getElementById('btnCustomizeDash'));assert(!d.querySelector('[data-edit-id]'));assert(!d.querySelector('[data-del-id]'));
+ d.querySelector('[data-tab="analytics"]').click();assert(d.getElementById('btnCustomizeDash'));
+ d.getElementById('btnCustomizeDash').click();assert(d.getElementById('custGoalSelect'));d.getElementById('btnCancelDashCust').click();
+ d.getElementById('btnAddBankCard').click();d.getElementById('bank_name_fa').value='Private Card';d.getElementById('bank_card_number').value='1234567890123456';d.getElementById('btnSaveBankCard').click();await w.AppStore.flush();await Promise.resolve();
+ d.getElementById('btnFabAdd').click();const date=d.getElementById('fDate');assert(date.readOnly);date.value='1405/07/23';date.click();
+ assert.equal(d.querySelectorAll('.jalali-calendar-grid.days [data-value]').length,30);
+ d.querySelector('[data-layer]').click();assert.equal(d.querySelectorAll('.jalali-calendar-grid.months button').length,12);
+ d.querySelector('[data-layer]').click();assert.equal(d.querySelectorAll('.jalali-calendar-grid.years button').length,6);
+ const old=d.querySelector('[data-layer]').textContent;d.querySelector('[data-nav="-1"]').click();assert.notEqual(d.querySelector('[data-layer]').textContent,old);
+ d.querySelector('.jalali-calendar-grid.years button').click();d.querySelector('.jalali-calendar-grid.months [data-value="12"]').click();
+ assert([29,30].includes(d.querySelectorAll('.jalali-calendar-grid.days [data-value]').length));
+ d.querySelector('.jalali-calendar-grid.days [data-value="10"]').click();assert(date.value.endsWith('/12/10'));assert(!d.querySelector('.jalali-calendar'));
+ d.getElementById('btnSetToday').click();assert.equal(date.value,w.AppI18n.todayJalaliStr());d.getElementById('btnCancelTx').click();
+ w.AppStore.updateSetting('api_rates_verified',true);w.AppStore.updateCurrencyRates({USD:100000});
+ d.querySelector('[data-tab="converter"]').click();assert.equal(d.querySelectorAll('#iosContent input').length,1);assert(!d.getElementById('btnRecordConvertedTx'));
+ d.getElementById('convFxAmountInput').value='2';d.getElementById('convFxAmountInput').dispatchEvent(new w.Event('input'));assert(d.getElementById('convFxToTomanVal').textContent.includes('۲۰۰'));
+ await w.AppStore.flush();const raw=w.localStorage.getItem('accounting_assistant_ios_v1');assert(!raw.includes('1234567890123456'));assert(!raw.includes('Private Card'));
+ const data=await w.SecureStorage.decryptState(raw);assert(data.cms_items.some(c=>c.card_number==='1234567890123456'));
+ const encrypted=await w.SecureStorage.encryptBackup(w.AppStore.exportJsonBackup(),'test-password');
+ const clear=await w.SecureStorage.decryptBackup(encrypted,'test-password');assert(JSON.parse(clear).cms_items.some(c=>c.card_number));
+ await assert.rejects(w.SecureStorage.decryptBackup(encrypted,'wrong-password'));
+ // Re-open the vault through IndexedDB, rather than the cached key promise.
+ w.eval(fs.readFileSync(root+'js/secure-storage.js','utf8'));
+ const reopened=await w.SecureStorage.decryptState(raw);
+ assert(reopened.cms_items.some(c=>c.card_number==='1234567890123456'));
+ assert.deepEqual(errors,[]);console.log('PASS: encrypted storage and backups; layered calendar; Today; Settings customization; single converter.');w.close();
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});

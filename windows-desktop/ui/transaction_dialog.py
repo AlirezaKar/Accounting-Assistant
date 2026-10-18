@@ -21,6 +21,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from ui.jalali_picker import JalaliDateInput
+
 from core.i18n import (
     ACCOUNTS,
     CATEGORIES,
@@ -241,7 +243,7 @@ class TransactionDialog(QDialog):
 
         # 7. Date (Jalali or Gregorian) + Today button
         date_row = QHBoxLayout()
-        self.date_input = QLineEdit(today_jalali_str())
+        self.date_input = JalaliDateInput(today_jalali_str(), self.lang)
         date_row.addWidget(self.date_input, stretch=1)
         btn_today = QPushButton(tr("btn_today", self.lang))
         btn_today.setCursor(Qt.PointingHandCursor)

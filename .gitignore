@@ -23,3 +23,14 @@ dist/
 Thumbs.db
 .vscode/
 .idea/
+
+# Device encryption keys and atomic database writes
+*.key
+*.key.tmp
+*.db.tmp
+*.sqlite.tmp
+*.sqlite3.tmp
+*.db.lock
+
+# JavaScript test dependencies
+node_modules/

@@ -4,8 +4,10 @@ global.window = {};
 const saved = {};
 global.localStorage = { getItem: key => saved[key] || null, setItem: (key, value) => saved[key] = value };
 require('../js/i18n.js');
+require('./vault-helper.cjs').setupVault();
 require('../js/store.js');
 const store = window.AppStore;
+require('node:test').before(async () => { await store.ready; });
 
 test('multiple cards have stable unique accounts, normalize input, and ignore secret fields', () => {
   const first = store.saveBankCard({name_fa: 'Test card', card_number: '۱۲۳۴-۵۶۷۸-۹۰۱۲-۳۴۵۶', iban: 'ir' + '1'.repeat(24), account_number: '۰۰۱۲۳', cvv2: '123', expiry: '01/01'});
