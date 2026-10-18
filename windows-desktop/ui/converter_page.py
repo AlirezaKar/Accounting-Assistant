@@ -1,12 +1,11 @@
 """
 Toman <-> World Currencies & Gold Converter Page for the PySide6 Windows Desktop App.
-Includes Free Live API Exchange Rate Fetcher, USD Base Rate Auto-Calculator,
-editable daily market rates, and 1-click transaction recording.
+Includes API-only unit rates, currency conversion, and transaction recording.
 """
 
 from typing import Any, Callable, Dict, List
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QComboBox,
@@ -26,8 +25,25 @@ from PySide6.QtWidgets import (
 
 from core.i18n import tr
 from core.jalali import format_number, format_toman, to_english_digits, toman_to_words
-from core.live_rates import fetch_live_market_rates, recalculate_from_usd_base
+from core.live_rates import fetch_live_market_rates
 from core.theme import get_palette
+
+
+class _RateSignals(QObject):
+    completed = Signal(dict, bool)
+
+
+class _RateRequest(QRunnable):
+    def __init__(self):
+        super().__init__()
+        self.signals = _RateSignals()
+
+    def run(self):
+        try:
+            rates, success = fetch_live_market_rates()
+        except Exception:
+            rates, success = {}, False
+        self.signals.completed.emit(rates, success)
 
 
 class ConverterPage(QWidget):
@@ -47,6 +63,7 @@ class ConverterPage(QWidget):
         self.currencies: List[Dict[str, Any]] = []
         self.lang = "fa"
         self.theme = "dark"
+        self.api_rates = {}
         self._build_ui()
 
     def _build_ui(self) -> None:
@@ -73,30 +90,6 @@ class ConverterPage(QWidget):
         top_row.addWidget(self.btn_fetch_live)
         root.addLayout(top_row)
 
-        # Base USD Rate Auto-Calculator Card
-        usd_card = QFrame()
-        usd_card.setObjectName("Card")
-        usd_row = QHBoxLayout(usd_card)
-        usd_row.setContentsMargins(18, 14, 18, 14)
-        usd_row.setSpacing(12)
-
-        self.lbl_usd_base = QLabel()
-        self.lbl_usd_base.setObjectName("SectionHeader")
-        usd_row.addWidget(self.lbl_usd_base)
-
-        self.usd_base_input = QLineEdit("92,500")
-        self.usd_base_input.setMaximumWidth(200)
-        usd_row.addWidget(self.usd_base_input)
-
-        self.btn_auto_calc = QPushButton()
-        self.btn_auto_calc.setObjectName("PrimaryButton")
-        self.btn_auto_calc.setCursor(Qt.PointingHandCursor)
-        self.btn_auto_calc.clicked.connect(self._handle_auto_calc_from_usd)
-        usd_row.addWidget(self.btn_auto_calc)
-        usd_row.addStretch()
-
-        root.addWidget(usd_card)
-
         # Top Two Cards: (1) Toman -> Currencies, (2) Foreign Currency -> Toman
         cards_grid = QGridLayout()
         cards_grid.setSpacing(16)
@@ -122,12 +115,12 @@ class ConverterPage(QWidget):
 
         self.btn_mul_k = QPushButton()
         self.btn_mul_k.setCursor(Qt.PointingHandCursor)
-        self.btn_mul_k.clicked.connect(lambda: self._multiply_toman(1000))
+        self.btn_mul_k.clicked.connect(lambda: self._add_toman(1000))
         toman_input_row.addWidget(self.btn_mul_k)
 
         self.btn_mul_m = QPushButton()
         self.btn_mul_m.setCursor(Qt.PointingHandCursor)
-        self.btn_mul_m.clicked.connect(lambda: self._multiply_toman(1000000))
+        self.btn_mul_m.clicked.connect(lambda: self._add_toman(1000000))
         toman_input_row.addWidget(self.btn_mul_m)
         lay_t2f.addLayout(toman_input_row)
 
@@ -177,7 +170,7 @@ class ConverterPage(QWidget):
         cards_grid.addWidget(card_f2t, 0, 1)
         root.addLayout(cards_grid)
 
-        # Bottom Card: Editable Exchange Rates & Live Conversion Table
+        # Read-only unit rates and conversion table
         table_card = QFrame()
         table_card.setObjectName("Card")
         table_lay = QVBoxLayout(table_card)
@@ -190,20 +183,9 @@ class ConverterPage(QWidget):
         table_top.addWidget(self.lbl_table_title)
         table_top.addStretch()
 
-        self.btn_reset_rates = QPushButton()
-        self.btn_reset_rates.setCursor(Qt.PointingHandCursor)
-        self.btn_reset_rates.clicked.connect(self.on_reset_rates)
-        table_top.addWidget(self.btn_reset_rates)
-
-        self.btn_save_rates = QPushButton()
-        self.btn_save_rates.setObjectName("PrimaryButton")
-        self.btn_save_rates.setCursor(Qt.PointingHandCursor)
-        self.btn_save_rates.clicked.connect(self._handle_save_rates)
-        table_top.addWidget(self.btn_save_rates)
-
         table_lay.addLayout(table_top)
 
-        self.table = QTableWidget(0, 4)
+        self.table = QTableWidget(0, 3)
         self.table.setAlternatingRowColors(True)
         self.table.verticalHeader().setVisible(False)
         self.table.verticalHeader().setDefaultSectionSize(48)
@@ -227,22 +209,20 @@ class ConverterPage(QWidget):
         except ValueError:
             return 0.0
 
-    def _multiply_toman(self, factor: int) -> None:
+    def _add_toman(self, factor: int) -> None:
         val = self._parse_toman_input()
-        if val <= 0:
-            val = 1.0
-        self.toman_input.setText(f"{int(round(val * factor)):,}")
+        self.toman_input.setText(f"{int(round(val + factor)):,}")
 
-    def load_currencies(self, currencies: List[Dict[str, Any]], lang: str, theme: str) -> None:
+    def load_currencies(self, currencies: List[Dict[str, Any]], lang: str, theme: str, api_rates=None) -> None:
         self.currencies = currencies
+        if api_rates is not None:
+            self.api_rates = api_rates
         self.lang = lang
         self.theme = theme
 
         self.lbl_title.setText(tr("conv_title", lang))
         self.lbl_subtitle.setText(tr("conv_subtitle", lang))
         self.btn_fetch_live.setText(tr("conv_live_btn", lang))
-        self.lbl_usd_base.setText(tr("conv_usd_base_lbl", lang))
-        self.btn_auto_calc.setText(tr("conv_btn_auto_calc", lang))
 
         self.lbl_t2f_header.setText(f"🇮🇷  {tr('conv_toman_to_fx', lang)}")
         self.lbl_enter_toman.setText(tr("conv_enter_toman", lang))
@@ -253,12 +233,6 @@ class ConverterPage(QWidget):
         self.btn_record_fx.setText(f"➕  {tr('conv_btn_record_tx', lang)}")
 
         self.lbl_table_title.setText(tr("conv_rates_table", lang))
-        self.btn_save_rates.setText(f"💾  {tr('conv_btn_update_rate', lang)}")
-        self.btn_reset_rates.setText(f"🔄  {tr('conv_btn_reset_rates', lang)}")
-
-        usd_c = next((c for c in currencies if c["code"] == "USD"), None)
-        if usd_c:
-            self.usd_base_input.setText(f"{int(round(usd_c['rate_toman'])):,}")
 
         cur_code = self.fx_currency_combo.currentData()
         self.fx_currency_combo.blockSignals(True)
@@ -280,7 +254,6 @@ class ConverterPage(QWidget):
             tr("conv_col_currency", lang),
             tr("conv_col_rate", lang),
             tr("conv_col_equivalent", lang),
-            "100 Units → Toman" if lang == "en" else "معادل ۱۰۰ واحد به تومان",
         ]
         self.table.setHorizontalHeaderLabels(headers)
         self.table.setRowCount(len(self.currencies))
@@ -293,36 +266,19 @@ class ConverterPage(QWidget):
             col0.setTextAlignment(Qt.AlignCenter)
             self.table.setItem(row_idx, 0, col0)
 
-            rate_edit = QLineEdit(f"{int(round(c['rate_toman'])):,}")
-            rate_edit.setAlignment(Qt.AlignCenter)
-            rate_edit.textChanged.connect(self._recalculate_all)
-            self.table.setCellWidget(row_idx, 1, rate_edit)
+            rate = self._get_live_rate(c["code"])
+            unit = QTableWidgetItem(f"1 {c['code']} = {format_toman(rate, lang)}" if rate > 0 else "—")
+            unit.setFlags(unit.flags() & ~Qt.ItemIsEditable)
+            unit.setTextAlignment(Qt.AlignCenter)
+            self.table.setItem(row_idx, 1, unit)
 
             col2 = QTableWidgetItem("")
             col2.setFlags(col2.flags() & ~Qt.ItemIsEditable)
             col2.setTextAlignment(Qt.AlignCenter)
             self.table.setItem(row_idx, 2, col2)
 
-            col3 = QTableWidgetItem("")
-            col3.setFlags(col3.flags() & ~Qt.ItemIsEditable)
-            col3.setTextAlignment(Qt.AlignCenter)
-            self.table.setItem(row_idx, 3, col3)
-
     def _get_live_rate(self, code: str) -> float:
-        for row_idx in range(self.table.rowCount()):
-            item = self.table.item(row_idx, 0)
-            if item and item.data(Qt.UserRole) == code:
-                w = self.table.cellWidget(row_idx, 1)
-                if isinstance(w, QLineEdit):
-                    raw = to_english_digits(w.text()).replace(",", "").strip()
-                    try:
-                        return max(float(raw), 0.0001)
-                    except ValueError:
-                        pass
-        for c in self.currencies:
-            if c["code"] == code:
-                return float(c["rate_toman"])
-        return 1.0
+        return self.api_rates.get(code, 0.0)
 
     def _recalculate_all(self) -> None:
         toman_val = self._parse_toman_input()
@@ -337,13 +293,8 @@ class ConverterPage(QWidget):
 
             item_eq = self.table.item(row_idx, 2)
             if item_eq:
-                item_eq.setText(equiv_str)
+                item_eq.setText(equiv_str if rate > 0 else "—")
                 item_eq.setForeground(QColor(palette["income"]))
-
-            hundred_toman = rate * 100.0
-            item_100 = self.table.item(row_idx, 3)
-            if item_100:
-                item_100.setText(format_toman(hundred_toman, self.lang))
 
         self._recalculate_fx_to_toman()
 
@@ -352,44 +303,25 @@ class ConverterPage(QWidget):
         code = self.fx_currency_combo.currentData() or "USD"
         rate = self._get_live_rate(code)
         toman_total = fx_amt * rate
-        self.lbl_fx_result_toman.setText(format_toman(toman_total, self.lang))
-        self.lbl_fx_result_words.setText(toman_to_words(toman_total, self.lang))
+        self.lbl_fx_result_toman.setText(format_toman(toman_total, self.lang) if rate > 0 else "—")
+        self.lbl_fx_result_words.setText(toman_to_words(toman_total, self.lang) if rate > 0 else "")
 
     def _handle_fetch_live_api(self) -> None:
-        raw_usd = to_english_digits(self.usd_base_input.text()).replace(",", "").strip()
-        try:
-            fallback_usd = float(raw_usd)
-        except ValueError:
-            fallback_usd = 92500.0
+        self.btn_fetch_live.setEnabled(False)
+        self._rate_request = _RateRequest()
+        self._rate_request.signals.completed.connect(self._finish_rate_refresh)
+        QThreadPool.globalInstance().start(self._rate_request)
 
-        rates, _ = fetch_live_market_rates(fallback_usd_toman=fallback_usd)
-        self.on_save_rates(rates)
-        QMessageBox.information(self, "", tr("conv_live_success", self.lang))
-
-    def _handle_auto_calc_from_usd(self) -> None:
-        raw_usd = to_english_digits(self.usd_base_input.text()).replace(",", "").strip()
-        try:
-            usd_val = float(raw_usd)
-        except ValueError:
-            usd_val = 0.0
-        if usd_val <= 0:
-            QMessageBox.warning(self, "", tr("msg_invalid_amount", self.lang))
+    def _finish_rate_refresh(self, rates: dict, success: bool) -> None:
+        self.btn_fetch_live.setEnabled(True)
+        if not success:
+            QMessageBox.warning(self, "", tr("conv_live_err", self.lang))
             return
-        rates = recalculate_from_usd_base(usd_val)
+        self.api_rates = rates
         self.on_save_rates(rates)
-        QMessageBox.information(self, "", tr("msg_saved", self.lang))
-
-    def _handle_save_rates(self) -> None:
-        updated: Dict[str, float] = {}
-        for row_idx in range(self.table.rowCount()):
-            item = self.table.item(row_idx, 0)
-            if item:
-                code = item.data(Qt.UserRole)
-                rate = self._get_live_rate(code)
-                if rate > 0:
-                    updated[code] = rate
-        self.on_save_rates(updated)
-        QMessageBox.information(self, "", tr("msg_saved", self.lang))
+        self._populate_rates_table()
+        self._recalculate_all()
+        QMessageBox.information(self, "", tr("conv_live_success", self.lang))
 
     def _handle_record_fx_tx(self) -> None:
         fx_amt = self._parse_fx_input()

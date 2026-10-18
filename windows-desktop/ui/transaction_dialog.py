@@ -1,6 +1,6 @@
 """
 Modal Dialog for Adding or Editing a Transaction (Purchase/Expense or Income)
-with live Toman-to-Words (حروفی) preview, quick multiplier buttons,
+with live Toman-to-Words (حروفی) preview, quick additive buttons,
 and full integration with CMS custom categories, accounts, priorities,
 merchants, tags, and quick titles (with optional icons).
 """
@@ -184,12 +184,12 @@ class TransactionDialog(QDialog):
 
         btn_k = QPushButton(tr("mul_thousand", self.lang))
         btn_k.setCursor(Qt.PointingHandCursor)
-        btn_k.clicked.connect(lambda: self._multiply_amount(1000))
+        btn_k.clicked.connect(lambda: self._add_amount(1000))
         amount_row.addWidget(btn_k)
 
         btn_m = QPushButton(tr("mul_million", self.lang))
         btn_m.setCursor(Qt.PointingHandCursor)
-        btn_m.clicked.connect(lambda: self._multiply_amount(1000000))
+        btn_m.clicked.connect(lambda: self._add_amount(1000000))
         amount_row.addWidget(btn_m)
 
         amount_box.addLayout(amount_row)
@@ -348,11 +348,9 @@ class TransactionDialog(QDialog):
         except ValueError:
             return 0.0
 
-    def _multiply_amount(self, factor: int) -> None:
+    def _add_amount(self, factor: int) -> None:
         val = self._parse_raw_amount()
-        if val <= 0:
-            val = 1.0
-        new_val = int(round(val * factor))
+        new_val = int(round(val + factor))
         self.amount_input.setText(f"{new_val:,}")
 
     def _on_amount_changed(self) -> None:

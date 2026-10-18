@@ -6,6 +6,8 @@ Dark/Light themes (with full QPalette + WA_StyledBackground enforcement),
 Overview customization, Dynamic Date updates, and the CMS Page.
 """
 
+import json
+
 from typing import Any, Dict, Optional
 
 from PySide6.QtCore import Qt
@@ -255,7 +257,10 @@ class MainWindow(QMainWindow):
             dash_config=dash_config,
         )
         self._refresh_transactions_table()
-        self.page_converter.load_currencies(self.db.get_currencies(), self.lang, self.theme)
+        self.page_converter.load_currencies(
+            self.db.get_currencies(), self.lang, self.theme,
+            json.loads(self.db.get_setting("api_exchange_rates", "{}")),
+        )
         self.page_analytics.refresh_analytics(summary, goals, self.lang, self.theme)
         self.page_cms.refresh_cms(cms_items, self.lang, self.theme)
         self.page_settings.refresh_labels(
@@ -416,6 +421,7 @@ class MainWindow(QMainWindow):
         self.refresh_all()
 
     def save_currency_rates(self, rates: Dict[str, float]) -> None:
+        self.db.set_setting("api_exchange_rates", json.dumps(rates))
         for code, rate in rates.items():
             self.db.update_currency_rate(code, rate)
         self.refresh_all()

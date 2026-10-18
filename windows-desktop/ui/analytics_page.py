@@ -74,7 +74,7 @@ class GoalDialog(QDialog):
 
         btn_m = QPushButton(tr("mul_million", self.lang))
         btn_m.setCursor(Qt.PointingHandCursor)
-        btn_m.clicked.connect(self._mul_million)
+        btn_m.clicked.connect(self._add_million)
         amt_row.addWidget(btn_m)
         amt_box.addLayout(amt_row)
 
@@ -91,7 +91,7 @@ class GoalDialog(QDialog):
             idx = self.icon_combo.findData(self.existing["icon"])
             if idx >= 0:
                 self.icon_combo.setCurrentIndex(idx)
-        form.addRow("Icon:", self.icon_combo)
+        form.addRow(tr("cms_lbl_icon", self.lang), self.icon_combo)
 
         self.deadline_input = QLineEdit(
             self.existing.get("deadline", "") if self.existing else "1405/12/01"
@@ -122,9 +122,9 @@ class GoalDialog(QDialog):
         except ValueError:
             return 0.0
 
-    def _mul_million(self) -> None:
-        v = self._parse_amt() or 1.0
-        self.target_input.setText(f"{int(round(v * 1_000_000)):,}")
+    def _add_million(self) -> None:
+        v = self._parse_amt()
+        self.target_input.setText(f"{int(round(v + 1_000_000)):,}")
 
     def _on_amt_changed(self) -> None:
         v = self._parse_amt()
@@ -177,7 +177,7 @@ class GoalEntryDialog(QDialog):
         self.amount_input.textChanged.connect(self._on_amt_changed)
         amt_row.addWidget(self.amount_input, stretch=1)
         btn_m = QPushButton(tr("mul_million", self.lang))
-        btn_m.clicked.connect(self._mul_million)
+        btn_m.clicked.connect(self._add_million)
         amt_row.addWidget(btn_m)
         amt_box.addLayout(amt_row)
 
@@ -213,9 +213,9 @@ class GoalEntryDialog(QDialog):
         except ValueError:
             return 0.0
 
-    def _mul_million(self) -> None:
-        v = self._parse_amt() or 1.0
-        self.amount_input.setText(f"{int(round(v * 1_000_000)):,}")
+    def _add_million(self) -> None:
+        v = self._parse_amt()
+        self.amount_input.setText(f"{int(round(v + 1_000_000)):,}")
 
     def _on_amt_changed(self) -> None:
         v = self._parse_amt()
