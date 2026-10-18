@@ -42,8 +42,7 @@
     search: ""
   };
   let converterState = {
-    tomanAmount: 10000000,
-    fxAmount: 100,
+    fxAmount: 1,
     fxCode: "USD"
   };
   let modalState = {
@@ -201,7 +200,7 @@
   }
 
   // --- Transaction Item Card HTML (Click Title to Expand + Compact Icon Buttons) ---
-  function buildTxCardHtml(tx, lang) {
+  function buildTxCardHtml(tx, lang, readOnly = false) {
     const isInc = tx.tx_type === "income";
     const cat = getCategoryMeta(tx.category);
     const acc = getAccountMeta(tx.account);
@@ -235,10 +234,11 @@
               </div>
               <div class="tx-date">${dateStr}</div>
             </div>
+            ${readOnly ? "" : `
             <div class="tx-icon-actions">
               <button type="button" class="icon-action-btn" data-edit-id="${tx.id}" title="${tr("btn_edit", lang)}">✏️</button>
               <button type="button" class="icon-action-btn danger" data-del-id="${tx.id}" title="${tr("btn_delete", lang)}">🗑️</button>
-            </div>
+            </div>`}
           </div>
         </div>
 
@@ -254,7 +254,7 @@
             </div>
             <div class="tx-detail-row">
               <span class="tx-detail-lbl">${tr("lbl_account", lang)}</span>
-              <span class="tx-detail-val">${acc.icon} ${acc[lang]}</span>
+              <span class="tx-detail-val">${acc.icon} ${escapeHtml(acc[lang])}</span>
             </div>
             <div class="tx-detail-row">
               <span class="tx-detail-lbl">${tr("lbl_merchant", lang)}</span>
@@ -342,14 +342,6 @@
     const showCharts = settings.dash_show_charts !== false;
     const showRecent = settings.dash_show_recent !== false;
 
-    const goalSelectorOptions = [
-      `<option value="all" ${activeGoalId === "all" ? "selected" : ""}>${tr("dash_all_goals_opt", lang)}</option>`,
-      ...goals.map(
-        (g) =>
-          `<option value="${g.id}" ${activeGoalId === g.id ? "selected" : ""}>${g.icon || "🎯"} ${escapeHtml(g.title)}</option>`
-      )
-    ].join("");
-
     const activeGoalTitle = selectedGoal
       ? `${selectedGoal.icon || "🎯"} ${escapeHtml(selectedGoal.title)}`
       : `🎯 ${tr("budget_title", lang)}`;
@@ -360,10 +352,7 @@
         <div id="liveDynamicDateBanner" class="nazanin-num" style="font-weight:800;font-size:13px;">
           ${getDynamicTodayBanner(lang)}
         </div>
-        <div style="display:flex;gap:6px;">
-          <button class="icon-pill-btn" id="btnQuickSyncDash" title="${tr("btn_update_data", lang)}">🔄</button>
-          <button class="icon-pill-btn" id="btnCustomizeDash">${tr("dash_customize_btn", lang)}</button>
-        </div>
+
       </div>
 
       ${
@@ -393,16 +382,6 @@
           : ""
       }
 
-      <!-- Quick Add Purchase / Income Buttons -->
-      <div class="quick-actions-row">
-        <button class="btn-quick expense" id="btnQuickExpense">
-          ${tr("btn_quick_expense", lang)}
-        </button>
-        <button class="btn-quick income" id="btnQuickIncome">
-          ${tr("btn_quick_income", lang)}
-        </button>
-      </div>
-
       ${
         showBudget
           ? `
@@ -411,18 +390,8 @@
         <div class="card-header" style="flex-wrap:wrap;gap:8px;">
           <h3 class="card-title">${activeGoalTitle}</h3>
           <div style="display:flex;gap:6px;align-items:center;">
-            ${
-              goals.length > 0
-                ? `<button class="icon-pill-btn" id="btnDashAddGoalEntry" style="color:var(--income);">➕</button>`
-                : ""
-            }
             <button class="link-btn" id="btnGoGoals">${tr("tab_goals", lang)} ←</button>
           </div>
-        </div>
-        <div style="margin-bottom:10px;">
-          <select class="ios-select" id="dashGoalSelect" style="padding:7px 10px;font-size:13px;">
-            ${goalSelectorOptions}
-          </select>
         </div>
         <div class="progress-track">
           <div class="progress-fill" style="width:${goalsPct}%"></div>
@@ -460,7 +429,7 @@
         <div class="tx-list">
           ${
             recent.length > 0
-              ? recent.map((t) => buildTxCardHtml(t, lang)).join("")
+              ? recent.map((t) => buildTxCardHtml(t, lang, true)).join("")
               : `<div style="text-align:center;color:var(--text-secondary);padding:16px;">${tr("empty_tx", lang)}</div>`
           }
         </div>
@@ -468,39 +437,6 @@
           : ""
       }
     `;
-
-    document.getElementById("btnQuickSyncDash").addEventListener("click", () => {
-      Store.updateAndSyncAllData();
-      showToast(tr("toast_data_updated", lang));
-      renderDashboard(container);
-    });
-
-    document.getElementById("btnCustomizeDash").addEventListener("click", () => {
-      openDashboardCustomizeModal();
-    });
-
-    document.getElementById("btnQuickExpense").addEventListener("click", () => {
-      openTransactionModal("expense");
-    });
-    document.getElementById("btnQuickIncome").addEventListener("click", () => {
-      openTransactionModal("income");
-    });
-
-    const dashGoalSelect = document.getElementById("dashGoalSelect");
-    if (dashGoalSelect) {
-      dashGoalSelect.addEventListener("change", (e) => {
-        Store.updateSetting("dashboard_goal_id", e.target.value || "all");
-        renderDashboard(container);
-      });
-    }
-
-    const btnDashAddGoalEntry = document.getElementById("btnDashAddGoalEntry");
-    if (btnDashAddGoalEntry) {
-      btnDashAddGoalEntry.addEventListener("click", () => {
-        const targetG = selectedGoal || goals[0];
-        if (targetG) openGoalEntryModal(targetG.id);
-      });
-    }
 
     const btnGoGoals = document.getElementById("btnGoGoals");
     if (btnGoGoals) {
@@ -577,12 +513,15 @@
     document.getElementById("btnCloseModal").addEventListener("click", closeTransactionModal);
     document.getElementById("btnCancelDashCust").addEventListener("click", closeTransactionModal);
 
-    document.getElementById("btnSaveDashCust").addEventListener("click", () => {
+    document.getElementById("btnSaveDashCust").addEventListener("click", async () => {
       Store.updateSetting("dashboard_goal_id", document.getElementById("custGoalSelect").value || "all");
       Store.updateSetting("dash_show_kpis", document.getElementById("chkShowKpis").checked);
       Store.updateSetting("dash_show_budget", document.getElementById("chkShowBudget").checked);
       Store.updateSetting("dash_show_charts", document.getElementById("chkShowCharts").checked);
       Store.updateSetting("dash_show_recent", document.getElementById("chkShowRecent").checked);
+      const saveButton = document.getElementById("btnSaveDashCust");
+      saveButton.disabled = true;
+      try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
       closeTransactionModal();
       showToast(tr("toast_saved", lang));
       renderCurrentTab();
@@ -591,7 +530,7 @@
 
   // --- CMS (Categories & Custom Data Manager) View ---
   let cmsEditingId = null;
-  let cmsGroupFilter = "all";
+  let cmsGroupFilter = "expense_category";
 
   function getCmsGroupLabel(gtype, lang) {
     const map = {
@@ -625,11 +564,14 @@
       "quick_title"
     ];
 
-    const curGroup = editingItem ? editingItem.group_type : "expense_category";
+    const curGroup = cmsGroupFilter;
     const curIcon = editingItem ? editingItem.icon || "" : "";
     const curColor = editingItem ? editingItem.color || "#10B981" : "#10B981";
 
     container.innerHTML = `
+      <div class="cms-subnav" role="tablist" aria-label="${tr("cms_title", lang)}">
+        ${groups.map((g) => `<button type="button" role="tab" aria-selected="${g === cmsGroupFilter}" class="chip-btn ${g === cmsGroupFilter ? "active" : ""}" data-cms-page="${g}">${getCmsGroupLabel(g, lang)}</button>`).join("")}
+      </div>
       <div class="ios-card">
         <div class="card-header">
           <h3 class="card-title">${tr("cms_title", lang)}</h3>
@@ -639,18 +581,8 @@
           ${tr("cms_subtitle", lang)}
         </p>
 
-        <div class="form-group">
-          <label class="form-label">${tr("cms_lbl_group", lang)}</label>
-          <select class="ios-select" id="cmsGroupInput">
-            ${groups
-              .map(
-                (g) =>
-                  `<option value="${g}" ${g === curGroup ? "selected" : ""}>${getCmsGroupLabel(g, lang)}</option>`
-              )
-              .join("")}
-          </select>
-        </div>
-
+        <h4>${getCmsGroupLabel(curGroup, lang)}</h4>
+        <input type="hidden" id="cmsGroupInput" value="${curGroup}" />
         <div class="filter-selects-row form-group">
           <div>
             <label class="form-label">${tr("cms_lbl_name_fa", lang)}</label>
@@ -709,18 +641,6 @@
       </div>
 
       <div class="ios-card">
-        <div class="form-group" style="margin-bottom:12px;">
-          <select class="ios-select" id="cmsFilterGroup">
-            <option value="all" ${cmsGroupFilter === "all" ? "selected" : ""}>${tr("filter_all", lang)}</option>
-            ${groups
-              .map(
-                (g) =>
-                  `<option value="${g}" ${cmsGroupFilter === g ? "selected" : ""}>${getCmsGroupLabel(g, lang)}</option>`
-              )
-              .join("")}
-          </select>
-        </div>
-
         <div class="fx-grid">
           ${filtered
             .map(
@@ -757,7 +677,7 @@
       renderCms(container);
     });
 
-    document.getElementById("btnSaveCmsItem").addEventListener("click", () => {
+    document.getElementById("btnSaveCmsItem").addEventListener("click", async () => {
       const fa = document.getElementById("cmsNameFa").value.trim();
       const en = document.getElementById("cmsNameEn").value.trim();
       if (!fa && !en) {
@@ -773,6 +693,9 @@
         icon: document.getElementById("cmsIconSelect").value,
         color: document.getElementById("cmsColorSelect").value
       });
+      const saveButton = document.getElementById("btnSaveCmsItem");
+      saveButton.disabled = true;
+      try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
       cmsEditingId = null;
       showToast(tr("toast_saved", lang));
       renderCms(container);
@@ -786,9 +709,12 @@
       });
     }
 
-    document.getElementById("cmsFilterGroup").addEventListener("change", (e) => {
-      cmsGroupFilter = e.target.value;
-      renderCms(container);
+    container.querySelectorAll("[data-cms-page]").forEach((button) => {
+      button.addEventListener("click", () => {
+        cmsGroupFilter = button.dataset.cmsPage;
+        cmsEditingId = null;
+        renderCms(container);
+      });
     });
 
     container.querySelectorAll("[data-edit-cms]").forEach((btn) => {
@@ -803,7 +729,7 @@
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-del-cms");
         if (window.confirm(tr("confirm_delete", lang))) {
-          Store.deleteCmsItem(id);
+          try { Store.deleteCmsItem(id); } catch (error) { alert(tr(error.message, lang)); return; }
           showToast(tr("toast_deleted", lang));
           renderCms(container);
         }
@@ -828,7 +754,7 @@
       `<option value="all">${tr("filter_all_accs", lang)}</option>`,
       ...ACCOUNTS.map(
         (a) =>
-          `<option value="${a.id}" ${txFilters.account === a.id ? "selected" : ""}>${a.icon} ${a[lang]}</option>`
+          `<option value="${escapeHtml(a.id)}" ${txFilters.account === a.id ? "selected" : ""}>${a.icon} ${escapeHtml(a[lang])}</option>`
       )
     ].join("");
 
@@ -906,266 +832,126 @@
   function renderConverter(container) {
     const lang = getLang();
     const currencies = Store.getCurrencies();
-    const lastUpdate = Store.getSettings().last_rate_update || "—";
-    const usdCurrency = currencies.find((c) => c.code === "USD") || { rate_toman: 92500 };
-
-    const fxOptions = currencies
-      .map((c) => {
-        const name = lang === "fa" ? c.name_fa : c.name_en;
-        return `<option value="${c.code}" ${converterState.fxCode === c.code ? "selected" : ""}>${c.flag} ${name} (${c.code})</option>`;
-      })
-      .join("");
-
-    container.innerHTML = `
-      <!-- Live API Sync & Base USD Rate Card -->
-      <div class="ios-card">
-        <div class="card-header">
-          <h3 class="card-title">💱 ${tr("conv_title", lang)}</h3>
-        </div>
-        <p style="font-size:12.5px;color:var(--text-secondary);margin-top:0;">
-          ${tr("conv_subtitle", lang)}
-        </p>
-
-        <button class="btn-primary" id="btnFetchLiveRates" style="background:linear-gradient(135deg,#059669,#10b981);margin-bottom:10px;">
-          ${tr("conv_live_btn", lang)}
-        </button>
-        <div id="liveRateStatus" style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;">
-          ${tr("conv_last_update", lang)} <strong class="nazanin-num">${escapeHtml(lastUpdate)}</strong>
-        </div>
-
-        <div style="padding-top:10px;border-top:1px dashed var(--border-color);">
-          <label class="form-label">${tr("conv_usd_base_lbl", lang)}</label>
-          <div style="display:flex;gap:8px;">
-            <input
-              type="text"
-              class="ios-input nazanin-num"
-              id="usdBaseRateInput"
-              value="${Math.round(usdCurrency.rate_toman).toLocaleString("en-US")}"
-            />
-            <button class="btn-secondary" style="width:auto;white-space:nowrap;" id="btnApplyUsdBase">
-              ⚡ ${lang === "fa" ? "محاسبه خودکار سایر ارزها" : "Auto-Calc All"}
-            </button>
-          </div>
-          <div style="font-size:11.5px;color:var(--text-secondary);margin-top:5px;">
-            ${tr("conv_usd_base_hint", lang)}
-          </div>
-        </div>
-      </div>
-
-      <!-- Card 1: Toman -> Popular World Currencies -->
-      <div class="ios-card">
-        <div class="card-header">
-          <h3 class="card-title">${tr("conv_mode_t2f", lang)}</h3>
-        </div>
-        <label class="form-label">${tr("conv_lbl_toman", lang)}</label>
-        <input
-          type="text"
-          class="ios-input nazanin-num"
-          id="convTomanInput"
-          value="${converterState.tomanAmount.toLocaleString("en-US")}"
-        />
-        <div class="chip-row">
-          <button class="chip-btn" data-conv-mul="1000">${tr("mul_k", lang)}</button>
-          <button class="chip-btn" data-conv-mul="1000000">${tr("mul_m", lang)}</button>
-          <button class="chip-btn" data-conv-set="1000000">1M</button>
-          <button class="chip-btn" data-conv-set="10000000">10M</button>
-          <button class="chip-btn" data-conv-set="50000000">50M</button>
-          <button class="chip-btn" data-conv-set="100000000">100M</button>
-        </div>
-        <div class="words-preview" id="convTomanWords"></div>
-
-        <div class="fx-grid" id="convResultsGrid" style="margin-top:12px;"></div>
-      </div>
-
-      <!-- Card 2: Foreign Currency -> Toman & Rial -->
-      <div class="ios-card">
-        <div class="card-header">
-          <h3 class="card-title">${tr("conv_mode_f2t", lang)}</h3>
-        </div>
-        <div class="filter-selects-row" style="margin-bottom:10px;">
-          <div>
-            <label class="form-label">${tr("conv_lbl_fx_amount", lang)}</label>
-            <input
-              type="text"
-              class="ios-input nazanin-num"
-              id="convFxAmountInput"
-              value="${converterState.fxAmount}"
-            />
-          </div>
-          <div>
-            <label class="form-label">${tr("conv_lbl_fx_select", lang)}</label>
-            <select class="ios-select" id="convFxSelect">${fxOptions}</select>
-          </div>
-        </div>
-        <div style="background:var(--bg-input);border-radius:14px;padding:12px;margin-bottom:10px;">
-          <div id="convFxToTomanVal" class="nazanin-num" style="font-size:21px;font-weight:800;color:var(--income);"></div>
-          <div id="convFxToTomanWords" class="words-preview"></div>
-        </div>
-        <button class="btn-primary" id="btnRecordConvertedTx">
-          ${tr("conv_btn_record_tx", lang)}
-        </button>
-      </div>
-
-      <!-- Card 3: Editable Market Exchange Rates -->
-      <div class="ios-card">
-        <div class="card-header">
-          <h3 class="card-title">⚙️ ${tr("conv_rates_header", lang)}</h3>
-        </div>
-        <div id="ratesEditorList">
-          ${currencies
-            .map((c) => {
-              const name = lang === "fa" ? c.name_fa : c.name_en;
-              return `
-                <div class="rate-edit-row">
-                  <span>${c.flag} <strong>${name}</strong> <small style="color:var(--text-secondary)">(${c.code})</small></span>
-                  <input
-                    type="text"
-                    class="ios-input rate-input"
-                    data-rate-code="${c.code}"
-                    value="${Math.round(c.rate_toman).toLocaleString("en-US")}"
-                  />
-                </div>
-              `;
-            })
-            .join("")}
-        </div>
-        <div class="quick-actions-row" style="margin-top:12px;margin-bottom:0;">
-          <button class="btn-primary" id="btnSaveRates">${tr("conv_btn_save_rates", lang)}</button>
-          <button class="btn-secondary" id="btnResetRates">${tr("conv_btn_reset_rates", lang)}</button>
-        </div>
-      </div>
-    `;
-
-    function getLiveRatesMap() {
-      const map = {};
-      container.querySelectorAll("[data-rate-code]").forEach((inp) => {
-        const code = inp.getAttribute("data-rate-code");
-        const val = parseFloat(toEnglishDigits(inp.value).replace(/,/g, ""));
-        if (!isNaN(val) && val > 0) map[code] = val;
-      });
-      return map;
-    }
-
-    function updateConverterCalculations() {
-      const liveRates = getLiveRatesMap();
-      const rawToman = parseFloat(
-        toEnglishDigits(document.getElementById("convTomanInput").value).replace(/,/g, "")
-      );
-      converterState.tomanAmount = !isNaN(rawToman) && rawToman >= 0 ? rawToman : 0;
-
-      document.getElementById("convTomanWords").textContent =
-        converterState.tomanAmount > 0 ? tomanToWords(converterState.tomanAmount, lang) : "";
-
-      const gridEl = document.getElementById("convResultsGrid");
-      gridEl.innerHTML = currencies
-        .map((c) => {
-          const rate = liveRates[c.code] || c.rate_toman;
-          const equiv = rate > 0 ? converterState.tomanAmount / rate : 0;
-          const name = lang === "fa" ? c.name_fa : c.name_en;
-          return `
-            <div class="fx-row-card">
-              <div class="fx-left">
-                <span class="fx-flag">${c.flag}</span>
-                <div>
-                  <div class="fx-name">${name} (${c.code})</div>
-                  <div class="fx-rate-sub nazanin-num">1 ${c.code} = ${formatToman(rate, lang)}</div>
-                </div>
-              </div>
-              <div class="fx-right">
-                <div class="fx-equiv-val">${formatNumber(equiv, lang, 2)} ${c.symbol}</div>
-              </div>
-            </div>
-          `;
-        })
-        .join("");
-
-      const rawFx = parseFloat(
-        toEnglishDigits(document.getElementById("convFxAmountInput").value).replace(/,/g, "")
-      );
-      converterState.fxAmount = !isNaN(rawFx) && rawFx >= 0 ? rawFx : 0;
+    const settings = Store.getSettings();
+    container.innerHTML = `<section class="ios-card">
+      <div class="card-header"><h3 class="card-title">💱 ${tr("conv_title", lang)}</h3>
+        <button class="btn-secondary" style="width:auto" id="btnFetchLiveRates">${tr("conv_live_btn", lang)}</button></div>
+      <p id="liveRateStatus" class="words-preview">${tr("conv_last_update", lang)} ${escapeHtml(settings.last_rate_update || "—")}</p>
+      <div class="form-group"><label class="form-label" for="convFxSelect">${tr("conv_lbl_fx_select", lang)}</label>
+        <select class="ios-select" id="convFxSelect">${currencies.map(c => `<option value="${c.code}" ${converterState.fxCode === c.code ? "selected" : ""}>${c.flag} ${lang === "fa" ? c.name_fa : c.name_en} (${c.code})</option>`).join("")}</select></div>
+      <p id="convUnitRate" class="words-preview"></p>
+      <div class="form-group"><label class="form-label" for="convFxAmountInput">${tr("conv_lbl_fx_amount", lang)}</label>
+        <input type="text" inputmode="decimal" class="ios-input nazanin-num" id="convFxAmountInput" value="${converterState.fxAmount}" /></div>
+      <div id="convFxToTomanVal" class="nazanin-num" style="font-size:24px;font-weight:800;color:var(--income)"></div>
+      <div id="convFxToTomanWords" class="words-preview"></div>
+    </section>`;
+    function recalculate() {
+      const amount = Number(toEnglishDigits(document.getElementById("convFxAmountInput").value).replace(/,/g, ""));
+      converterState.fxAmount = Number.isFinite(amount) && amount >= 0 ? amount : 0;
       converterState.fxCode = document.getElementById("convFxSelect").value;
-      const selRate = liveRates[converterState.fxCode] || 1;
-      const tomanTotal = Math.round(converterState.fxAmount * selRate);
-
-      document.getElementById("convFxToTomanVal").textContent = formatToman(tomanTotal, lang);
-      document.getElementById("convFxToTomanWords").textContent = tomanToWords(tomanTotal, lang);
+      const currency = currencies.find(c => c.code === converterState.fxCode);
+      const rate = settings.api_rates_verified ? Number(currency?.rate_toman) : 0;
+      const total = Math.round(converterState.fxAmount * rate);
+      document.getElementById("convUnitRate").textContent = rate > 0 ? `1 ${converterState.fxCode} = ${formatToman(rate, lang)}` : "—";
+      document.getElementById("convFxToTomanVal").textContent = rate > 0 && Number.isFinite(total) ? formatToman(total, lang) : "—";
+      document.getElementById("convFxToTomanWords").textContent = rate > 0 && Number.isFinite(total) ? tomanToWords(total, lang) : "";
     }
-
+    document.getElementById("convFxAmountInput").addEventListener("input", recalculate);
+    document.getElementById("convFxSelect").addEventListener("change", recalculate);
     document.getElementById("btnFetchLiveRates").addEventListener("click", async () => {
-      const statusEl = document.getElementById("liveRateStatus");
-      statusEl.textContent = tr("conv_live_fetching", lang);
-      const res = await Store.fetchLiveExchangeRates();
-      showToast(res.ok ? tr("conv_live_success", lang) : tr("conv_live_err", lang));
-      renderConverter(container);
+      document.getElementById("btnFetchLiveRates").disabled = true;
+      document.getElementById("liveRateStatus").textContent = tr("conv_live_fetching", lang);
+      try {
+        const result = await Store.fetchLiveExchangeRates();
+        showToast(tr(result.ok ? "conv_live_success" : "conv_live_err", lang));
+      } finally { if (currentTab === "converter") renderConverter(container); }
     });
+    recalculate();
+  }
 
-    document.getElementById("btnApplyUsdBase").addEventListener("click", () => {
-      const rawUsd = parseFloat(
-        toEnglishDigits(document.getElementById("usdBaseRateInput").value).replace(/,/g, "")
-      );
-      if (!rawUsd || rawUsd <= 0) {
-        alert(tr("err_amount", lang));
-        return;
+  function askBackupPassword(confirmPassword = false) {
+    const lang = getLang();
+    const backdrop = document.getElementById("txModalBackdrop");
+    const sheet = document.getElementById("txModalSheet");
+    return new Promise(resolve => {
+      backdrop.classList.add("open");
+      sheet.innerHTML = `<div class="sheet-handle"></div><h3>${tr("backup_password", lang)}</h3>
+        <p>${tr("backup_password_hint", lang)}</p>
+        <label for="backupPassword">${tr("backup_password", lang)}</label><input type="password" class="ios-input" autocomplete="off" id="backupPassword" />
+        ${confirmPassword ? `<label for="backupConfirm">${tr("backup_confirm", lang)}</label><input type="password" class="ios-input" autocomplete="off" id="backupConfirm" />` : ""}
+        <div class="quick-actions-row"><button class="btn-primary" id="backupProceed">${tr("btn_save", lang)}</button><button class="btn-secondary" id="backupCancel">${tr("btn_cancel", lang)}</button></div>`;
+      function finish(value) {
+        backdrop.removeEventListener("click", outside);
+        document.removeEventListener("keydown", escape);
+        closeTransactionModal();
+        resolve(value);
       }
-      Store.recalculateFromUsdBase(rawUsd);
+      function outside(event) { if (event.target === backdrop) finish(null); }
+      function escape(event) { if (event.key === "Escape") finish(null); }
+      backdrop.addEventListener("click", outside);
+      document.addEventListener("keydown", escape);
+      document.getElementById("backupCancel").onclick = () => finish(null);
+      document.getElementById("backupProceed").onclick = () => {
+        const password = document.getElementById("backupPassword").value;
+        if (confirmPassword && (Array.from(password).length < 8 || password !== document.getElementById("backupConfirm").value)) {
+          alert(tr("backup_mismatch", lang)); return;
+        }
+        finish(password);
+      };
+      document.getElementById("backupPassword").focus();
+    });
+  }
+
+  function bankCardsHtml(lang) {
+    const cards = Store.listCmsItems("account").filter((item) => item.code.startsWith("card") || item.card_number || item.iban || item.account_number);
+    return `<section class="ios-card">
+      <div class="card-header"><h3 class="card-title">💳 ${tr("bank_cards", lang)}</h3>
+        <button class="btn-secondary" style="width:auto" id="btnAddBankCard">${tr("card_add", lang)}</button></div>
+      <p class="words-preview">${tr("cards_privacy", lang)}</p>
+      ${cards.length ? cards.map((card) => `<div class="fx-row-card">
+        <div><strong>${escapeHtml(card[lang === "fa" ? "name_fa" : "name_en"] || card.name_fa)}</strong>
+          <div dir="ltr" class="words-preview">${card.card_number ? "•••• " + escapeHtml(card.card_number.slice(-4)) : ""}</div>
+          <small>${escapeHtml(card.bank_name || "")}</small></div>
+        <div class="tx-icon-actions"><button class="icon-action-btn" data-edit-bank-card="${escapeHtml(card.id)}" aria-label="${tr("btn_edit", lang)}">✏️</button>
+          <button class="icon-action-btn danger" data-delete-bank-card="${escapeHtml(card.id)}" aria-label="${tr("btn_delete", lang)}">🗑️</button></div>
+      </div>`).join("") : `<p>${tr("cards_empty", lang)}</p>`}
+    </section>`;
+  }
+
+  function bindBankCards(container, lang) {
+    document.getElementById("btnAddBankCard").addEventListener("click", () => openBankCardModal());
+    container.querySelectorAll("[data-edit-bank-card]").forEach((button) => button.addEventListener("click", () => openBankCardModal(button.dataset.editBankCard)));
+    container.querySelectorAll("[data-delete-bank-card]").forEach((button) => button.addEventListener("click", () => {
+      if (!confirm(tr("confirm_delete", lang))) return;
+      try { Store.deleteCmsItem(button.dataset.deleteBankCard); }
+      catch (error) { alert(tr(error.message, lang)); return; }
+      renderGoalsAndAnalytics(container);
+    }));
+  }
+
+  function openBankCardModal(id = null) {
+    const lang = getLang();
+    const card = Store.listCmsItems("account").find((item) => item.id === id) || {};
+    const fields = [["name_fa", "card_name"], ["bank_name", "bank_name"], ["card_holder", "card_holder"], ["card_number", "card_number"], ["iban", "iban"], ["account_number", "account_number"]];
+    const sheet = document.getElementById("txModalSheet");
+    document.getElementById("txModalBackdrop").classList.add("open");
+    sheet.innerHTML = `<div class="sheet-handle"></div><h3>${tr("bank_cards", lang)}</h3>
+      <p class="words-preview">${tr("cards_privacy", lang)}</p>
+      ${fields.map(([key, label]) => `<div class="form-group"><label class="form-label" for="bank_${key}">${tr(label, lang)}</label>
+        <input class="ios-input" id="bank_${key}" value="${escapeHtml(card[key] || "")}" placeholder="${tr(label, lang)}" autocomplete="off" ${["card_number", "account_number"].includes(key) ? 'inputmode="numeric" dir="ltr"' : key === "iban" ? 'dir="ltr"' : ""} /></div>`).join("")}
+      <div class="quick-actions-row"><button class="btn-primary" id="btnSaveBankCard">${tr("btn_save", lang)}</button><button class="btn-secondary" id="btnCancelBankCard">${tr("btn_cancel", lang)}</button></div>`;
+    document.getElementById("btnCancelBankCard").addEventListener("click", closeTransactionModal);
+    document.getElementById("btnSaveBankCard").addEventListener("click", async () => {
+      const data = Object.fromEntries(fields.map(([key]) => [key, document.getElementById(`bank_${key}`).value.trim()]));
+      try { Store.saveBankCard({ ...data, id: card.id, code: card.code, name_en: data.name_fa }); }
+      catch (error) { alert(tr(error.message, lang)); return; }
+      const saveButton = document.getElementById("btnSaveBankCard");
+      saveButton.disabled = true;
+      try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
+      closeTransactionModal();
+      renderCurrentTab();
       showToast(tr("toast_saved", lang));
-      renderConverter(container);
     });
-
-    document.getElementById("convTomanInput").addEventListener("input", updateConverterCalculations);
-    document.getElementById("convFxAmountInput").addEventListener("input", updateConverterCalculations);
-    document.getElementById("convFxSelect").addEventListener("change", updateConverterCalculations);
-
-    container.querySelectorAll("[data-rate-code]").forEach((inp) => {
-      inp.addEventListener("input", updateConverterCalculations);
-    });
-
-    container.querySelectorAll("[data-conv-mul]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const factor = Number(btn.getAttribute("data-conv-mul"));
-        const base = converterState.tomanAmount > 0 ? converterState.tomanAmount : 1;
-        converterState.tomanAmount = Math.round(base * factor);
-        document.getElementById("convTomanInput").value = converterState.tomanAmount.toLocaleString("en-US");
-        updateConverterCalculations();
-      });
-    });
-
-    container.querySelectorAll("[data-conv-set]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        converterState.tomanAmount = Number(btn.getAttribute("data-conv-set"));
-        document.getElementById("convTomanInput").value = converterState.tomanAmount.toLocaleString("en-US");
-        updateConverterCalculations();
-      });
-    });
-
-    document.getElementById("btnSaveRates").addEventListener("click", () => {
-      Store.updateCurrencyRates(getLiveRatesMap());
-      showToast(tr("toast_saved", lang));
-      renderConverter(container);
-    });
-
-    document.getElementById("btnResetRates").addEventListener("click", () => {
-      Store.resetCurrencies();
-      showToast(tr("toast_saved", lang));
-      renderConverter(container);
-    });
-
-    document.getElementById("btnRecordConvertedTx").addEventListener("click", () => {
-      const liveRates = getLiveRatesMap();
-      const rate = liveRates[converterState.fxCode] || 1;
-      const tomanTotal = Math.round(converterState.fxAmount * rate);
-      if (tomanTotal <= 0) {
-        alert(tr("err_amount", lang));
-        return;
-      }
-      const note =
-        lang === "fa"
-          ? `معادل ${converterState.fxAmount} ${converterState.fxCode} (نرخ هر واحد: ${rate.toLocaleString("en-US")} تومان)`
-          : `Converted from ${converterState.fxAmount} ${converterState.fxCode} @ ${rate.toLocaleString("en-US")} Toman`;
-      openTransactionModal("expense", null, tomanTotal, note);
-    });
-
-    updateConverterCalculations();
   }
 
   // --- 4. Goals & Projects Budget Manager + Analytics & Settings View ---
@@ -1325,6 +1111,8 @@
         </div>
       </div>
 
+      <div class="ios-card"><button class="btn-secondary" id="btnCustomizeDash">${tr("dash_customize_btn", lang)}</button></div>
+
       <!-- 2. Persian Font Selector (Vazir / B Nazanin) -->
       <div class="ios-card">
         <div class="card-header">
@@ -1366,6 +1154,8 @@
         </div>
         ${accRows}
       </div>
+
+      ${bankCardsHtml(lang)}
 
       <!-- 6. Cross-Device Backup, Dynamic Date Update & Sync (iPhone <-> Windows Desktop) -->
       <div class="ios-card">
@@ -1423,6 +1213,9 @@
       </div>
     `;
 
+    document.getElementById("btnCustomizeDash").addEventListener("click", openDashboardCustomizeModal);
+    bindBankCards(container, lang);
+
     // Bind Goal Actions
     document.getElementById("btnCreateNewGoal").addEventListener("click", () => {
       openGoalModal(null);
@@ -1475,9 +1268,14 @@
       renderGoalsAndAnalytics(container);
     });
 
-    document.getElementById("btnExportJson").addEventListener("click", () => {
-      const content = Store.exportJsonBackup();
-      downloadBlob(content, "accounting_backup.json", "application/json;charset=utf-8");
+    document.getElementById("btnExportJson").addEventListener("click", async () => {
+      const password = await askBackupPassword(true);
+      if (password === null) return;
+      try {
+        await Store.flush();
+        const content = await window.SecureStorage.encryptBackup(Store.exportJsonBackup(), password);
+        downloadBlob(content, "accounting_backup.json", "application/json;charset=utf-8");
+      } catch (error) { alert(error.message); }
     });
 
     document.getElementById("btnImportJsonTrigger").addEventListener("click", () => {
@@ -1488,9 +1286,15 @@
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = (ev) => {
+      reader.onload = async (ev) => {
         try {
-          Store.importJsonBackup(ev.target.result);
+          const raw = ev.target.result;
+          const encrypted = JSON.parse(raw).format === "Accounting-Assistant-Encrypted";
+          const password = encrypted ? await askBackupPassword() : null;
+          if (encrypted && password === null) return;
+          const clear = encrypted ? await window.SecureStorage.decryptBackup(raw, password) : raw;
+          Store.importJsonBackup(clear);
+          await Store.flush();
           showToast(tr("toast_saved", lang));
           renderGoalsAndAnalytics(container);
         } catch (err) {
@@ -1501,6 +1305,7 @@
     });
 
     document.getElementById("btnExportCsv").addEventListener("click", () => {
+      if (!confirm(tr("csv_warning", lang))) return;
       const csv = Store.exportCsv();
       downloadBlob(csv, "transactions_toman.csv", "text/csv;charset=utf-8");
     });
@@ -1579,14 +1384,14 @@
           type="text"
           class="ios-input nazanin-num"
           id="gTarget"
-          placeholder="مثلاً: 50,000,000"
+          placeholder="${tr("ph_amount", lang)}"
           value="${existing ? Number(existing.target_toman).toLocaleString("en-US") : ""}"
         />
         <div class="chip-row">
-          <button type="button" class="chip-btn" data-g-mul="1000">${tr("mul_k", lang)}</button>
-          <button type="button" class="chip-btn" data-g-mul="1000000">${tr("mul_m", lang)}</button>
-          <button type="button" class="chip-btn" data-g-set="10000000">10M</button>
-          <button type="button" class="chip-btn" data-g-set="50000000">50M</button>
+          <button type="button" class="chip-btn" data-g-increment="1000">${tr("add_k", lang)}</button>
+          <button type="button" class="chip-btn" data-g-increment="1000000">${tr("add_m", lang)}</button>
+          <button type="button" class="chip-btn" data-g-set="10000000">+10M</button>
+          <button type="button" class="chip-btn" data-g-set="50000000">+50M</button>
         </div>
         <div class="words-preview" id="gTargetWords">
           ${existing ? tomanToWords(existing.target_toman, lang) : ""}
@@ -1608,7 +1413,7 @@
             type="text"
             class="ios-input nazanin-num"
             id="gDeadline"
-            placeholder="1405/12/01"
+            placeholder="${tr("lbl_date", lang)}"
             value="${escapeHtml(existing ? existing.deadline : "")}"
           />
         </div>
@@ -1641,10 +1446,10 @@
       document.getElementById("gTargetWords").textContent = v > 0 ? tomanToWords(v, lang) : "";
     });
 
-    sheet.querySelectorAll("[data-g-mul]").forEach((btn) => {
+    sheet.querySelectorAll("[data-g-increment]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const factor = Number(btn.getAttribute("data-g-mul"));
-        const next = Math.round((parseGoalAmt() || 1) * factor);
+        const factor = Number(btn.getAttribute("data-g-increment"));
+        const next = Math.round(parseGoalAmt() + factor);
         targetEl.value = next.toLocaleString("en-US");
         document.getElementById("gTargetWords").textContent = tomanToWords(next, lang);
       });
@@ -1652,7 +1457,7 @@
 
     sheet.querySelectorAll("[data-g-set]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const next = Number(btn.getAttribute("data-g-set"));
+        const next = parseGoalAmt() + Number(btn.getAttribute("data-g-set"));
         targetEl.value = next.toLocaleString("en-US");
         document.getElementById("gTargetWords").textContent = tomanToWords(next, lang);
       });
@@ -1661,7 +1466,7 @@
     document.getElementById("btnCloseModal").addEventListener("click", closeTransactionModal);
     document.getElementById("btnCancelGoal").addEventListener("click", closeTransactionModal);
 
-    document.getElementById("btnSaveGoal").addEventListener("click", () => {
+    document.getElementById("btnSaveGoal").addEventListener("click", async () => {
       const title = document.getElementById("gTitle").value.trim();
       if (!title) {
         alert(tr("err_title", lang));
@@ -1680,6 +1485,9 @@
         deadline: document.getElementById("gDeadline").value.trim(),
         notes: document.getElementById("gNotes").value.trim()
       });
+      const saveButton = document.getElementById("btnSaveGoal");
+      saveButton.disabled = true;
+      try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
       closeTransactionModal();
       showToast(tr("toast_saved", lang));
       renderCurrentTab();
@@ -1719,11 +1527,11 @@
           type="text"
           class="ios-input nazanin-num"
           id="geAmount"
-          placeholder="مثلاً: 5,000,000"
+          placeholder="${tr("ph_amount", lang)}"
         />
         <div class="chip-row">
-          <button type="button" class="chip-btn" data-ge-mul="1000">${tr("mul_k", lang)}</button>
-          <button type="button" class="chip-btn" data-ge-mul="1000000">${tr("mul_m", lang)}</button>
+          <button type="button" class="chip-btn" data-ge-increment="1000">${tr("add_k", lang)}</button>
+          <button type="button" class="chip-btn" data-ge-increment="1000000">${tr("add_m", lang)}</button>
           <button type="button" class="chip-btn" data-ge-set="1000000">+1M</button>
           <button type="button" class="chip-btn" data-ge-set="5000000">+5M</button>
         </div>
@@ -1747,6 +1555,7 @@
       </div>
     `;
 
+    window.JalaliPicker.attach(document.getElementById("geDate"), lang);
     const amtEl = document.getElementById("geAmount");
     const parseEntryAmt = () => {
       const v = parseFloat(toEnglishDigits(amtEl.value).replace(/,/g, ""));
@@ -1758,10 +1567,10 @@
       document.getElementById("geWords").textContent = v > 0 ? tomanToWords(v, lang) : "";
     });
 
-    sheet.querySelectorAll("[data-ge-mul]").forEach((btn) => {
+    sheet.querySelectorAll("[data-ge-increment]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const factor = Number(btn.getAttribute("data-ge-mul"));
-        const next = Math.round((parseEntryAmt() || 1) * factor);
+        const factor = Number(btn.getAttribute("data-ge-increment"));
+        const next = Math.round(parseEntryAmt() + factor);
         amtEl.value = next.toLocaleString("en-US");
         document.getElementById("geWords").textContent = tomanToWords(next, lang);
       });
@@ -1779,7 +1588,7 @@
     document.getElementById("btnCloseModal").addEventListener("click", closeTransactionModal);
     document.getElementById("btnCancelGoalEntry").addEventListener("click", closeTransactionModal);
 
-    document.getElementById("btnSaveGoalEntry").addEventListener("click", () => {
+    document.getElementById("btnSaveGoalEntry").addEventListener("click", async () => {
       const title = document.getElementById("geTitle").value.trim();
       if (!title) {
         alert(tr("err_title", lang));
@@ -1796,6 +1605,9 @@
         date: document.getElementById("geDate").value.trim(),
         notes: document.getElementById("geNotes").value.trim()
       });
+      const saveButton = document.getElementById("btnSaveGoalEntry");
+      saveButton.disabled = true;
+      try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
       closeTransactionModal();
       showToast(tr("toast_saved", lang));
       renderCurrentTab();
@@ -1827,6 +1639,7 @@
   }
 
   function closeTransactionModal() {
+    window.JalaliPicker.close();
     document.getElementById("txModalBackdrop").classList.remove("open");
   }
 
@@ -1836,7 +1649,8 @@
     const relevantCats = CATEGORIES.filter((c) => c.type === txType);
 
     const selectedCat = existing ? existing.category : relevantCats[0].id;
-    const selectedAcc = existing ? existing.account : "main_card";
+    const savedCard = Store.listCmsItems("account").find((item) => item.code.startsWith("card") || item.card_number || item.iban || item.account_number);
+    const selectedAcc = existing ? existing.account : savedCard ? savedCard.code : "main_card";
     const selectedNec = existing ? existing.necessity : "essential";
     const initAmount = existing
       ? existing.amount_toman
@@ -1890,8 +1704,8 @@
           value="${initAmount !== "" ? Number(initAmount).toLocaleString("en-US") : ""}"
         />
         <div class="chip-row">
-          <button type="button" class="chip-btn" data-f-mul="1000">${tr("mul_k", lang)}</button>
-          <button type="button" class="chip-btn" data-f-mul="1000000">${tr("mul_m", lang)}</button>
+          <button type="button" class="chip-btn" data-f-add="1000">${tr("add_k", lang)}</button>
+          <button type="button" class="chip-btn" data-f-add="1000000">${tr("add_m", lang)}</button>
           <button type="button" class="chip-btn" data-f-add="100000">+100k</button>
           <button type="button" class="chip-btn" data-f-add="500000">+500k</button>
           <button type="button" class="chip-btn" data-f-add="1000000">+1M</button>
@@ -1918,7 +1732,7 @@
           <select class="ios-select" id="fAccount">
             ${ACCOUNTS.map(
               (a) =>
-                `<option value="${a.id}" ${a.id === selectedAcc ? "selected" : ""}>${a.icon} ${a[lang]}</option>`
+                `<option value="${escapeHtml(a.id)}" ${a.id === selectedAcc ? "selected" : ""}>${a.icon} ${escapeHtml(a[lang])}</option>`
             ).join("")}
           </select>
         </div>
@@ -1992,20 +1806,11 @@
       return !isNaN(v) && v > 0 ? v : 0;
     };
 
+    window.JalaliPicker.attach(document.getElementById("fDate"), lang);
     const amountEl = document.getElementById("fAmount");
     amountEl.addEventListener("input", () => {
       const v = parseModalAmount();
       document.getElementById("fAmountWords").textContent = v > 0 ? tomanToWords(v, lang) : "";
-    });
-
-    sheet.querySelectorAll("[data-f-mul]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const factor = Number(btn.getAttribute("data-f-mul"));
-        const cur = parseModalAmount() || 1;
-        const next = Math.round(cur * factor);
-        amountEl.value = next.toLocaleString("en-US");
-        document.getElementById("fAmountWords").textContent = tomanToWords(next, lang);
-      });
     });
 
     sheet.querySelectorAll("[data-f-add]").forEach((btn) => {
@@ -2048,7 +1853,7 @@
     document.getElementById("btnCloseModal").addEventListener("click", closeTransactionModal);
     document.getElementById("btnCancelTx").addEventListener("click", closeTransactionModal);
 
-    document.getElementById("btnSubmitTx").addEventListener("click", () => {
+    document.getElementById("btnSubmitTx").addEventListener("click", async () => {
       const title = document.getElementById("fTitle").value.trim();
       if (!title) {
         alert(tr("err_title", lang));
@@ -2074,6 +1879,9 @@
         notes: document.getElementById("fNotes").value.trim()
       });
 
+      const saveButton = document.getElementById("btnSubmitTx");
+      saveButton.disabled = true;
+      try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
       closeTransactionModal();
       showToast(tr("toast_saved", lang));
       renderCurrentTab();
@@ -2183,9 +1991,15 @@
     }, 20000);
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initApp);
-  } else {
-    initApp();
+  function boot() {
+    Store.ready.then(initApp).catch((error) => {
+      const message = document.createElement("p");
+      message.textContent = "Could not unlock encrypted storage. Your data was not reset. " + error.message;
+      document.getElementById("iosContent").replaceChildren(message);
+    });
   }
+  window.addEventListener("storage-error", () => alert(tr("storage_error", getLang())));
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot, {once:true});
+  } else { boot(); }
 })();

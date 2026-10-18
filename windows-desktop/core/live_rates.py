@@ -55,50 +55,55 @@ def recalculate_from_usd_base(usd_toman: float) -> Dict[str, float]:
     return rates
 
 
-def fetch_live_market_rates(fallback_usd_toman: float = 92500.0) -> Tuple[Dict[str, float], bool]:
-    """
-    Fetch latest open-market USD/Toman + global FX cross-rates.
-    Returns (rates_dict, success_bool).
-    """
-    usd_toman = float(fallback_usd_toman or 92500.0)
-    fetched_any = False
+def _positive(value) -> float:
+    import math
+    try:
+        number = float(value)
+        return number if math.isfinite(number) and number > 0 else 0.0
+    except (TypeError, ValueError):
+        return 0.0
 
-    # 1. Try Nobitex public market stats (RLS -> divide by 10 for Toman)
+
+def fetch_live_market_rates() -> Tuple[Dict[str, float], bool]:
+    """Only publish rates when both the local market and global FX APIs succeed.
+
+    The local USD proxy is USDT. Gold is omitted if the API has no gold quote.
+    No default or manually entered rates are used on refresh failure.
+    """
+    usd_toman = 0.0
     nobitex = _http_get_json("https://api.nobitex.ir/market/stats?srcCurrency=usdt&dstCurrency=rls")
-    if nobitex and isinstance(nobitex.get("stats"), dict):
-        pair = nobitex["stats"].get("usdt-rls", {})
-        latest_rls = float(pair.get("latest") or 0)
-        if latest_rls > 100000:
-            usd_toman = round(latest_rls / 10.0)
-            fetched_any = True
-
-    # 2. Fallback to TetherLand public endpoint
-    if not fetched_any:
+    try:
+        latest = _positive(nobitex["stats"]["usdt-rls"]["latest"])
+        if latest > 100000:
+            usd_toman = round(latest / 10)
+    except (KeyError, TypeError):
+        pass
+    if not usd_toman:
         tl = _http_get_json("https://api.tetherland.com/currencies")
-        if tl and isinstance(tl.get("data"), dict):
-            usdt_info = tl["data"].get("currencies", {}).get("USDT", {})
-            price = float(usdt_info.get("price") or 0)
+        try:
+            price = _positive(tl["data"]["currencies"]["USDT"]["price"])
             if price > 10000:
                 usd_toman = round(price)
-                fetched_any = True
-
-    # 3. Fetch global cross-rates from jsDelivr currency-api or open.er-api.com
+        except (KeyError, TypeError):
+            pass
+    required = ("EUR", "GBP", "TRY", "AED", "CAD", "JPY", "CNY")
     fx = _http_get_json(
         "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json"
     )
-    if fx and isinstance(fx.get("usd"), dict):
-        u = fx["usd"]
-        for k in ("eur", "gbp", "try", "aed", "cad", "jpy", "cny", "xau"):
-            if u.get(k):
-                GLOBAL_USD_RATIOS[k.upper()] = float(u[k])
-        fetched_any = True
-    else:
+    quotes = fx.get("usd", {}) if isinstance(fx, dict) else {}
+    quotes = quotes if isinstance(quotes, dict) else {}
+    ratios = {key: _positive(quotes.get(key.lower())) for key in required}
+    gold = _positive(quotes.get("xau"))
+    if not all(ratios.values()):
         er = _http_get_json("https://open.er-api.com/v6/latest/USD")
-        if er and isinstance(er.get("rates"), dict):
-            r = er["rates"]
-            for k in ("EUR", "GBP", "TRY", "AED", "CAD", "JPY", "CNY"):
-                if r.get(k):
-                    GLOBAL_USD_RATIOS[k] = float(r[k])
-            fetched_any = True
-
-    return recalculate_from_usd_base(usd_toman), fetched_any
+        quotes = er.get("rates", {}) if isinstance(er, dict) else {}
+        quotes = quotes if isinstance(quotes, dict) else {}
+        ratios = {key: _positive(quotes.get(key)) for key in required}
+        gold = 0.0
+    if not usd_toman or not all(ratios.values()):
+        return {}, False
+    rates = {"USD": usd_toman}
+    rates.update({key: round(usd_toman / ratio) for key, ratio in ratios.items()})
+    if gold:
+        rates["GOLD18"] = round(usd_toman / gold / 31.1034768 * 0.75)
+    return rates, True

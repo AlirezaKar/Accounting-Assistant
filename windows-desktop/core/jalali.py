@@ -158,6 +158,17 @@ def jalali_to_gregorian(jy: int, jm: int, jd: int) -> Tuple[int, int, int]:
     return gy, gm, gd
 
 
+def jalali_days_in_month(year: int, month: int) -> int:
+    """Month length based on the same conversion engine used for saved dates."""
+    if not 1 <= month <= 12:
+        raise ValueError("Invalid Jalali month")
+    if month <= 6:
+        return 31
+    if month <= 11:
+        return 30
+    return (date(*jalali_to_gregorian(year + 1, 1, 1)) - date(*jalali_to_gregorian(year, 1, 1))).days - 336
+
+
 def today_jalali_str() -> str:
     """Return today's Jalali date formatted as YYYY/MM/DD in ASCII digits."""
     today = date.today()
@@ -303,7 +314,7 @@ def _three_digits_to_fa(n: int) -> str:
 
 
 def toman_to_words_fa(amount: float | int) -> str:
-    """Convert a Toman integer into natural Persian words (حروفی) + Rial equivalent."""
+    """Convert a Toman integer into natural Persian words (حروفی)."""
     try:
         n = int(round(abs(float(amount))))
     except (ValueError, TypeError):
@@ -324,12 +335,11 @@ def toman_to_words_fa(amount: float | int) -> str:
         scale_idx += 1
 
     words = " و ".join(reversed(chunks))
-    rial_str = to_persian_digits(f"{n * 10:,}")
-    return f"{words} تومان (معادل {rial_str} ریال)"
+    return f"{words} تومان"
 
 
 def toman_to_words_en(amount: float | int) -> str:
-    """Convert a Toman integer into concise English scale breakdown + Rial equivalent."""
+    """Convert a Toman integer into concise English scale breakdown."""
     try:
         n = int(round(abs(float(amount))))
     except (ValueError, TypeError):
@@ -352,7 +362,7 @@ def toman_to_words_en(amount: float | int) -> str:
             rem %= value
             parts.append(f"{count:,} {label}".strip())
     words = ", ".join(parts)
-    return f"{words} Toman ({n * 10:,} Rial)"
+    return f"{words} Toman"
 
 
 def toman_to_words(amount: float | int, lang: str = "fa") -> str:

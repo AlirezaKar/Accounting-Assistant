@@ -65,10 +65,11 @@ class TestAccountingCore(unittest.TestCase):
     def test_toman_words_and_format(self):
         fa_words = toman_to_words(1250000, "fa")
         self.assertIn("یک میلیون و دویست و پنجاه هزار تومان", fa_words)
-        self.assertIn("ریال", fa_words)
+        self.assertNotIn("ریال", fa_words)
 
         en_words = toman_to_words(1250000, "en")
         self.assertIn("1 Million, 250 Thousand Toman", en_words)
+        self.assertNotIn("Rial", en_words)
 
         self.assertIn("تومان", format_toman(250000, "fa"))
         self.assertEqual(format_toman(250000, "en"), "250,000 Toman")

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QTabBar,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -90,6 +91,14 @@ class CMSPage(QWidget):
         self.btn_reset_defaults.clicked.connect(self.on_reset_defaults)
         top_row.addWidget(self.btn_reset_defaults)
         root.addLayout(top_row)
+
+        self.subpages = QTabBar()
+        self.subpages.setExpanding(False)
+        self.subpages.setUsesScrollButtons(True)
+        for group in CMS_GROUPS:
+            self.subpages.addTab(get_cms_group_label(group, self.lang))
+        self.subpages.currentChanged.connect(self._change_subpage)
+        root.addWidget(self.subpages)
 
         # Add / Edit Form Card
         form_card = QFrame()
@@ -264,7 +273,25 @@ class CMSPage(QWidget):
         if f_idx >= 0:
             self.filter_group_combo.setCurrentIndex(f_idx)
 
+        for index, group in enumerate(CMS_GROUPS):
+            self.subpages.setTabText(index, get_cms_group_label(group, lang))
+        selected = CMS_GROUPS[self.subpages.currentIndex()]
+        self.group_combo.setCurrentIndex(self.group_combo.findData(selected))
+        self.filter_group_combo.setCurrentIndex(self.filter_group_combo.findData(selected))
+        self.group_combo.hide()
+        self.lbl_group.hide()
+        self.filter_group_combo.hide()
         self._updating_ui = False
+        self._populate_table()
+
+    def _change_subpage(self, index: int) -> None:
+        if self._updating_ui or index < 0:
+            return
+        self._cancel_edit()
+        self.search_input.clear()
+        group = CMS_GROUPS[index]
+        self.group_combo.setCurrentIndex(self.group_combo.findData(group))
+        self.filter_group_combo.setCurrentIndex(self.filter_group_combo.findData(group))
         self._populate_table()
 
     def _get_selected_icon(self) -> str:

@@ -308,19 +308,31 @@ window.AppStore = (() => {
   }
 
   let state = null;
-  state = loadState();
-  window.AppI18n.syncCmsLists(state.cms_items);
+  let pendingSave = Promise.resolve();
+  let storageError = null;
+  const ready = (async () => {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const parsed = raw ? await window.SecureStorage.decryptState(raw) : null;
+    if (parsed && !Array.isArray(parsed.transactions)) throw new Error("Invalid stored data; nothing was overwritten.");
+    state = loadState(parsed);
+    window.AppI18n.syncCmsLists(state.cms_items);
+    saveState();
+    await flush(); // Also migrates legacy plaintext before exposing the UI.
+  })();
+
+  async function flush() {
+    await pendingSave;
+    if (storageError) throw storageError;
+  }
 
   // Request persistent on-device storage so mobile browsers never auto-clear user data
   if (typeof navigator !== "undefined" && navigator.storage && navigator.storage.persist) {
     navigator.storage.persist().catch(() => {});
   }
 
-  function loadState() {
+  function loadState(parsed) {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
+      if (parsed) {
         if (parsed && Array.isArray(parsed.transactions)) {
           return {
             settings: Object.assign(
@@ -356,17 +368,21 @@ window.AppStore = (() => {
       console.warn("Could not read localStorage state:", e);
     }
     const initial = createInitialState();
-    saveState(initial);
     return initial;
   }
 
   function saveState(nextState = state) {
     state = nextState;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) {
-      console.warn("Could not save state:", e);
-    }
+    const snapshot = JSON.stringify(state);
+    pendingSave = pendingSave.then(async () => {
+      const encrypted = await window.SecureStorage.encryptState(snapshot);
+      localStorage.setItem(STORAGE_KEY, encrypted);
+      storageError = null;
+    }).catch((error) => {
+      storageError = error;
+      console.error("Encrypted save failed:", error);
+      window.dispatchEvent?.(new CustomEvent("storage-error"));
+    });
   }
 
   function getSettings() {
@@ -415,7 +431,8 @@ window.AppStore = (() => {
   }
 
   async function fetchLiveExchangeRates() {
-    let usdToman = (state.currencies.find((c) => c.code === "USD") || {}).rate_toman || 92500;
+    let usdToman = 0;
+    globalUsdRatios = {};
     let fetchedIranMarket = false;
 
     // 1. Try public Iranian USDT/Toman market APIs (Nobitex / TetherLand)
@@ -468,7 +485,7 @@ window.AppStore = (() => {
       if (fxRes.ok) {
         const fxData = await fxRes.json();
         const u = fxData && fxData.usd;
-        if (u) {
+        if (u && ["eur", "gbp", "try", "aed", "cad", "jpy", "cny"].every((key) => Number.isFinite(Number(u[key])) && Number(u[key]) > 0)) {
           if (u.eur) globalUsdRatios.EUR = Number(u.eur);
           if (u.gbp) globalUsdRatios.GBP = Number(u.gbp);
           if (u.try) globalUsdRatios.TRY = Number(u.try);
@@ -488,7 +505,7 @@ window.AppStore = (() => {
         if (erRes.ok) {
           const erData = await erRes.json();
           const r = erData && erData.rates;
-          if (r) {
+          if (r && ["EUR", "GBP", "TRY", "AED", "CAD", "JPY", "CNY"].every((key) => Number.isFinite(Number(r[key])) && Number(r[key]) > 0)) {
             if (r.EUR) globalUsdRatios.EUR = Number(r.EUR);
             if (r.GBP) globalUsdRatios.GBP = Number(r.GBP);
             if (r.TRY) globalUsdRatios.TRY = Number(r.TRY);
@@ -502,13 +519,20 @@ window.AppStore = (() => {
       } catch (_) {}
     }
 
+    if (!fetchedIranMarket || !fetchedGlobalFx) {
+      return { ok: false, fetchedIranMarket, fetchedGlobalFx };
+    }
     recalculateFromUsdBase(usdToman);
+    if (!globalUsdRatios.XAU) {
+      state.currencies = state.currencies.map((c) => c.code === "GOLD18" ? { ...c, rate_toman: 0 } : c);
+    }
+    state.settings.api_rates_verified = true;
     const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     state.settings.last_rate_update = `${window.AppI18n.todayJalaliStr()} - ${nowStr}`;
     saveState();
 
     return {
-      ok: fetchedIranMarket || fetchedGlobalFx,
+      ok: fetchedIranMarket && fetchedGlobalFx,
       fetchedIranMarket,
       fetchedGlobalFx,
       usdToman
@@ -543,6 +567,12 @@ window.AppStore = (() => {
     const item = { id, group_type: gtype, code, name_fa: fa || en, name_en: en, icon, color };
 
     const idx = state.cms_items.findIndex((x) => x.id === id);
+    const previous = idx >= 0 ? state.cms_items[idx] : {};
+    if (gtype === "account") {
+      for (const key of ["card_number", "iban", "account_number", "card_holder", "bank_name"]) {
+        item[key] = String(data[key] !== undefined ? data[key] : previous[key] || "").trim();
+      }
+    }
     if (idx >= 0) {
       state.cms_items[idx] = item;
     } else {
@@ -553,15 +583,36 @@ window.AppStore = (() => {
     return item;
   }
 
+  function saveBankCard(data) {
+    const normalized = { ...data };
+    for (const key of ["card_number", "iban", "account_number"]) {
+      normalized[key] = window.AppI18n.toEnglishDigits(String(data[key] || "")).replace(/[\s-]/g, "").toUpperCase();
+    }
+    if ((normalized.card_number && !/^\d{16}$/.test(normalized.card_number)) ||
+        (normalized.iban && !/^IR\d{24}$/.test(normalized.iban)) ||
+        (normalized.account_number && !/^\d{1,34}$/.test(normalized.account_number))) {
+      throw new Error("card_invalid");
+    }
+    if (!String(data.name_fa || "").trim()) throw new Error("err_title");
+    return saveCmsItem({ ...normalized, group_type: "account", icon: "💳",
+      code: data.code || generateId("card"), color: data.color || "#6366F1" });
+  }
+
   function deleteCmsItem(itemId) {
     if (!Array.isArray(state.cms_items)) return;
+    const item = state.cms_items.find((x) => x.id === itemId);
+    if (item && item.group_type === "account" && state.transactions.some((tx) => tx.account === item.code)) {
+      throw new Error("card_in_use");
+    }
     state.cms_items = state.cms_items.filter((x) => x.id !== itemId);
     window.AppI18n.syncCmsLists(state.cms_items);
     saveState();
   }
 
   function resetDefaultCmsItems() {
-    state.cms_items = getDefaultCmsItems();
+    const accounts = state.cms_items.filter((item) => item.group_type === "account");
+    const defaults = getDefaultCmsItems();
+    state.cms_items = defaults.filter((item) => !accounts.some((account) => account.id === item.id)).concat(accounts);
     window.AppI18n.syncCmsLists(state.cms_items);
     saveState();
   }
@@ -890,6 +941,8 @@ window.AppStore = (() => {
   }
 
   return {
+    ready,
+    flush,
     getSettings,
     updateSetting,
     getCurrencies,
@@ -899,6 +952,7 @@ window.AppStore = (() => {
     resetCurrencies,
     listCmsItems,
     saveCmsItem,
+    saveBankCard,
     deleteCmsItem,
     resetDefaultCmsItems,
     updateAndSyncAllData,

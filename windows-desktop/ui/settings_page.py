@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ui.bank_cards import BankCardsWidget
 from core.i18n import tr
 from core.jalali import get_dynamic_today_banner
 
@@ -35,6 +36,9 @@ class SettingsPage(QWidget):
         on_update_data: Optional[Callable[[], None]] = None,
         on_open_cms: Optional[Callable[[], None]] = None,
         parent=None,
+        on_save_card=None,
+        on_delete_card=None,
+        on_customize_dashboard=None,
     ):
         super().__init__(parent)
         self.setObjectName("PageContainer")
@@ -50,6 +54,9 @@ class SettingsPage(QWidget):
         self.on_clear_all = on_clear_all
         self.on_update_data = on_update_data
         self.on_open_cms = on_open_cms
+        self.on_customize_dashboard = on_customize_dashboard
+        self.on_save_card = on_save_card
+        self.on_delete_card = on_delete_card
         self._updating = False
         self._build_ui()
 
@@ -98,7 +105,14 @@ class SettingsPage(QWidget):
         btn_row.addStretch()
 
         app_lay.addLayout(btn_row)
+        self.btn_customize_dashboard = QPushButton()
+        if self.on_customize_dashboard:
+            self.btn_customize_dashboard.clicked.connect(self.on_customize_dashboard)
+        app_lay.addWidget(self.btn_customize_dashboard)
         root.addWidget(app_card)
+
+        self.bank_cards = BankCardsWidget(self.on_save_card, self.on_delete_card)
+        root.addWidget(self.bank_cards)
 
         # 2. Dynamic Data & Date Update Card
         update_card = QFrame()
@@ -212,9 +226,12 @@ class SettingsPage(QWidget):
         theme: str,
         font_choice: str = "vazir_nazanin",
         last_update: str = "",
+        cards=None,
     ) -> None:
         self._updating = True
+        self.bank_cards.refresh(cards or [], lang)
         self.lbl_title.setText(tr("settings_title", lang))
+        self.btn_customize_dashboard.setText(tr("dash_customize_btn", lang))
         self.lbl_appearance.setText(tr("settings_appearance", lang))
         self.lbl_current_theme.setText(
             tr("lbl_current_theme_dark", lang)

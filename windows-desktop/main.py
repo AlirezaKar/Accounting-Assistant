@@ -38,9 +38,9 @@ def get_app_data_db_path() -> str:
 
 def main() -> int:
     try:
-        from PySide6.QtCore import Qt
+        from PySide6.QtCore import Qt, QLockFile
         from PySide6.QtGui import QFont
-        from PySide6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication, QMessageBox
     except ImportError:
         print(
             "PySide6 is required to run the Windows Desktop GUI.\n"
@@ -63,7 +63,16 @@ def main() -> int:
     default_font = QFont("Segoe UI", 10)
     app.setFont(default_font)
 
-    db = AccountingDatabase(db_path=get_app_data_db_path())
+    db_path = get_app_data_db_path()
+    database_lock = QLockFile(db_path + ".lock")
+    if not database_lock.tryLock(0):
+        QMessageBox.warning(None, "Accounting Assistant", "This database is already open in another app instance.")
+        return 1
+    try:
+        db = AccountingDatabase(db_path=db_path)
+    except Exception as error:
+        QMessageBox.critical(None, "Encrypted storage", "Could not unlock storage. Your data was not reset.\n" + str(error))
+        return 1
     window = MainWindow(db=db)
     window.show()
     return app.exec()

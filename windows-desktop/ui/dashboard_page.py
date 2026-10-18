@@ -361,19 +361,19 @@ class DashboardPage(QWidget):
         self.btn_customize = QPushButton()
         self.btn_customize.setCursor(Qt.PointingHandCursor)
         self.btn_customize.clicked.connect(self._open_customize_dialog)
-        top_row.addWidget(self.btn_customize)
+        self.btn_customize.hide()
 
         self.btn_add_expense = QPushButton()
         self.btn_add_expense.setObjectName("ExpenseButton")
         self.btn_add_expense.setCursor(Qt.PointingHandCursor)
         self.btn_add_expense.clicked.connect(lambda: self.on_add_tx("expense"))
-        top_row.addWidget(self.btn_add_expense)
+        self.btn_add_expense.hide()
 
         self.btn_add_income = QPushButton()
         self.btn_add_income.setObjectName("IncomeButton")
         self.btn_add_income.setCursor(Qt.PointingHandCursor)
         self.btn_add_income.clicked.connect(lambda: self.on_add_tx("income"))
-        top_row.addWidget(self.btn_add_income)
+        self.btn_add_income.hide()
 
         self.root_layout.addLayout(top_row)
 
@@ -397,7 +397,7 @@ class DashboardPage(QWidget):
         self.btn_quick_refresh.setObjectName("PrimaryButton")
         self.btn_quick_refresh.setCursor(Qt.PointingHandCursor)
         self.btn_quick_refresh.clicked.connect(self._handle_quick_refresh)
-        banner_lay.addWidget(self.btn_quick_refresh)
+        self.btn_quick_refresh.hide()
 
         self.root_layout.addWidget(self.date_banner)
 
@@ -448,13 +448,13 @@ class DashboardPage(QWidget):
         self.goal_selector_combo = QComboBox()
         self.goal_selector_combo.setMinimumWidth(230)
         self.goal_selector_combo.currentIndexChanged.connect(self._on_goal_combo_changed)
-        budget_top.addWidget(self.goal_selector_combo)
+        self.goal_selector_combo.hide()
 
         self.btn_add_to_goal = QPushButton()
         self.btn_add_to_goal.setObjectName("IncomeButton")
         self.btn_add_to_goal.setCursor(Qt.PointingHandCursor)
         self.btn_add_to_goal.clicked.connect(self._handle_add_entry_to_assigned_goal)
-        budget_top.addWidget(self.btn_add_to_goal)
+        self.btn_add_to_goal.hide()
 
         budget_layout.addLayout(budget_top)
 
@@ -660,7 +660,7 @@ class DashboardPage(QWidget):
         self._updating_goal_combo = False
 
         self.btn_add_to_goal.setText(tr("dash_btn_add_goal_entry", lang))
-        self.btn_add_to_goal.setVisible(len(self.goals) > 0)
+        self.btn_add_to_goal.hide()
 
         # Budget bar for either the assigned specific goal OR overall goals
         m_exp = summary["monthly_expense"]

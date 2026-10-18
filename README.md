@@ -39,19 +39,23 @@ Accounting-Assistant/
 ## ✨ Features Included in Both Versions
 
 - **🇮🇷 Toman-First Personal Accounting (`تومان`)**:
-  - Live **Persian & English Number-to-Words (`حروفی`)** + Rial (`ریال`) equivalent as you type (e.g., `1,250,000` → `یک میلیون و دویست و پنجاه هزار تومان (معادل ۱۲,۵۰۰,۰۰۰ ریال)`).
-  - Quick multiplier buttons (`× هزار (+000)` and `× میلیون (+000,000)`) so you never miss a zero.
+  - Live Persian and English number-to-words previews, in Toman only.
+  - Additive shortcuts (`+ هزار`, `+ میلیون`) add to the current amount.
 - **🌐 Bilingual UI (`فارسی` RTL & `English` LTR)**:
   - Defaults to **Persian (`فارسی`)** with full Right-to-Left layout and Solar Hijri / Shamsi (`شمسی`) dates (`۱۴۰۵/۰۷/۲۳`), switchable to **English** at any time with a single click.
 - **🌙 Dark Mode & ☀️ Light Mode**:
   - Instant theme switching with persistent preferences.
 - **🧾 Rich Purchase & Income Tracking**:
-  - Record **Type** (`خرید / هزینه` Purchase/Expense or `درآمد` Income), **Title**, **Amount (Toman)**, **Category**, **Bank Card / Wallet**, **Merchant / Payee**, **Shamsi / Gregorian Date**, **Priority / Necessity** (`ضروری` Essential Need vs. `غیرضروری` Optional Want vs. `پس‌انداز` Savings), **Tags**, and **Notes**.
+  - Record **Type** (`خرید / هزینه` Purchase/Expense or `درآمد` Income), **Title**, **Amount (Toman)**, **Category**, **Bank Card / Wallet**, **Merchant / Payee**, **Jalali Date Picker**, **Priority / Necessity** (`ضروری` Essential Need vs. `غیرضروری` Optional Want vs. `پس‌انداز` Savings), **Tags**, and **Notes**.
   - Live search, filtering by Type / Category / Card, editing, and deletion.
-- **💱 Toman ↔ Popular World Currencies & Gold Converter**:
-  - Convert **Toman** to **USD ($), EUR (€), GBP (£), TRY (₺), AED (د.إ), CAD (C$), JPY (¥), CNY (¥), and 18K Gold Gram** simultaneously, OR convert any foreign currency back into Toman & Rial.
-  - **Editable Exchange Rates**: Update rates anytime to match daily open-market rates (`نرخ روز بازار آزاد`).
-  - **1-Click Record as Transaction**: Turn any converted currency amount directly into a purchase or income entry.
+- **🗂️ Content-Type CMS Subpages**: Separate pages for expense categories, income categories, accounts, priorities, merchants, tags, and saved titles. Each page scopes both its editor and list to that content type.
+- **💳 Multiple Bank Cards**: In Settings, add/edit cards with a name, bank, holder, card number, Iranian Sheba/IBAN, and account number. Saved cards are selectable for transactions; their labels show only the last four card digits. Existing transactions keep their account links when a card is renamed, and referenced cards cannot be deleted.
+  - No PIN, CVV2, or expiry fields. Local storage is encrypted, and the UI exports password-protected JSON backups compatible across both platforms.
+- **📅 Layered Jalali Calendar**: Open a transaction's date field for the full month calendar. Tap the heading for all 12 months, then again for a six-year grid. Arrows navigate at the current layer; Today remains available.
+- **⚙️ Read-Only Overview**: Dashboard configuration and budget assignment are available from Settings → سفارشی‌سازی, leaving the Overview focused on data.
+- **💱 Currency → Toman Converter**:
+  - One amount box and currency selector, with the selected unit rate, Toman result, and words preview.
+  - API-only refresh; no manual rate controls or “record as transaction” action.
 - **📈 Analytics & Monthly Budget**:
   - Category Donut Chart & percentage bars, Essential vs. Optional Wants breakdown, Bank Card balances, and Monthly Expense Budget progress tracker.
 - **🔄 Cross-Device Backup & Excel Export**:
@@ -62,10 +66,29 @@ Accounting-Assistant/
 ## 🚀 Quick Start
 
 ### 1. Windows Desktop App (`windows-desktop/`)
-On Windows:
+On Windows (Python 3.11+ when running from source):
 - **Run directly**: Double-click `windows-desktop\run_windows.bat` (or run `pip install -r requirements.txt && python main.py`).
 - **Build standalone `.exe`**: Double-click `windows-desktop\build_exe.bat` to generate `windows-desktop\dist\AccountingAssistant.exe`.
 
 ### 2. iOS / iPhone Web App (`ios-webapp/`)
-- Run `python ios-webapp/server.py` and open the URL in Safari on your iPhone (or deploy the `ios-webapp/` folder to GitHub Pages).
+- Deploy `ios-webapp/` on HTTPS (for example, Vercel). Local testing on the same computer can use `python ios-webapp/server.py` at `http://localhost:8080`. Plain HTTP over a Wi-Fi IP is not supported by the encrypted browser vault.
 - In iPhone Safari, tap **Share → Add to Home Screen** to install it as a full-screen offline iOS app.
+
+## 🔐 Storage, Migration & Recovery
+
+- **Windows:** The entire database is persisted with AES-256-GCM. SQLite operates in RAM, not in plaintext database or temporary files. The random device key is wrapped with Windows DPAPI for the current Windows user and stored in a separate `.key` file. Source development on non-Windows uses an owner-readable key file; use full-disk encryption there. Do not separate a database from its device key or move it to another Windows user; use an encrypted backup for transfers. Python 3.11+ and `cryptography` are required.
+- **Browser:** The entire app state is encrypted with Web Crypto AES-256-GCM before being written to localStorage. A non-extractable device key is held in IndexedDB, per origin/browser profile. HTTPS (or localhost) and IndexedDB are required. Clearing browser data, deleting that key, or changing origins can make local data inaccessible.
+- Existing plaintext local data is migrated automatically. Incorrect/missing keys or damaged encrypted storage are not silently replaced with demo data. Existing plaintext backup files are **not** changed; remove or secure old copies yourself.
+- JSON backups exported by the UI require a passphrase of at least eight characters. They use AES-256-GCM with a PBKDF2-SHA256 key (600,000 iterations) and are portable between the updated apps. Legacy plaintext JSON imports are still accepted and saved into the encrypted local store. CSV exports remain plaintext, with an explicit warning.
+- Keep encrypted backups **and their passphrase**. If local keys are lost, preserve the inaccessible files, initialize a fresh app database/browser profile, and import a backup. There is no passphrase recovery. Encryption protects storage at rest, not data displayed in an unlocked app, a malicious script, or a compromised OS/browser.
+
+## Tests
+
+```bash
+python -m pip install -r windows-desktop/requirements.txt
+python -m unittest discover -s windows-desktop/tests -v
+npm --prefix ios-webapp/tests ci
+npm --prefix ios-webapp/tests test
+```
+
+The JavaScript suite includes DOM-level calendar/navigation/converter checks, not a native Safari visual test. The Windows core suite tests encrypted persistence, migration, backup authentication and Jalali leap days; native Windows/DPAPI behavior requires Windows testing.

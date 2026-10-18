@@ -1,6 +1,6 @@
 """
 Modal Dialog for Adding or Editing a Transaction (Purchase/Expense or Income)
-with live Toman-to-Words (حروفی) preview, quick multiplier buttons,
+with live Toman-to-Words (حروفی) preview, quick additive buttons,
 and full integration with CMS custom categories, accounts, priorities,
 merchants, tags, and quick titles (with optional icons).
 """
@@ -20,6 +20,8 @@ from PySide6.QtWidgets import (
     QTextEdit,
     QVBoxLayout,
 )
+
+from ui.jalali_picker import JalaliDateInput
 
 from core.i18n import (
     ACCOUNTS,
@@ -184,12 +186,12 @@ class TransactionDialog(QDialog):
 
         btn_k = QPushButton(tr("mul_thousand", self.lang))
         btn_k.setCursor(Qt.PointingHandCursor)
-        btn_k.clicked.connect(lambda: self._multiply_amount(1000))
+        btn_k.clicked.connect(lambda: self._add_amount(1000))
         amount_row.addWidget(btn_k)
 
         btn_m = QPushButton(tr("mul_million", self.lang))
         btn_m.setCursor(Qt.PointingHandCursor)
-        btn_m.clicked.connect(lambda: self._multiply_amount(1000000))
+        btn_m.clicked.connect(lambda: self._add_amount(1000000))
         amount_row.addWidget(btn_m)
 
         amount_box.addLayout(amount_row)
@@ -220,6 +222,9 @@ class TransactionDialog(QDialog):
         for acc in ACCOUNTS:
             lbl = format_with_optional_icon(acc.get("icon", ""), acc.get(self.lang) or acc.get("fa", ""))
             self.account_combo.addItem(lbl, acc["id"])
+        saved_card = next((acc for acc in ACCOUNTS if str(acc["id"]).startswith("card") or " • " in acc.get("fa", "")), None)
+        if saved_card:
+            self.account_combo.setCurrentIndex(self.account_combo.findData(saved_card["id"]))
         form.addRow(tr("lbl_account", self.lang), self.account_combo)
 
         # 6. Merchant / Payee (Editable ComboBox populated from CMS CUSTOM_MERCHANTS)
@@ -238,7 +243,7 @@ class TransactionDialog(QDialog):
 
         # 7. Date (Jalali or Gregorian) + Today button
         date_row = QHBoxLayout()
-        self.date_input = QLineEdit(today_jalali_str())
+        self.date_input = JalaliDateInput(today_jalali_str(), self.lang)
         date_row.addWidget(self.date_input, stretch=1)
         btn_today = QPushButton(tr("btn_today", self.lang))
         btn_today.setCursor(Qt.PointingHandCursor)
@@ -348,11 +353,9 @@ class TransactionDialog(QDialog):
         except ValueError:
             return 0.0
 
-    def _multiply_amount(self, factor: int) -> None:
+    def _add_amount(self, factor: int) -> None:
         val = self._parse_raw_amount()
-        if val <= 0:
-            val = 1.0
-        new_val = int(round(val * factor))
+        new_val = int(round(val + factor))
         self.amount_input.setText(f"{new_val:,}")
 
     def _on_amount_changed(self) -> None:

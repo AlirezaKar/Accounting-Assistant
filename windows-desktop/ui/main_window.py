@@ -6,6 +6,8 @@ Dark/Light themes (with full QPalette + WA_StyledBackground enforcement),
 Overview customization, Dynamic Date updates, and the CMS Page.
 """
 
+import json
+
 from typing import Any, Dict, Optional
 
 from PySide6.QtCore import Qt
@@ -13,6 +15,8 @@ from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
     QFrame,
+    QInputDialog,
+    QLineEdit,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -187,6 +191,9 @@ class MainWindow(QMainWindow):
             on_clear_all=self.clear_all_data,
             on_update_data=self.update_app_data_with_message,
             on_open_cms=lambda: self._switch_page(4),
+            on_save_card=self.save_bank_card,
+            on_delete_card=self.delete_cms_item,
+            on_customize_dashboard=self.page_dashboard._open_customize_dialog,
         )
 
         self.stack.addWidget(self._wrap_in_scroll_area(self.page_dashboard))
@@ -255,7 +262,10 @@ class MainWindow(QMainWindow):
             dash_config=dash_config,
         )
         self._refresh_transactions_table()
-        self.page_converter.load_currencies(self.db.get_currencies(), self.lang, self.theme)
+        self.page_converter.load_currencies(
+            self.db.get_currencies(), self.lang, self.theme,
+            json.loads(self.db.get_setting("api_exchange_rates", "{}")),
+        )
         self.page_analytics.refresh_analytics(summary, goals, self.lang, self.theme)
         self.page_cms.refresh_cms(cms_items, self.lang, self.theme)
         self.page_settings.refresh_labels(
@@ -263,6 +273,7 @@ class MainWindow(QMainWindow):
             theme=self.theme,
             font_choice=self.font_choice,
             last_update=summary.get("last_data_update", ""),
+            cards=cms_items,
         )
 
     def _refresh_transactions_table(self) -> None:
@@ -313,7 +324,11 @@ class MainWindow(QMainWindow):
             QMessageBox.Yes | QMessageBox.No,
         )
         if ans == QMessageBox.Yes:
-            self.db.delete_cms_item(item_id)
+            try:
+                self.db.delete_cms_item(item_id)
+            except ValueError as error:
+                QMessageBox.warning(self, "", tr(str(error), self.lang))
+                return
             self.refresh_all()
 
     def reset_cms_defaults(self) -> None:
@@ -415,7 +430,16 @@ class MainWindow(QMainWindow):
         self.db.delete_goal_entry(entry_id)
         self.refresh_all()
 
+    def save_bank_card(self, data: Dict[str, Any]) -> None:
+        try:
+            self.db.save_bank_card(data)
+        except ValueError as error:
+            QMessageBox.warning(self, "", tr(str(error), self.lang))
+            return
+        self.refresh_all()
+
     def save_currency_rates(self, rates: Dict[str, float]) -> None:
+        self.db.set_setting("api_exchange_rates", json.dumps(rates))
         for code, rate in rates.items():
             self.db.update_currency_rate(code, rate)
         self.refresh_all()
@@ -424,33 +448,53 @@ class MainWindow(QMainWindow):
         self.db.reset_default_currencies()
         self.refresh_all()
 
-    def export_json_dialog(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(
-            self,
-            tr("btn_export_json", self.lang),
-            "accounting_backup.json",
-            "JSON Backup (*.json)",
-        )
-        if path:
-            self.db.export_to_json_file(path)
-            QMessageBox.information(self, "", tr("msg_saved", self.lang))
+    def _backup_password(self, confirm=False):
+        password, accepted = QInputDialog.getText(self, tr("backup_password", self.lang),
+            tr("backup_password_hint", self.lang), QLineEdit.Password)
+        if not accepted:
+            return None
+        if confirm:
+            repeated, accepted = QInputDialog.getText(self, tr("backup_confirm", self.lang),
+                tr("backup_confirm", self.lang), QLineEdit.Password)
+            if not accepted:
+                return None
+            if len(password) < 8 or password != repeated:
+                QMessageBox.warning(self, "", tr("backup_mismatch", self.lang))
+                return None
+        return password
 
-    def import_json_dialog(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(
-            self,
-            tr("btn_import_json", self.lang),
-            "",
-            "JSON Backup (*.json)",
-        )
+    def export_json_dialog(self) -> None:
+        password = self._backup_password(confirm=True)
+        if password is None:
+            return
+        path, _ = QFileDialog.getSaveFileName(self, tr("btn_export_json", self.lang),
+            "accounting_backup.json", "Encrypted Backup (*.json)")
         if path:
             try:
-                self.db.import_from_json_file(path, merge=True)
+                self.db.export_to_json_file(path, password=password)
+                QMessageBox.information(self, "", tr("msg_saved", self.lang))
+            except Exception as error:
+                QMessageBox.critical(self, "Error", str(error))
+
+    def import_json_dialog(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, tr("btn_import_json", self.lang), "", "JSON Backup (*.json)")
+        if path:
+            try:
+                with open(path, encoding="utf-8") as stream:
+                    encrypted = json.load(stream).get("format") == "Accounting-Assistant-Encrypted"
+                password = self._backup_password() if encrypted else None
+                if encrypted and password is None:
+                    return
+                self.db.import_from_json_file(path, merge=True, password=password)
                 self.refresh_all()
                 QMessageBox.information(self, "", tr("msg_saved", self.lang))
-            except Exception as exc:
-                QMessageBox.critical(self, "Error", str(exc))
+            except Exception as error:
+                QMessageBox.critical(self, "Error", str(error))
 
     def export_csv_dialog(self) -> None:
+        if QMessageBox.question(self, "", tr("csv_warning", self.lang),
+                QMessageBox.Yes | QMessageBox.No) != QMessageBox.Yes:
+            return
         path, _ = QFileDialog.getSaveFileName(
             self,
             tr("btn_export_csv", self.lang),
