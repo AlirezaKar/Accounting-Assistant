@@ -31,7 +31,9 @@ from core.i18n import (
     CUSTOM_TAGS,
     CUSTOM_TITLES,
     NECESSITY_LEVELS,
+    category_group_for_type,
     format_with_optional_icon,
+    normalize_tx_type,
     tr,
 )
 from core.jalali import today_jalali_str, to_english_digits, toman_to_words
@@ -92,11 +94,11 @@ class QuickCategoryDialog(QDialog):
         icon = "" if txt == none_lbl else txt
 
         self.result_item = {
-            "group_type": "income_category" if self.tx_type == "income" else "expense_category",
+            "group_type": category_group_for_type(self.tx_type),
             "name_fa": name,
             "name_en": name,
             "icon": icon,
-            "color": "#10B981" if self.tx_type == "income" else "#6366F1",
+            "color": "#10B981" if self.tx_type == "income" else "#F59E0B" if self.tx_type == "micro" else "#6366F1",
         }
         self.accept()
 
@@ -115,7 +117,9 @@ class TransactionDialog(QDialog):
         super().__init__(parent)
         self.lang = lang
         self.tx_data = tx_data
-        self.default_type = tx_data.get("tx_type", default_type) if tx_data else default_type
+        self.default_type = normalize_tx_type(
+            tx_data.get("tx_type", default_type) if tx_data else default_type
+        )
         self.prefill_amount = prefill_amount
         self.prefill_notes = prefill_notes
         self.on_quick_add_cms = on_quick_add_cms
@@ -145,14 +149,21 @@ class TransactionDialog(QDialog):
         form.setSpacing(11)
         form.setLabelAlignment(Qt.AlignRight if self.lang == "fa" else Qt.AlignLeft)
 
-        # 1. Type selector
+        # 1. Type selector (خرید / درآمد / میکروتراکنش)
         self.type_combo = QComboBox()
         self.type_combo.addItem(f"➖  {tr('type_expense', self.lang)}", "expense")
         self.type_combo.addItem(f"➕  {tr('type_income', self.lang)}", "income")
-        idx = 0 if self.default_type == "expense" else 1
-        self.type_combo.setCurrentIndex(idx)
+        self.type_combo.addItem(f"⚡  {tr('type_micro', self.lang)}", "micro")
+        idx = self.type_combo.findData(self.default_type)
+        self.type_combo.setCurrentIndex(idx if idx >= 0 else 0)
         self.type_combo.currentIndexChanged.connect(self._on_type_changed)
         form.addRow(tr("lbl_type", self.lang), self.type_combo)
+
+        self.lbl_micro_hint = QLabel(f"💡 {tr('micro_hint', self.lang)}")
+        self.lbl_micro_hint.setObjectName("WordsPreview")
+        self.lbl_micro_hint.setWordWrap(True)
+        self.lbl_micro_hint.setVisible(self.type_combo.currentData() == "micro")
+        form.addRow("", self.lbl_micro_hint)
 
         # 2. Title + Quick CMS Titles selector
         title_box = QVBoxLayout()
@@ -184,15 +195,16 @@ class TransactionDialog(QDialog):
         self.amount_input.textChanged.connect(self._on_amount_changed)
         amount_row.addWidget(self.amount_input, stretch=1)
 
-        btn_k = QPushButton(tr("mul_thousand", self.lang))
-        btn_k.setCursor(Qt.PointingHandCursor)
-        btn_k.clicked.connect(lambda: self._add_amount(1000))
-        amount_row.addWidget(btn_k)
+        # Quick additive buttons: micro-transactions get small everyday amounts.
+        self.btn_quick_add_1 = QPushButton(tr("mul_thousand", self.lang))
+        self.btn_quick_add_1.setCursor(Qt.PointingHandCursor)
+        self.btn_quick_add_1.clicked.connect(lambda: self._add_amount(self._quick_factor_1()))
+        amount_row.addWidget(self.btn_quick_add_1)
 
-        btn_m = QPushButton(tr("mul_million", self.lang))
-        btn_m.setCursor(Qt.PointingHandCursor)
-        btn_m.clicked.connect(lambda: self._add_amount(1000000))
-        amount_row.addWidget(btn_m)
+        self.btn_quick_add_2 = QPushButton(tr("mul_million", self.lang))
+        self.btn_quick_add_2.setCursor(Qt.PointingHandCursor)
+        self.btn_quick_add_2.clicked.connect(lambda: self._add_amount(self._quick_factor_2()))
+        amount_row.addWidget(self.btn_quick_add_2)
 
         amount_box.addLayout(amount_row)
 
@@ -301,6 +313,18 @@ class TransactionDialog(QDialog):
 
         root.addLayout(btn_row)
 
+        # Sync once for the initial type (the signal is connected after the index is set).
+        self._apply_type_ui()
+
+    def _is_micro(self) -> bool:
+        return self.type_combo.currentData() == "micro"
+
+    def _quick_factor_1(self) -> int:
+        return 5000 if self._is_micro() else 1000
+
+    def _quick_factor_2(self) -> int:
+        return 20000 if self._is_micro() else 1000000
+
     def _populate_categories(self, tx_type: str) -> None:
         self.category_combo.clear()
         for cat in CATEGORIES:
@@ -311,9 +335,17 @@ class TransactionDialog(QDialog):
                 )
                 self.category_combo.addItem(lbl, cat["id"])
 
+    def _apply_type_ui(self) -> None:
+        """Keep the hint and quick-add amounts in sync with the selected type."""
+        is_micro = self.type_combo.currentData() == "micro"
+        self.lbl_micro_hint.setVisible(is_micro)
+        self.btn_quick_add_1.setText(tr("mul_five_k" if is_micro else "mul_thousand", self.lang))
+        self.btn_quick_add_2.setText(tr("mul_twenty_k" if is_micro else "mul_million", self.lang))
+
     def _on_type_changed(self) -> None:
         tx_type = self.type_combo.currentData()
         self._populate_categories(tx_type)
+        self._apply_type_ui()
 
     def _on_quick_title_picked(self) -> None:
         val = self.quick_title_combo.currentData()
@@ -366,8 +398,9 @@ class TransactionDialog(QDialog):
             self.words_label.setText("")
 
     def _populate_existing(self, data: Dict[str, Any]) -> None:
-        tx_type = data.get("tx_type", "expense")
-        self.type_combo.setCurrentIndex(0 if tx_type == "expense" else 1)
+        tx_type = normalize_tx_type(data.get("tx_type"))
+        idx = self.type_combo.findData(tx_type)
+        self.type_combo.setCurrentIndex(idx if idx >= 0 else 0)
         self._populate_categories(tx_type)
 
         self.title_input.setText(data.get("title", ""))
@@ -406,7 +439,7 @@ class TransactionDialog(QDialog):
         merchant_txt = self.merchant_combo.currentText().strip()
 
         self.result_data = {
-            "tx_type": self.type_combo.currentData(),
+            "tx_type": normalize_tx_type(self.type_combo.currentData()),
             "title": title,
             "amount_toman": amount,
             "category": self.category_combo.currentData(),

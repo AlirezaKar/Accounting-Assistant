@@ -27,6 +27,8 @@ from .i18n import (
     DEFAULT_QUICK_TITLES,
     DEFAULT_TAGS,
     NECESSITY_LEVELS,
+    category_group_for_type,
+    normalize_tx_type,
     sync_cms_lists,
 )
 from .jalali import (
@@ -90,7 +92,7 @@ class AccountingDatabase:
                 """
                 CREATE TABLE IF NOT EXISTS transactions (
                     id TEXT PRIMARY KEY,
-                    tx_type TEXT NOT NULL CHECK(tx_type IN ('expense', 'income')),
+                    tx_type TEXT NOT NULL CHECK(tx_type IN ('expense', 'income', 'micro')),
                     title TEXT NOT NULL,
                     amount_toman REAL NOT NULL,
                     category TEXT NOT NULL,
@@ -164,6 +166,7 @@ class AccountingDatabase:
             for field in ("card_number", "iban", "account_number", "card_holder", "bank_name"):
                 if field not in columns:
                     cur.execute(f"ALTER TABLE cms_items ADD COLUMN {field} TEXT DEFAULT ''")
+            self._migrate_transaction_types(cur)
             cur.execute(
                 """
                 CREATE TABLE IF NOT EXISTS settings (
@@ -176,6 +179,55 @@ class AccountingDatabase:
 
         self._seed_defaults_if_needed()
         self.sync_cms_to_i18n()
+
+    def _migrate_transaction_types(self, cur: sqlite3.Cursor) -> None:
+        """
+        Databases created before micro-transactions existed carry a
+        CHECK(tx_type IN ('expense','income')) constraint, which rejects the new
+        'micro' type. SQLite cannot alter a CHECK, so rebuild the table (data-preserving).
+        """
+        row = cur.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='transactions'"
+        ).fetchone()
+        if not row or not row[0]:
+            return
+        ddl = row[0]
+        if "micro" in ddl:
+            return
+
+        cur.execute("ALTER TABLE transactions RENAME TO transactions_legacy")
+        cur.execute(
+            """
+            CREATE TABLE transactions (
+                id TEXT PRIMARY KEY,
+                tx_type TEXT NOT NULL CHECK(tx_type IN ('expense', 'income', 'micro')),
+                title TEXT NOT NULL,
+                amount_toman REAL NOT NULL,
+                category TEXT NOT NULL,
+                account TEXT NOT NULL DEFAULT 'main_card',
+                merchant TEXT DEFAULT '',
+                iso_date TEXT NOT NULL,
+                jalali_date TEXT NOT NULL,
+                necessity TEXT NOT NULL DEFAULT 'essential',
+                tags TEXT DEFAULT '',
+                notes TEXT DEFAULT '',
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        cur.execute(
+            """
+            INSERT INTO transactions (
+                id, tx_type, title, amount_toman, category, account,
+                merchant, iso_date, jalali_date, necessity, tags, notes, created_at
+            )
+            SELECT
+                id, tx_type, title, amount_toman, category, account,
+                merchant, iso_date, jalali_date, necessity, tags, notes, created_at
+            FROM transactions_legacy
+            """
+        )
+        cur.execute("DROP TABLE transactions_legacy")
 
     def _seed_defaults_if_needed(self) -> None:
         with self._connect() as conn:
@@ -248,7 +300,7 @@ class AccountingDatabase:
             )
 
         for c in DEFAULT_CATEGORIES:
-            gtype = "income_category" if c["type"] == "income" else "expense_category"
+            gtype = category_group_for_type(c["type"])
             _insert_row(gtype, c["id"], c["fa"], c["en"], c.get("icon", ""), c.get("color", "#6366F1"))
 
         for a in DEFAULT_ACCOUNTS:
@@ -536,6 +588,30 @@ class AccountingDatabase:
                 "notes": "هزینه تردد هفتگی و سوخت",
             },
             {
+                "tx_type": "micro",
+                "title": "رفت‌وآمد روزانه (مترو و اتوبوس)",
+                "amount_toman": 18000,
+                "category": "micro_commute",
+                "account": "cash_wallet",
+                "merchant": "مترو و اتوبوسرانی",
+                "days_ago": 1,
+                "necessity": "essential",
+                "tags": "رفت‌وآمد, روزانه",
+                "notes": "کرایه رفت و برگشت محل کار",
+            },
+            {
+                "tx_type": "micro",
+                "title": "قهوه و میان‌وعده روزانه",
+                "amount_toman": 45000,
+                "category": "micro_coffee",
+                "account": "cash_wallet",
+                "merchant": "کافه محل",
+                "days_ago": 0,
+                "necessity": "optional",
+                "tags": "قهوه, روزانه",
+                "notes": "قهوه صبحگاهی و میان‌وعده",
+            },
+            {
                 "tx_type": "expense",
                 "title": "تمدید اینترنت فیبر نوری و اشتراک‌ها",
                 "amount_toman": 640000,
@@ -802,6 +878,7 @@ class AccountingDatabase:
     # --- Transactions CRUD ---
     def add_transaction(self, data: Dict[str, Any]) -> str:
         tx_id = data.get("id") or str(uuid.uuid4())
+        tx_type = normalize_tx_type(data.get("tx_type"))
         raw_date = data.get("date") or data.get("jalali_date") or data.get("iso_date") or ""
         iso_date, jalali_date = jalali_or_iso_to_iso(raw_date)
         if data.get("iso_date") and data.get("jalali_date"):
@@ -818,10 +895,10 @@ class AccountingDatabase:
                 """,
                 (
                     tx_id,
-                    data.get("tx_type", "expense"),
+                    tx_type,
                     data.get("title", "").strip(),
                     float(data.get("amount_toman", 0)),
-                    data.get("category", "other_expense"),
+                    data.get("category") or ("other_micro" if tx_type == "micro" else "other_expense"),
                     data.get("account", "main_card"),
                     data.get("merchant", "").strip(),
                     iso_date,
@@ -860,7 +937,11 @@ class AccountingDatabase:
         query = "SELECT * FROM transactions WHERE 1=1"
         params: List[Any] = []
 
-        if tx_type and tx_type in ("expense", "income"):
+        # "expense" also returns micro-transactions (small routine expenses),
+        # while "micro" isolates them. None/"all" returns everything.
+        if tx_type == "expense":
+            query += " AND tx_type IN ('expense', 'micro')"
+        elif tx_type and tx_type in ("income", "micro"):
             query += " AND tx_type = ?"
             params.append(tx_type)
         if category and category != "all":
@@ -885,8 +966,9 @@ class AccountingDatabase:
     # --- Summary & Analytics ---
     def get_summary(self) -> Dict[str, Any]:
         txs = self.list_transactions()
+        # Micro-transactions are routine small expenses, so they belong to the expense totals.
         total_income = sum(t["amount_toman"] for t in txs if t["tx_type"] == "income")
-        total_expense = sum(t["amount_toman"] for t in txs if t["tx_type"] == "expense")
+        total_expense = sum(t["amount_toman"] for t in txs if t["tx_type"] != "income")
         net_balance = total_income - total_expense
         savings_rate = ((total_income - total_expense) / total_income * 100.0) if total_income > 0 else 0.0
 
@@ -908,13 +990,13 @@ class AccountingDatabase:
 
         by_category: Dict[str, float] = {}
         for t in txs:
-            if t["tx_type"] == "expense":
+            if t["tx_type"] != "income":
                 cat = t["category"]
                 by_category[cat] = by_category.get(cat, 0.0) + t["amount_toman"]
 
         by_necessity: Dict[str, float] = {n["id"]: 0.0 for n in NECESSITY_LEVELS}
         for t in txs:
-            if t["tx_type"] == "expense":
+            if t["tx_type"] != "income":
                 nec = t.get("necessity", "essential")
                 by_necessity[nec] = by_necessity.get(nec, 0.0) + t["amount_toman"]
 

@@ -64,6 +64,7 @@ class TransactionDetailDialog(QDialog):
         root.setSpacing(14)
 
         is_inc = self.tx.get("tx_type") == "income"
+        is_micro = self.tx.get("tx_type") == "micro"
         header = QLabel(f"🔍  {self.tx.get('title', '')}")
         header.setObjectName("PageTitle")
         header.setWordWrap(True)
@@ -72,7 +73,9 @@ class TransactionDetailDialog(QDialog):
         amt_lbl = QLabel(
             ("+ " if is_inc else "- ") + format_toman(self.tx.get("amount_toman", 0), self.lang)
         )
-        amt_lbl.setObjectName("KpiValueIncome" if is_inc else "KpiValueExpense")
+        amt_lbl.setObjectName(
+            "KpiValueIncome" if is_inc else "KpiValueMicro" if is_micro else "KpiValueExpense"
+        )
         root.addWidget(amt_lbl)
 
         words_lbl = QLabel(f"💬  {toman_to_words(self.tx.get('amount_toman', 0), self.lang)}")
@@ -86,7 +89,12 @@ class TransactionDetailDialog(QDialog):
         form.setContentsMargins(18, 16, 18, 16)
         form.setSpacing(10)
 
-        type_str = f"➕ {tr('type_income', self.lang)}" if is_inc else f"➖ {tr('type_expense', self.lang)}"
+        if is_inc:
+            type_str = f"➕ {tr('type_income', self.lang)}"
+        elif is_micro:
+            type_str = f"⚡ {tr('type_micro', self.lang)}"
+        else:
+            type_str = f"➖ {tr('type_expense', self.lang)}"
         form.addRow(tr("lbl_type", self.lang), QLabel(type_str))
         form.addRow(
             tr("lbl_category", self.lang),
@@ -291,6 +299,7 @@ class TransactionsPage(QWidget):
         self.type_combo.addItem(tr("filter_all_types", lang), "all")
         self.type_combo.addItem(f"➖ {tr('type_expense', lang)}", "expense")
         self.type_combo.addItem(f"➕ {tr('type_income', lang)}", "income")
+        self.type_combo.addItem(f"⚡ {tr('filter_micro', lang)}", "micro")
         t_idx = self.type_combo.findData(cur_type)
         if t_idx >= 0:
             self.type_combo.setCurrentIndex(t_idx)
@@ -336,8 +345,14 @@ class TransactionsPage(QWidget):
         for row_idx, tx in enumerate(transactions):
             tx_id = tx["id"]
             is_inc = tx["tx_type"] == "income"
+            is_micro = tx["tx_type"] == "micro"
             date_str = format_date_display(tx.get("iso_date", ""), tx.get("jalali_date", ""), lang)
-            type_str = f"➕ {tr('type_income', lang)}" if is_inc else f"➖ {tr('type_expense', lang)}"
+            if is_inc:
+                type_str = f"➕ {tr('type_income', lang)}"
+            elif is_micro:
+                type_str = f"⚡ {tr('type_micro', lang)}"
+            else:
+                type_str = f"➖ {tr('type_expense', lang)}"
 
             title_text = f"🔍  {tx.get('title', '')}"
             cat_str = get_category_label(tx.get("category", ""), lang)
@@ -364,7 +379,10 @@ class TransactionsPage(QWidget):
                     f = item.font()
                     f.setBold(True)
                     item.setFont(f)
-                    item.setForeground(QColor(palette["income"] if is_inc else palette["expense"]))
+                    amount_color = (
+                        palette["income"] if is_inc else palette["warning"] if is_micro else palette["expense"]
+                    )
+                    item.setForeground(QColor(amount_color))
                 self.table.setItem(row_idx, col_idx, item)
 
             # Compact Icon-Only Edit & Delete Buttons

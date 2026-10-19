@@ -23,8 +23,34 @@ window.AppI18n = (() => {
     { id: "investment", type: "income", icon: "📈", color: "#8B5CF6", fa: "سود سرمایه‌گذاری و بانکی", en: "Investment & Interest" },
     { id: "sales", type: "income", icon: "🏷️", color: "#F59E0B", fa: "فروش کالا یا خدمات", en: "Sales & Business" },
     { id: "gift", type: "income", icon: "🎁", color: "#EC4899", fa: "هدیه و پاداش", en: "Gifts & Bonuses" },
-    { id: "other_income", type: "income", icon: "✨", color: "#14B8A6", fa: "سایر درآمدها", en: "Other Income" }
+    { id: "other_income", type: "income", icon: "✨", color: "#14B8A6", fa: "سایر درآمدها", en: "Other Income" },
+    // Micro-transaction Categories (small, routine & repeatable daily costs)
+    { id: "micro_commute", type: "micro", icon: "🚇", color: "#0EA5E9", fa: "رفت‌وآمد روزانه", en: "Daily Commute" },
+    { id: "micro_coffee", type: "micro", icon: "☕", color: "#F59E0B", fa: "قهوه و میان‌وعده", en: "Coffee & Snacks" },
+    { id: "micro_transit", type: "micro", icon: "🚌", color: "#8B5CF6", fa: "بلیط و کرایه", en: "Tickets & Fares" },
+    { id: "micro_parking", type: "micro", icon: "🅿️", color: "#14B8A6", fa: "پارکینگ و عوارض", en: "Parking & Tolls" },
+    { id: "micro_daily", type: "micro", icon: "🧾", color: "#EC4899", fa: "خریدهای خرد روزانه", en: "Small Daily Purchases" },
+    { id: "other_micro", type: "micro", icon: "⚡", color: "#64748B", fa: "سایر هزینه‌های خرد", en: "Other Micro" }
   ];
+
+  // Supported transaction types: expense (خرید), income (درآمد) and micro (میکروتراکنش).
+  // A micro-transaction is a small, routine & repeatable expense (daily commute, coffee, fares...),
+  // so it is counted as an expense in every total, budget and chart.
+  const TX_TYPES = ["expense", "income", "micro"];
+  const EXPENSE_LIKE_TYPES = ["expense", "micro"];
+
+  function normalizeTxType(value, fallback = "expense") {
+    const raw = String(value || "").trim().toLowerCase();
+    if (TX_TYPES.indexOf(raw) >= 0) return raw;
+    return TX_TYPES.indexOf(fallback) >= 0 ? fallback : "expense";
+  }
+
+  // Maps a transaction type to its CMS category group.
+  function categoryGroupForType(txType) {
+    if (txType === "income") return "income_category";
+    if (txType === "micro") return "micro_category";
+    return "expense_category";
+  }
 
   const DEFAULT_ACCOUNTS = [
     { id: "main_card", icon: "💳", color: "#6366F1", fa: "کارت بانکی اصلی", en: "Main Bank Card" },
@@ -192,6 +218,7 @@ window.AppI18n = (() => {
       filter_all: "همه",
       filter_expense: "خرید و هزینه",
       filter_income: "درآمدها",
+      filter_micro: "خرد (میکرو)",
       filter_all_cats: "همه دسته‌ها",
       filter_all_accs: "همه کارت‌ها",
       empty_tx: "هیچ تراکنشی با این فیلترها یافت نشد.",
@@ -200,6 +227,13 @@ window.AppI18n = (() => {
       modal_edit_title: "ویرایش تراکنش",
       type_expense: "خرید / هزینه",
       type_income: "درآمد",
+      type_micro: "میکروتراکنش",
+      micro_hint: "هزینه‌های خرد و تکرارپذیر روزانه (رفت‌وآمد، قهوه، بلیط و کرایه...)",
+      micro_add_5k: "+ ۵ هزار",
+      micro_add_10k: "+ ۱۰ هزار",
+      micro_add_20k: "+ ۲۰ هزار",
+      micro_add_50k: "+ ۵۰ هزار",
+      cms_group_micro_cat: "دسته‌های خرد",
       lbl_title: "عنوان",
       ph_title: "عنوان",
       lbl_amount: "مبلغ (تومان)",
@@ -375,6 +409,7 @@ window.AppI18n = (() => {
       filter_all: "All",
       filter_expense: "Purchases",
       filter_income: "Income",
+      filter_micro: "Micro",
       filter_all_cats: "All Categories",
       filter_all_accs: "All Accounts",
       empty_tx: "No transactions match your filters.",
@@ -383,6 +418,13 @@ window.AppI18n = (() => {
       modal_edit_title: "Edit Transaction",
       type_expense: "Purchase / Expense",
       type_income: "Income",
+      type_micro: "Micro-transaction",
+      micro_hint: "Small repeatable daily costs (commute, coffee, fares...)",
+      micro_add_5k: "+ 5,000",
+      micro_add_10k: "+ 10,000",
+      micro_add_20k: "+ 20,000",
+      micro_add_50k: "+ 50,000",
+      cms_group_micro_cat: "Micro Categories",
       lbl_title: "Title",
       ph_title: "Title",
       lbl_amount: "Amount (Toman)",
@@ -720,6 +762,9 @@ window.AppI18n = (() => {
       } else if (gtype === "income_category") {
         entry.type = "income";
         cats.push(entry);
+      } else if (gtype === "micro_category") {
+        entry.type = "micro";
+        cats.push(entry);
       } else if (gtype === "account") {
         const suffix = item.card_number ? ` • ${item.card_number.slice(-4)}` : "";
         entry.fa += suffix;
@@ -800,6 +845,10 @@ window.AppI18n = (() => {
     CMS_ICON_CHOICES,
     CMS_COLOR_CHOICES,
     DEFAULT_CURRENCIES,
+    TX_TYPES,
+    EXPENSE_LIKE_TYPES,
+    normalizeTxType,
+    categoryGroupForType,
     tr,
     toPersianDigits,
     toEnglishDigits,

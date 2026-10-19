@@ -46,9 +46,14 @@ Accounting-Assistant/
 - **🌙 Dark Mode & ☀️ Light Mode**:
   - Instant theme switching with persistent preferences.
 - **🧾 Rich Purchase & Income Tracking**:
-  - Record **Type** (`خرید / هزینه` Purchase/Expense or `درآمد` Income), **Title**, **Amount (Toman)**, **Category**, **Bank Card / Wallet**, **Merchant / Payee**, **Jalali Date Picker**, **Priority / Necessity** (`ضروری` Essential Need vs. `غیرضروری` Optional Want vs. `پس‌انداز` Savings), **Tags**, and **Notes**.
+  - Record **Type** (`خرید / هزینه` Purchase/Expense, `درآمد` Income, or `میکروتراکنش` Micro), **Title**, **Amount (Toman)**, **Category**, **Bank Card / Wallet**, **Merchant / Payee**, **Jalali Date Picker**, **Priority / Necessity** (`ضروری` Essential Need vs. `غیرضروری` Optional Want vs. `پس‌انداز` Savings), **Tags**, and **Notes**.
   - Live search, filtering by Type / Category / Card, editing, and deletion.
-- **🗂️ Content-Type CMS Subpages**: Separate pages for expense categories, income categories, accounts, priorities, merchants, tags, and saved titles. Each page scopes both its editor and list to that content type.
+- **⚡ Micro-transactions (`میکروتراکنش`)**:
+  - A third type next to Purchase and Income for small, routine & repeatable daily costs — daily commute, coffee and snacks, tickets and fares, parking and tolls.
+  - Picked from the same type selector as `خرید` / `درآمد` (segmented control on iPhone, type dropdown on Windows), so no extra buttons are needed on the Transactions page.
+  - Uses its own quick amount steps (`+ ۵ هزار` / `+ ۲۰ هزار` on Windows, `+ ۵k` … `+ ۵۰k` on iPhone) and its own micro categories, editable in the CMS.
+  - Counts as an expense everywhere (totals, balance, budget, category & priority charts, card balances), while a dedicated **⚡ Micro** filter isolates these rows in the Transactions list.
+- **🗂️ Content-Type CMS Subpages**: Separate pages for expense categories, income categories, micro categories, accounts, priorities, merchants, tags, and saved titles. Each page scopes both its editor and list to that content type.
 - **💳 Multiple Bank Cards**: In Settings, add/edit cards with a name, bank, holder, card number, Iranian Sheba/IBAN, and account number. Saved cards are selectable for transactions; their labels show only the last four card digits. Existing transactions keep their account links when a card is renamed, and referenced cards cannot be deleted.
   - No PIN, CVV2, or expiry fields. Local storage is encrypted, and the UI exports password-protected JSON backups compatible across both platforms.
 - **📅 Layered Jalali Calendar**: Open a transaction's date field for the full month calendar. Tap the heading for all 12 months, then again for a six-year grid. Arrows navigate at the current layer; Today remains available.

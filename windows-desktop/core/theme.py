@@ -228,6 +228,14 @@ def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> s
         background-color: transparent;
     }}
 
+    QLabel#KpiValueMicro {{
+        font-family: "B Nazanin", "Vazir", "Vazirmatn", sans-serif;
+        font-size: 23px;
+        font-weight: bold;
+        color: {p['warning']};
+        background-color: transparent;
+    }}
+
     QLabel#SectionHeader {{
         font-size: 16px;
         font-weight: bold;
