@@ -644,8 +644,12 @@ window.AppStore = (() => {
   function deleteCmsItem(itemId) {
     if (!Array.isArray(state.cms_items)) return;
     const item = state.cms_items.find((x) => x.id === itemId);
-    if (item && item.group_type === "account" && state.transactions.some((tx) => tx.account === item.code)) {
-      throw new Error("card_in_use");
+    if (item && item.group_type === "account") {
+      // Preserve transactions when their custom card/account is removed; the former
+      // account is shown as unknown instead of blocking deletion or losing history.
+      state.transactions.forEach((tx) => {
+        if (tx.account === item.code) tx.account = "unknown_card";
+      });
     }
     state.cms_items = state.cms_items.filter((x) => x.id !== itemId);
     window.AppI18n.syncCmsLists(state.cms_items);
