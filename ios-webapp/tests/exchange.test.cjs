@@ -66,3 +66,26 @@ test('amount shortcuts add to existing amounts, including zero', () => {
     }
   }
 });
+
+test('zero multiplier shortcuts append three or six zeroes to the current amount', () => {
+  const fs = require('node:fs');
+  const vm = require('node:vm');
+  const source = fs.readFileSync(require.resolve('../js/app.js'), 'utf8');
+  const start = source.indexOf('    sheet.querySelectorAll("[data-f-multiply]")');
+  const end = source.indexOf('\n    });', start) + '\n    });'.length;
+  assert(start > 0);
+  for (const factor of [1000, 1000000]) {
+    let click;
+    const field = { value: '', focus() {} };
+    const context = {
+      sheet: { querySelectorAll: () => [{ getAttribute: () => String(factor), addEventListener: (_, fn) => { click = fn; } }] },
+      parseModalAmount: () => 25,
+      amountEl: field,
+      document: { getElementById: () => ({ textContent: '' }) },
+      tomanToWords: () => '', lang: 'en',
+    };
+    vm.runInNewContext(source.slice(start, end), context);
+    click();
+    assert.equal(field.value, (25 * factor).toLocaleString('en-US'));
+  }
+});

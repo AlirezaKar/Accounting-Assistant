@@ -1860,6 +1860,10 @@
           <button type="button" class="chip-btn" data-f-add="1000000">+1M</button>`
           }
         </div>
+        <div class="chip-row chip-row-zeros" aria-label="${lang === "fa" ? "افزودن صفر به مبلغ" : "Append zeros to amount"}">
+          <button type="button" class="chip-btn" data-f-multiply="1000" title="${lang === "fa" ? "افزودن سه صفر" : "Append three zeros"}">${tr("amount_x1000", lang)}</button>
+          <button type="button" class="chip-btn" data-f-multiply="1000000" title="${lang === "fa" ? "افزودن شش صفر" : "Append six zeros"}">${tr("amount_x1000000", lang)}</button>
+        </div>
         <div class="words-preview" id="fAmountWords">
           ${initAmount ? tomanToWords(initAmount, lang) : ""}
         </div>
@@ -1965,6 +1969,16 @@
         const next = Math.round(cur + add);
         amountEl.value = next.toLocaleString("en-US");
         document.getElementById("fAmountWords").textContent = tomanToWords(next, lang);
+      });
+    });
+
+    sheet.querySelectorAll("[data-f-multiply]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const factor = Number(btn.getAttribute("data-f-multiply"));
+        const next = Math.round(parseModalAmount() * factor);
+        amountEl.value = next ? next.toLocaleString("en-US") : "";
+        document.getElementById("fAmountWords").textContent = next > 0 ? tomanToWords(next, lang) : "";
+        amountEl.focus();
       });
     });
 
