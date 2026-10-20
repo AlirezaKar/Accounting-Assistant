@@ -30,7 +30,10 @@ test('multiple cards have stable unique accounts, normalize input, and ignore se
   store.importJsonBackup(backup);
   assert.equal(store.listCmsItems('account').filter(item => item.id === first.id).length, 1);
   store.saveTransaction({title:'Card payment', amount_toman:1000, account:first.code, tx_type:'expense'});
-  assert.throws(() => store.deleteCmsItem(first.id), /card_in_use/);
+  store.deleteCmsItem(first.id);
+  assert(!store.listCmsItems('account').some(item => item.id === first.id));
+  assert.equal(store.listTransactions().find(tx => tx.title === 'Card payment').account, 'unknown_card');
+  assert.equal(window.AppI18n.getAccountMeta('unknown_card').en, 'Unknown card');
   store.deleteCmsItem(second.id);
   assert(!store.listCmsItems('account').some(item => item.id === second.id));
 });

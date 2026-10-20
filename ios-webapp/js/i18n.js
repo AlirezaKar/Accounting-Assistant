@@ -815,6 +815,9 @@ window.AppI18n = (() => {
   }
 
   function getAccountMeta(accId) {
+    if (accId === "unknown_card") {
+      return { id: accId, icon: "❔", color: "#94A3B8", fa: "کارت ناشناس", en: "Unknown card" };
+    }
     return (
       ACCOUNTS.find((a) => a.id === accId) || {
         id: accId,
