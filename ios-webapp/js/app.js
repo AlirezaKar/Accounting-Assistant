@@ -2,7 +2,7 @@
  * Main UI Controller for the iOS / iPhone Personal Accounting Assistant Web App.
  * Includes:
  * - Spacious scrollable pages optimized for phone & desktop resolutions
- * - Click-on-Title expandable transaction details + compact icon-only (✏️ / 🗑️) actions
+ * - Click-on-Title expandable transaction details + consistent pencil / trash action icons
  * - Project & Goal-based Budget Manager (create goals + add data/entries to each goal)
  * - Live Currency Rate Fetcher using free public APIs + USD base rate auto-calculator
  * - Vazir & B Nazanin Persian typography selector
@@ -65,6 +65,14 @@
     el.classList.add("show");
     clearTimeout(el._timer);
     el._timer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  function editIconSvg() {
+    return '${editIconSvg()}';
+  }
+
+  function deleteIconSvg() {
+    return '${deleteIconSvg()}';
   }
 
   function showSmsSuccess() {
@@ -151,9 +159,8 @@
     if (lblTabCms) lblTabCms.textContent = tr("tab_cms", lang);
     document.getElementById("lblTabConverter").textContent = tr("tab_converter", lang);
     document.getElementById("lblTabAnalytics").textContent = tr("tab_goals", lang);
-    const lblSettings = document.getElementById("lblTabSettings");
-    if (lblSettings) lblSettings.textContent = lang === "fa" ? "تنظیمات" : "Settings";
-
+    const settingsLabel = document.getElementById("lblTabSettings");
+    if (settingsLabel) settingsLabel.textContent = lang === "fa" ? "تنظیمات" : "Settings";
     document.querySelectorAll(".tab-item[data-tab]").forEach((btn) => {
       btn.classList.toggle("active", btn.getAttribute("data-tab") === currentTab);
     });
@@ -275,8 +282,8 @@
             </div>
             ${readOnly ? "" : `
             <div class="tx-icon-actions">
-              <button type="button" class="icon-action-btn" data-edit-id="${tx.id}" title="${tr("btn_edit", lang)}" aria-label="${tr("btn_edit", lang)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.5V20h3.5L19.8 7.7l-3.5-3.5L4 16.5zM21 6.5a1 1 0 0 0 0-1.4l-2.1-2.1a1 1 0 0 0-1.4 0l-1.7 1.7 3.5 3.5L21 6.5z"/></svg></button>
-              <button type="button" class="icon-action-btn danger" data-del-id="${tx.id}" title="${tr("btn_delete", lang)}" aria-label="${tr("btn_delete", lang)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l1 2h4v2H3V5h4l1-2zm-2 6h12l-1 12H7L6 9zm3 2v8h2v-8H9zm4 0v8h2v-8h-2z"/></svg></button>
+              <button type="button" class="icon-action-btn" data-edit-id="${tx.id}" title="${tr("btn_edit", lang)}" aria-label="${tr("btn_edit", lang)}">${editIconSvg()}</button>
+              <button type="button" class="icon-action-btn danger" data-del-id="${tx.id}" title="${tr("btn_delete", lang)}" aria-label="${tr("btn_delete", lang)}">${deleteIconSvg()}</button>
             </div>`}
           </div>
         </div>
@@ -391,8 +398,10 @@
         <div id="liveDynamicDateBanner" class="nazanin-num overview-date-lines">
           ${getDynamicTodayBanner(lang)}
         </div>
-
       </div>
+      <button type="button" class="overview-sms-import-btn" id="btnOverviewSmsImport">
+        <span aria-hidden="true">📩</span><span>${lang === "fa" ? "ثبت سریع تراکنش از پیامک" : "Import transaction from SMS"}</span><span aria-hidden="true">→</span>
+      </button>
 
       ${
         showKpis
@@ -483,6 +492,12 @@
         switchTab("analytics");
       });
     }
+
+    const btnOverviewSmsImport = document.getElementById("btnOverviewSmsImport");
+    if (btnOverviewSmsImport) btnOverviewSmsImport.addEventListener("click", () => {
+      switchTab("settings");
+      setTimeout(() => document.querySelector(".sms-import-card")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+    });
 
     const btnDashViewAll = document.getElementById("btnDashViewAll");
     if (btnDashViewAll) {
@@ -701,8 +716,8 @@
                   </div>
                 </div>
                 <div class="tx-icon-actions">
-                  <button type="button" class="icon-action-btn" data-edit-cms="${item.id}">✏️</button>
-                  <button type="button" class="icon-action-btn danger" data-del-cms="${item.id}">🗑️</button>
+                  <button type="button" class="icon-action-btn" data-edit-cms="${item.id}" title="${tr("btn_edit", lang)}" aria-label="${tr("btn_edit", lang)}">${editIconSvg()}</button>
+                  <button type="button" class="icon-action-btn danger" data-del-cms="${item.id}" title="${tr("btn_delete", lang)}" aria-label="${tr("btn_delete", lang)}">${deleteIconSvg()}</button>
                 </div>
               </div>
             `
@@ -956,8 +971,8 @@
         <div><strong>${escapeHtml(card[lang === "fa" ? "name_fa" : "name_en"] || card.name_fa)}</strong>
           <div dir="ltr" class="words-preview">${(card.card_number || card.account_number) ? escapeHtml(formatCardNumber(card.card_number || card.account_number)) : ""}</div>
           <small>${escapeHtml(card.bank_name || "")}</small>${card.balance_rial ? `<div class="words-preview">${lang === "fa" ? "مانده" : "Balance"}: ${formatNumber(card.balance_rial, lang)} ${lang === "fa" ? "ریال" : "Rial"}</div>` : ""}</div>
-        <div class="tx-icon-actions"><button class="icon-action-btn" data-edit-bank-card="${escapeHtml(card.id)}" aria-label="${tr("btn_edit", lang)}">✏️</button>
-          <button class="icon-action-btn danger" data-delete-bank-card="${escapeHtml(card.id)}" aria-label="${tr("btn_delete", lang)}">🗑️</button></div>
+        <div class="tx-icon-actions"><button class="icon-action-btn" data-edit-bank-card="${escapeHtml(card.id)}" aria-label="${tr("btn_edit", lang)}">${editIconSvg()}</button>
+          <button class="icon-action-btn danger" data-delete-bank-card="${escapeHtml(card.id)}" aria-label="${tr("btn_delete", lang)}">${deleteIconSvg()}</button></div>
       </div>`).join("") : `<p>${tr("cards_empty", lang)}</p>`}
     </section>`;
   }
@@ -1044,7 +1059,7 @@
                     </div>
                     <div style="display:flex;align-items:center;gap:8px;">
                       <strong class="nazanin-num" style="color:var(--income)">+${formatToman(e.amount_toman, lang)}</strong>
-                      <button type="button" class="icon-action-btn danger" data-del-goal-entry="${g.id}:::${e.id}" title="${tr("btn_delete", lang)}">🗑️</button>
+                      <button type="button" class="icon-action-btn danger" data-del-goal-entry="${g.id}:::${e.id}" title="${tr("btn_delete", lang)}" aria-label="${tr("btn_delete", lang)}">${deleteIconSvg()}</button>
                     </div>
                   </div>
                 `
@@ -1068,8 +1083,8 @@
                 </div>
               </div>
               <div class="tx-icon-actions">
-                <button type="button" class="icon-action-btn" data-edit-goal="${g.id}" title="${tr("btn_edit", lang)}">✏️</button>
-                <button type="button" class="icon-action-btn danger" data-del-goal="${g.id}" title="${tr("btn_delete", lang)}">🗑️</button>
+                <button type="button" class="icon-action-btn" data-edit-goal="${g.id}" title="${tr("btn_edit", lang)}" aria-label="${tr("btn_edit", lang)}">${editIconSvg()}</button>
+                <button type="button" class="icon-action-btn danger" data-del-goal="${g.id}" title="${tr("btn_delete", lang)}" aria-label="${tr("btn_delete", lang)}">${deleteIconSvg()}</button>
               </div>
             </div>
 
