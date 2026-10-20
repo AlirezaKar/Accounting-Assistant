@@ -1311,3 +1311,11 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 .copy-icon-img { display:block; width:17px; height:17px; object-fit:contain; }
 [data-theme="dark"] .copy-icon-img { filter:invert(1); }
 [data-theme="light"] .copy-icon-img { filter:none; }
+
+.chip-row-zeros { margin-top:4px; }
+.chip-row-zeros .chip-btn { border-color:rgba(16,185,129,.4); background:var(--income-soft); color:var(--income); }
+@media (max-width:599px) {
+  .app-shell { height:100dvh; min-height:100dvh; padding-bottom:0; overflow:hidden; }
+  .ios-content { min-height:0; }
+  .ios-tabbar { position:relative; inset:auto; width:100%; flex:0 0 auto; }
+}
