@@ -1,4 +1,4 @@
-const CACHE_NAME = "accounting-assistant-ios-v8";
+const CACHE_NAME = "accounting-assistant-ios-v9";
 const ASSETS = [
   "./",
   "./index.html",
@@ -9,7 +9,8 @@ const ASSETS = [
   "./js/secure-storage.js",
   "./js/jalali-picker.js",
   "./js/app.js",
-  "./assets/icon.svg"
+  "./assets/icon.svg",
+  "./assets/copy-icon.png"
 ];
 
 self.addEventListener("install", (event) => {
