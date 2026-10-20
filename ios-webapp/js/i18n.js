@@ -157,7 +157,7 @@ window.AppI18n = (() => {
       cards_empty: "هنوز کارتی ثبت نشده است.",
       card_add: "افزودن کارت",
 
-      app_title: "دستیار حسابداری",
+      app_title: "مدیریت مالی شخصی",
       app_subtitle: "مدیریت مالی شخصی • واحد پول: تومان",
       tab_dashboard: "داشبورد",
       tab_transactions: "تراکنش‌ها",
@@ -733,9 +733,9 @@ window.AppI18n = (() => {
     if (lang === "fa") {
       const wd = weekdaysFa[now.getDay()];
       const mName = JALALI_MONTHS_FA[jm] || String(jm);
-      return toPersianDigits(`📅 امروز: ${wd} ${jd} ${mName} ${jy} (${jalNum}) • میلادی: ${isoNum} • 🕒 ${timeStr}`);
+      return toPersianDigits(`${timeStr}\n${wd} ${jd} ${mName} ${jy} (${jalNum})\n${isoNum}`);
     }
-    return `📅 Today: ${weekdaysEn[now.getDay()]}, ${isoNum} (${jalNum}) • 🕒 ${timeStr}`;
+    return `${timeStr}\n${weekdaysEn[now.getDay()]}, ${jalNum}\n${isoNum}`;
   }
 
   function syncCmsLists(cmsItems) {
