@@ -68,11 +68,11 @@
   }
 
   function editIconSvg() {
-    return '${editIconSvg()}';
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.5V20h3.5L19.8 7.7l-3.5-3.5L4 16.5zM21 6.5a1 1 0 0 0 0-1.4l-2.1-2.1a1 1 0 0 0-1.4 0l-1.7 1.7 3.5 3.5L21 6.5z"/></svg>';
   }
 
   function deleteIconSvg() {
-    return '${deleteIconSvg()}';
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l1 2h4v2H3V5h4l1-2zm-2 6h12l-1 12H7L6 9zm3 2v8h2v-8H9zm4 0v8h2v-8h-2z"/></svg>';
   }
 
   function showSmsSuccess() {
@@ -966,7 +966,7 @@
       <p class="words-preview">${tr("cards_privacy", lang)}</p>
       ${cards.length ? cards.map((card) => `<div class="fx-row-card bank-card-row" data-card-details="${escapeHtml(card.id)}" role="button" tabindex="0">
         <div><strong>${escapeHtml(card[lang === "fa" ? "name_fa" : "name_en"] || card.name_fa)}</strong>
-          <div dir="ltr" class="words-preview">${(card.card_number || card.account_number) ? escapeHtml(formatCardNumber(card.card_number || card.account_number)) : ""}</div>
+          <div dir="ltr" class="words-preview">${card.card_number ? escapeHtml(formatCardNumber(card.card_number)) : escapeHtml(card.account_number || "")}</div>
           <small>${escapeHtml(card.bank_name || "")}</small>${card.balance_rial ? `<div class="words-preview">${lang === "fa" ? "مانده" : "Balance"}: ${formatNumber(card.balance_rial, lang)} ${lang === "fa" ? "ریال" : "Rial"}</div>` : ""}</div>
         <div class="tx-icon-actions"><button class="icon-action-btn" data-edit-bank-card="${escapeHtml(card.id)}" aria-label="${tr("btn_edit", lang)}">${editIconSvg()}</button>
           <button class="icon-action-btn danger" data-delete-bank-card="${escapeHtml(card.id)}" aria-label="${tr("btn_delete", lang)}">${deleteIconSvg()}</button></div>
@@ -993,10 +993,10 @@
   function openBankCardDetails(id, lang) {
     const card = Store.listCmsItems("account").find((item) => item.id === id);
     if (!card) return;
-    const fields = [["card_name", card[lang === "fa" ? "name_fa" : "name_en"] || card.name_fa], ["bank_name", card.bank_name], ["card_holder", card.card_holder], ["card_number", formatCardNumber(card.card_number)], ["iban", card.iban], ["account_number", formatCardNumber(card.account_number)], [lang === "fa" ? "مانده (ریال)" : "Balance (Rial)", card.balance_rial]].filter(([, value]) => value !== undefined && value !== null && value !== "");
+    const fields = [["card_name", card[lang === "fa" ? "name_fa" : "name_en"] || card.name_fa], ["bank_name", card.bank_name], ["card_holder", card.card_holder], ["card_number", formatCardNumber(card.card_number)], ["iban", card.iban], ["account_number", card.account_number], [lang === "fa" ? "مانده (ریال)" : "Balance (Rial)", card.balance_rial]].filter(([, value]) => value !== undefined && value !== null && value !== "");
     const sheet = document.getElementById("txModalSheet");
     document.getElementById("txModalBackdrop").classList.add("open");
-    sheet.innerHTML = `<div class="sheet-handle"></div><h3>${escapeHtml(card[lang === "fa" ? "name_fa" : "name_en"] || card.name_fa || tr("bank_cards", lang))}</h3>${fields.map(([label, value]) => `<div class="fx-row-card"><strong>${tr(label, lang)}</strong><span dir="ltr">${escapeHtml(value)}</span><button type="button" class="icon-action-btn" data-copy-value="${escapeHtml(value)}" aria-label="Copy">📋</button></div>`).join("")}<button class="btn-secondary" id="btnCloseCardDetails">${tr("btn_cancel", lang)}</button>`;
+    sheet.innerHTML = `<div class="sheet-handle"></div><h3>${escapeHtml(card[lang === "fa" ? "name_fa" : "name_en"] || card.name_fa || tr("bank_cards", lang))}</h3>${fields.map(([label, value]) => `<div class="fx-row-card"><strong>${tr(label, lang)}</strong><span dir="ltr">${escapeHtml(value)}</span><button type="button" class="icon-action-btn" data-copy-value="${escapeHtml(value)}" aria-label="Copy"><img class="copy-icon-img" src="./assets/copy-icon.png" alt="" /></button></div>`).join("")}<button class="btn-secondary" id="btnCloseCardDetails">${tr("btn_cancel", lang)}</button>`;
     sheet.querySelectorAll("[data-copy-value]").forEach(button => button.addEventListener("click", async () => { try { await navigator.clipboard.writeText(button.dataset.copyValue); showToast(lang === "fa" ? "کپی شد" : "Copied"); } catch (_) { showToast(lang === "fa" ? "کپی انجام نشد" : "Could not copy"); } }));
     document.getElementById("btnCloseCardDetails").addEventListener("click", closeTransactionModal);
   }
@@ -1446,7 +1446,7 @@
     const updateSmsPreview = () => {
       try {
         const parsed = parseBankSms(smsInput.value);
-        smsPreview.textContent = `${parsed.kind === "income" ? tr("type_income", lang) : tr("type_expense", lang)} • ${formatToman(parsed.amount_toman, lang)} • ${parsed.time} • ${formatCardNumber(parsed.account_number)} • ${formatNumber(parsed.balance_rial, lang)} ${lang === "fa" ? "ریال" : "Rial"}`;
+        smsPreview.textContent = `${parsed.kind === "income" ? tr("type_income", lang) : tr("type_expense", lang)} • ${formatToman(parsed.amount_toman, lang)} • ${parsed.time} • ${parsed.account_number} • ${formatNumber(parsed.balance_rial, lang)} ${lang === "fa" ? "ریال" : "Rial"}`;
       } catch (_) {
         smsPreview.textContent = smsInput.value.trim() ? (lang === "fa" ? "قالب پیامک شناسایی نشد؛ متن کامل را بررسی کنید." : "SMS format not recognized. Check the complete message.") : "";
       }
