@@ -494,10 +494,7 @@
     }
 
     const btnOverviewSmsImport = document.getElementById("btnOverviewSmsImport");
-    if (btnOverviewSmsImport) btnOverviewSmsImport.addEventListener("click", () => {
-      switchTab("settings");
-      setTimeout(() => document.querySelector(".sms-import-card")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
-    });
+    if (btnOverviewSmsImport) btnOverviewSmsImport.addEventListener("click", openSmsImportModal);
 
     const btnDashViewAll = document.getElementById("btnDashViewAll");
     if (btnDashViewAll) {
@@ -1280,18 +1277,6 @@
         </div>
       </div>
 
-      <section class="ios-card sms-import-card">
-        <div class="card-header"><h3 class="card-title">📩 ${lang === "fa" ? "ثبت خودکار از پیامک بانکی" : "Import from bank SMS"}</h3></div>
-        <p class="words-preview">${lang === "fa" ? "متن کامل پیامک را کپی و اینجا جای‌گذاری کنید؛ اطلاعات تراکنش و مانده کارت استخراج می‌شود." : "Copy the complete bank SMS and paste it here to extract transaction and card balance details."}</p>
-        <div class="sms-format-help"><strong>${lang === "fa" ? "فرمت‌های پشتیبانی‌شده" : "Supported format"}</strong><pre>برداشت از: 3101882104609
-مبلغ: 511,000 ريال
-05/07/27_07:08
-موجودي: 102,550,829 ريال</pre><small>${lang === "fa" ? "برای واریز، خط دوم را با «واریز به: شماره‌حساب» یا «وایز به: شماره‌حساب» بنویسید." : "For income, use “واریز به: account number” on line two."}</small></div>
-        <textarea class="ios-input sms-input" id="bankSmsInput" rows="5" placeholder="${lang === "fa" ? "منتظر جای‌گذاری پیامک کامل…" : "Paste the complete SMS here…"}"></textarea>
-        <button type="button" class="btn-secondary sms-paste-button" id="btnPasteBankSms">${lang === "fa" ? "جای‌گذاری از کلیپ‌بورد" : "Paste from clipboard"}</button>
-        <div id="smsImportPreview" class="words-preview" aria-live="polite"></div>
-        <button type="button" class="btn-primary" id="btnImportBankSms">${lang === "fa" ? "تحلیل و ثبت تراکنش" : "Parse and save transaction"}</button>
-      </section>
       <details class="ios-card patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
 
       <!-- 8. Demo Reset / Clear All -->
@@ -1310,32 +1295,6 @@
 
     document.getElementById("btnCustomizeDash").addEventListener("click", openDashboardCustomizeModal);
     bindBankCards(container, lang);
-    const smsInput = document.getElementById("bankSmsInput");
-    const smsPreview = document.getElementById("smsImportPreview");
-    const updateSmsPreview = () => {
-      try { const parsed = parseBankSms(smsInput.value); smsPreview.textContent = `${parsed.kind === "income" ? tr("type_income", lang) : tr("type_expense", lang)} • ${formatToman(parsed.amount_toman, lang)} • ${parsed.time} • ${formatCardNumber(parsed.account_number)} • ${formatNumber(parsed.balance_rial, lang)} ریال`; smsInput.dataset.valid = "true"; }
-      catch (_) { smsInput.dataset.valid = "false"; smsPreview.textContent = smsInput.value.trim() ? (lang === "fa" ? "قالب پیامک شناسایی نشد؛ متن کامل را بررسی کنید." : "SMS format not recognized. Check the complete message.") : ""; }
-    };
-    smsInput.addEventListener("input", updateSmsPreview);
-    smsInput.addEventListener("paste", () => setTimeout(updateSmsPreview, 0));
-    document.getElementById("btnPasteBankSms").addEventListener("click", async () => {
-      try { smsInput.value = await navigator.clipboard.readText(); updateSmsPreview(); }
-      catch (_) { smsInput.focus(); showToast(lang === "fa" ? "دسترسی کلیپ‌بورد ممکن نیست؛ متن را جای‌گذاری کنید." : "Clipboard access unavailable; paste the SMS into the field."); }
-    });
-    document.getElementById("btnImportBankSms").addEventListener("click", async () => {
-      let parsed;
-      try { parsed = parseBankSms(smsInput.value); }
-      catch (_) { alert(lang === "fa" ? "قالب پیامک معتبر نیست." : "Invalid SMS format."); return; }
-      let card = Store.listCmsItems("account").find(item => item.account_number === parsed.account_number);
-      if (!card) {
-        card = Store.saveBankCard({ name_fa: `کارت ${parsed.account_number.slice(-4)}`, name_en: `Card ${parsed.account_number.slice(-4)}`, account_number: parsed.account_number, card_number: "" });
-      }
-      Store.saveBankCard({ ...card, balance_rial: parsed.balance_rial });
-      Store.saveTransaction({ tx_type: parsed.kind === "expense" && parsed.amount_toman < 100 ? "micro" : parsed.kind, amount_toman: parsed.amount_toman, account: card.code, date: parsed.iso_date, title: "", merchant: "", tags: "", notes: `SMS ${parsed.time}`, necessity: "essential" });
-      await Store.flush();
-      showSmsSuccess();
-      renderGoalsAndAnalytics(container);
-    });
 
     // Bind Goal Actions
     document.getElementById("btnCreateNewGoal").addEventListener("click", () => {
@@ -1468,6 +1427,49 @@
         renderGoalsAndAnalytics(container);
       });
     }
+  }
+
+  function openSmsImportModal() {
+    const lang = getLang();
+    const backdrop = document.getElementById("txModalBackdrop");
+    const sheet = document.getElementById("txModalSheet");
+    backdrop.classList.add("open", "sms-dialog-open");
+    sheet.innerHTML = `<div class="sheet-handle"></div>
+      <div class="card-header"><h3 class="card-title">📩 ${lang === "fa" ? "ثبت سریع تراکنش از پیامک" : "Import transaction from SMS"}</h3><button type="button" class="icon-pill-btn" id="btnCloseSmsImport" aria-label="${lang === "fa" ? "بستن" : "Close"}">✕</button></div>
+      <p class="words-preview">${lang === "fa" ? "متن کامل پیامک را جای‌گذاری کنید تا تراکنش و مانده کارت استخراج شود." : "Paste the complete bank SMS to extract the transaction and card balance."}</p>
+      <textarea class="ios-input sms-input" id="bankSmsInput" rows="6" placeholder="${lang === "fa" ? "پیامک کامل را اینجا جای‌گذاری کنید…" : "Paste the complete SMS here…"}"></textarea>
+      <div class="sms-modal-actions"><button type="button" class="btn-secondary sms-paste-button" id="btnPasteBankSms">${lang === "fa" ? "جای‌گذاری از کلیپ‌بورد" : "Paste from clipboard"}</button><button type="button" class="btn-primary" id="btnImportBankSms">${lang === "fa" ? "تحلیل و ثبت تراکنش" : "Parse and save transaction"}</button></div>
+      <div id="smsImportPreview" class="words-preview" aria-live="polite"></div>`;
+    document.getElementById("btnCloseSmsImport").addEventListener("click", closeTransactionModal);
+    const smsInput = document.getElementById("bankSmsInput");
+    const smsPreview = document.getElementById("smsImportPreview");
+    const updateSmsPreview = () => {
+      try {
+        const parsed = parseBankSms(smsInput.value);
+        smsPreview.textContent = `${parsed.kind === "income" ? tr("type_income", lang) : tr("type_expense", lang)} • ${formatToman(parsed.amount_toman, lang)} • ${parsed.time} • ${formatCardNumber(parsed.account_number)} • ${formatNumber(parsed.balance_rial, lang)} ${lang === "fa" ? "ریال" : "Rial"}`;
+      } catch (_) {
+        smsPreview.textContent = smsInput.value.trim() ? (lang === "fa" ? "قالب پیامک شناسایی نشد؛ متن کامل را بررسی کنید." : "SMS format not recognized. Check the complete message.") : "";
+      }
+    };
+    smsInput.addEventListener("input", updateSmsPreview);
+    smsInput.addEventListener("paste", () => setTimeout(updateSmsPreview, 0));
+    document.getElementById("btnPasteBankSms").addEventListener("click", async () => {
+      try { smsInput.value = await navigator.clipboard.readText(); updateSmsPreview(); }
+      catch (_) { smsInput.focus(); showToast(lang === "fa" ? "دسترسی کلیپ‌بورد ممکن نیست؛ متن را جای‌گذاری کنید." : "Clipboard access unavailable; paste the SMS into the field."); }
+    });
+    document.getElementById("btnImportBankSms").addEventListener("click", async () => {
+      let parsed;
+      try { parsed = parseBankSms(smsInput.value); }
+      catch (_) { alert(lang === "fa" ? "قالب پیامک معتبر نیست." : "Invalid SMS format."); return; }
+      let card = Store.listCmsItems("account").find(item => item.account_number === parsed.account_number);
+      if (!card) card = Store.saveBankCard({ name_fa: `کارت ${parsed.account_number.slice(-4)}`, name_en: `Card ${parsed.account_number.slice(-4)}`, account_number: parsed.account_number, card_number: "" });
+      Store.saveBankCard({ ...card, balance_rial: parsed.balance_rial });
+      Store.saveTransaction({ tx_type: parsed.kind === "expense" && parsed.amount_toman < 100 ? "micro" : parsed.kind, amount_toman: parsed.amount_toman, account: card.code, date: parsed.iso_date, title: "", merchant: "", tags: "", notes: `SMS ${parsed.time}`, necessity: "essential" });
+      await Store.flush();
+      closeTransactionModal();
+      showSmsSuccess();
+      renderCurrentTab();
+    });
   }
 
   // --- Modal for Creating / Editing a Budget Goal / Project ---
@@ -1761,7 +1763,7 @@
 
   function closeTransactionModal() {
     window.JalaliPicker.close();
-    document.getElementById("txModalBackdrop").classList.remove("open");
+    document.getElementById("txModalBackdrop").classList.remove("open", "sms-dialog-open");
   }
 
   function renderModalForm(existing, prefillAmount, prefillNotes, lang) {
