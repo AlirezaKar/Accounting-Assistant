@@ -27,7 +27,7 @@ window.JalaliPicker = (() => {
       picker.setAttribute('role','dialog');
       picker.setAttribute('aria-label',I.tr('lbl_date',lang));
       picker.dir=lang==='fa'?'rtl':'ltr';
-      input.insertAdjacentElement('afterend',picker);
+      document.body.appendChild(picker);
       input.setAttribute('aria-expanded','true');
       const close=() => {
         picker.remove(); input.setAttribute('aria-expanded','false');

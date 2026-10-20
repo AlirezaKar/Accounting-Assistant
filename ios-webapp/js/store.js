@@ -614,6 +614,7 @@ window.AppStore = (() => {
       for (const key of ["card_number", "iban", "account_number", "card_holder", "bank_name"]) {
         item[key] = String(data[key] !== undefined ? data[key] : previous[key] || "").trim();
       }
+      item.balance_rial = data.balance_rial !== undefined ? Number(data.balance_rial) : Number(previous.balance_rial || 0);
     }
     if (idx >= 0) {
       state.cms_items[idx] = item;
