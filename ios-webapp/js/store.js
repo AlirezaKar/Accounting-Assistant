@@ -313,7 +313,7 @@ window.AppStore = (() => {
     return {
       settings: {
         language: "fa",
-        theme: "dark",
+        theme: "light",
         font_choice: "vazir_nazanin",
         monthly_budget_toman: 25000000,
         dashboard_goal_id: "all",
@@ -322,6 +322,7 @@ window.AppStore = (() => {
         dash_show_charts: true,
         dash_show_recent: true,
         iphone_frame: true,
+        mask_amounts: false,
         last_rate_update: ""
       },
       cms_items: getDefaultCmsItems(),
@@ -363,7 +364,7 @@ window.AppStore = (() => {
             settings: Object.assign(
               {
                 language: "fa",
-                theme: "dark",
+                theme: "light",
                 font_choice: "vazir_nazanin",
                 monthly_budget_toman: 25000000,
                 dashboard_goal_id: "all",
@@ -372,6 +373,7 @@ window.AppStore = (() => {
                 dash_show_charts: true,
                 dash_show_recent: true,
                 iphone_frame: true,
+                mask_amounts: false,
                 last_rate_update: ""
               },
               parsed.settings || {}

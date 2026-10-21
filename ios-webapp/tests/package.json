@@ -2,7 +2,7 @@
   "name": "accounting-assistant-ui-tests",
   "private": true,
   "scripts": {
-    "test": "node --test *.test.cjs && node ui-smoke.cjs"
+    "test": "node --test *.test.cjs && node ui-smoke.cjs && node nav-sweep.cjs"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.4",

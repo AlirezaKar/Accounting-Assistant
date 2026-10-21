@@ -55,7 +55,51 @@
   }
 
   function getTheme() {
-    return Store.getSettings().theme || "dark";
+    return Store.getSettings().theme || "light";
+  }
+
+  // Privacy mask: when on, amounts render as bullets. Display-only —
+  // stored data, forms and exports are never affected.
+  function getMasked() {
+    return Store.getSettings().mask_amounts === true;
+  }
+
+  function money(amount, lang) {
+    return getMasked() ? "••••••" : formatToman(amount, lang);
+  }
+
+  // Pages that live under the "More" dock item highlight it as active.
+  const DOCK_PARENT = {
+    cms: "more",
+    converter: "more",
+    cards: "more",
+    reports: "more",
+    backup: "more",
+    settings: "more"
+  };
+
+  function lockIconSvg() {
+    return '<svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3H9zm3 3a1.8 1.8 0 0 1 1 3.3V19h-2v-2.7A1.8 1.8 0 0 1 12 13z"/></svg>';
+  }
+
+  function pageHeadHtml({ title, sub = "", backTo = null, actionHtml = "", lang }) {
+    return `
+      <div class="page-head">
+        <div class="page-title-wrap">
+          <h2 class="page-title">${title}</h2>
+          ${sub ? `<div class="page-sub">${sub}</div>` : ""}
+        </div>
+        ${backTo ? `<button type="button" class="icon-btn" data-go-tab="${backTo}" aria-label="${tr("btn_back", lang)}">${lang === "fa" ? "›" : "‹"}</button>` : ""}
+        ${actionHtml}
+      </div>`;
+  }
+
+  function bindGoTabs(scope) {
+    scope.querySelectorAll("[data-go-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        switchTab(btn.getAttribute("data-go-tab"));
+      });
+    });
   }
 
   function showToast(msg) {
@@ -114,7 +158,7 @@
   function applyAppearance() {
     const settings = Store.getSettings();
     const lang = settings.language || "fa";
-    const theme = settings.theme || "dark";
+    const theme = settings.theme || "light";
     const fontChoice = settings.font_choice || "vazir_nazanin";
     const isFrame = settings.iphone_frame !== false;
 
@@ -122,6 +166,11 @@
     document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
     document.documentElement.setAttribute("data-theme", theme);
     document.body.setAttribute("data-font", fontChoice);
+
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute("content", theme === "dark" ? "#101715" : "#f7f6f2");
+    }
 
     if (isFrame) {
       document.body.classList.add("iphone-frame-mode");
@@ -131,8 +180,18 @@
 
     document.getElementById("appTitle").textContent = tr("app_title", lang);
     document.getElementById("appSubtitle").textContent = tr("app_subtitle", lang);
+    const brandMark = document.getElementById("brandMark");
+    if (brandMark) brandMark.textContent = lang === "fa" ? "ح" : "A";
     document.getElementById("btnLangToggle").textContent = lang === "fa" ? "EN" : "فارسی";
-    document.getElementById("btnThemeToggle").textContent = theme === "dark" ? "☀️" : "🌙";
+    document.getElementById("btnThemeToggle").textContent = theme === "dark" ? "☀" : "☾";
+
+    const btnMask = document.getElementById("btnMaskToggle");
+    if (btnMask) {
+      const masked = settings.mask_amounts === true;
+      btnMask.textContent = masked ? "⊙" : "◉";
+      btnMask.setAttribute("aria-pressed", String(masked));
+      btnMask.title = tr("mask_amounts", lang);
+    }
 
     const btnFrame = document.getElementById("btnFrameToggle");
     if (btnFrame) {
@@ -143,7 +202,7 @@
 
     const btnLock = document.getElementById("btnLockNow");
     if (btnLock) {
-      btnLock.style.display = settings.app_pin ? "inline-flex" : "none";
+      btnLock.style.display = settings.app_pin ? "grid" : "none";
     }
 
     const lblLockTitle = document.getElementById("lblLockTitle");
@@ -155,14 +214,13 @@
 
     document.getElementById("lblTabDashboard").textContent = tr("tab_dashboard", lang);
     document.getElementById("lblTabTransactions").textContent = tr("tab_transactions", lang);
-    const lblTabCms = document.getElementById("lblTabCms");
-    if (lblTabCms) lblTabCms.textContent = tr("tab_cms", lang);
-    document.getElementById("lblTabConverter").textContent = tr("tab_converter", lang);
-    document.getElementById("lblTabAnalytics").textContent = tr("tab_goals", lang);
-    const settingsLabel = document.getElementById("lblTabSettings");
-    if (settingsLabel) settingsLabel.textContent = lang === "fa" ? "تنظیمات" : "Settings";
+    document.getElementById("lblTabGoals").textContent = tr("tab_goals", lang);
+    document.getElementById("lblTabMore").textContent = tr("tab_more", lang);
+    const lblTabAdd = document.getElementById("lblTabAdd");
+    if (lblTabAdd) lblTabAdd.textContent = tr("tab_add", lang);
+    const activeDockTab = DOCK_PARENT[currentTab] || currentTab;
     document.querySelectorAll(".tab-item[data-tab]").forEach((btn) => {
-      btn.classList.toggle("active", btn.getAttribute("data-tab") === currentTab);
+      btn.classList.toggle("active", btn.getAttribute("data-tab") === activeDockTab);
     });
   }
 
@@ -182,12 +240,22 @@
       renderDashboard(container);
     } else if (currentTab === "transactions") {
       renderTransactions(container);
+    } else if (currentTab === "goals") {
+      renderGoals(container);
+    } else if (currentTab === "more") {
+      renderMore(container);
     } else if (currentTab === "cms") {
       renderCms(container);
     } else if (currentTab === "converter") {
       renderConverter(container);
-    } else if (currentTab === "analytics" || currentTab === "settings") {
-      renderGoalsAndAnalytics(container);
+    } else if (currentTab === "cards") {
+      renderCards(container);
+    } else if (currentTab === "reports") {
+      renderReports(container);
+    } else if (currentTab === "backup") {
+      renderBackup(container);
+    } else if (currentTab === "settings") {
+      renderSettings(container);
     }
   }
 
@@ -276,7 +344,7 @@
           <div class="tx-right">
             <div class="tx-amount-col">
               <div class="tx-amount ${isInc ? "income" : isMicro ? "micro" : "expense"}">
-                ${sign}${formatToman(tx.amount_toman, lang)}
+                ${sign}${money(tx.amount_toman, lang)}
               </div>
               <div class="tx-date">${dateStr}</div>
             </div>
@@ -291,7 +359,7 @@
         <!-- Expandable Details Drawer when Title is clicked -->
         <div class="tx-more-drawer">
           <div style="color:var(--income);font-weight:700;margin-bottom:8px;">
-            💬 ${tomanToWords(tx.amount_toman, lang)}
+            ${getMasked() ? "••••••" : tomanToWords(tx.amount_toman, lang)}
           </div>
           <div class="tx-detail-grid">
             <div class="tx-detail-row">
@@ -368,15 +436,14 @@
     });
   }
 
-  // --- 1. Dashboard View ---
+  // --- 1. Home (Dashboard) View ---
   function renderDashboard(container) {
     const lang = getLang();
     const settings = Store.getSettings();
     const summary = Store.getSummary();
     const recent = Store.listTransactions().slice(0, 6);
-    const goals = summary.goals || [];
+    const masked = getMasked();
     const selectedGoal = summary.selected_goal;
-    const activeGoalId = summary.dashboard_goal_id || "all";
 
     const goalsTarget = Math.max(summary.active_goal_target || 1, 1);
     const goalsSaved = summary.active_goal_saved || 0;
@@ -389,24 +456,25 @@
     const showRecent = settings.dash_show_recent !== false;
 
     const activeGoalTitle = selectedGoal
-      ? `${selectedGoal.icon || "🎯"} ${escapeHtml(selectedGoal.title)}`
-      : `🎯 ${tr("budget_title", lang)}`;
+      ? `${selectedGoal.icon || "◎"} ${escapeHtml(selectedGoal.title)}`
+      : tr("budget_title", lang);
 
     container.innerHTML = `
-      <!-- Dynamic Date & Quick Controls Banner -->
+      <div class="greeting-row">
+        <div class="page-title-wrap">
+          <h2 class="page-title">${tr("home_greeting", lang)}</h2>
+        </div>
+      </div>
       <div class="dynamic-date-banner">
         <div id="liveDynamicDateBanner" class="nazanin-num overview-date-lines">
           ${getDynamicTodayBanner(lang)}
         </div>
       </div>
-      <button type="button" class="overview-sms-import-btn" id="btnOverviewSmsImport">
-        <span aria-hidden="true">📩</span><span>${lang === "fa" ? "ثبت سریع تراکنش از پیامک" : "Import transaction from SMS"}</span><span aria-hidden="true">→</span>
-      </button>
 
       ${
         showKpis
           ? `
-      <!-- Hero Balance Card -->
+      <!-- Ink Net Balance Hero -->
       <div class="hero-card">
         <div class="hero-top">
           <span>${tr("hero_balance_label", lang)}</span>
@@ -414,21 +482,36 @@
             ${tr("kpi_savings_rate", lang)}: ${formatNumber(summary.savings_rate.toFixed(1), lang, 1)}%
           </span>
         </div>
-        <div class="hero-balance-value">${formatToman(summary.net_balance, lang)}</div>
-        <div class="hero-balance-words">${tomanToWords(summary.net_balance, lang)}</div>
+        <div class="hero-balance-value">${money(summary.net_balance, lang)}</div>
+        <div class="hero-balance-words">${masked ? "" : tomanToWords(summary.net_balance, lang)}</div>
         <div class="hero-stats-grid">
           <div class="hero-stat-box">
-            <span class="hero-stat-label">➕ ${tr("kpi_income", lang)}</span>
-            <span class="hero-stat-val inc">${formatToman(summary.total_income, lang)}</span>
+            <span class="hero-stat-label">↙ ${tr("kpi_income", lang)}</span>
+            <span class="hero-stat-val inc">${money(summary.total_income, lang)}</span>
           </div>
           <div class="hero-stat-box">
-            <span class="hero-stat-label">➖ ${tr("kpi_expense", lang)}</span>
-            <span class="hero-stat-val exp">${formatToman(summary.total_expense, lang)}</span>
+            <span class="hero-stat-label">↗ ${tr("kpi_expense", lang)}</span>
+            <span class="hero-stat-val exp">${money(summary.total_expense, lang)}</span>
           </div>
         </div>
       </div>`
           : ""
       }
+
+      <div class="home-quick-row">
+        <button type="button" class="quick-action" id="btnQuickIncome">
+          <span class="qicon">＋</span>
+          <span><strong>${tr("quick_income", lang)}</strong><small>${tr("quick_income_sub", lang)}</small></span>
+        </button>
+        <button type="button" class="quick-action exp" id="btnQuickExpense">
+          <span class="qicon">−</span>
+          <span><strong>${tr("quick_expense", lang)}</strong><small>${tr("quick_expense_sub", lang)}</small></span>
+        </button>
+      </div>
+
+      <button type="button" class="overview-sms-import-btn" id="btnOverviewSmsImport">
+        <span aria-hidden="true">✉</span><span>${lang === "fa" ? "ثبت سریع تراکنش از پیامک" : "Import transaction from SMS"}</span><span aria-hidden="true">${lang === "fa" ? "←" : "→"}</span>
+      </button>
 
       ${
         showBudget
@@ -437,16 +520,14 @@
       <div class="ios-card">
         <div class="card-header" style="flex-wrap:wrap;gap:8px;">
           <h3 class="card-title">${activeGoalTitle}</h3>
-          <div style="display:flex;gap:6px;align-items:center;">
-            <button class="link-btn" id="btnGoGoals">${tr("tab_goals", lang)} ←</button>
-          </div>
+          <button class="link-btn" id="btnGoGoals">${tr("tab_goals", lang)} ${lang === "fa" ? "←" : "→"}</button>
         </div>
         <div class="progress-track">
           <div class="progress-fill" style="width:${goalsPct}%"></div>
         </div>
         <div class="budget-meta">
-          <span>${tr("budget_spent", lang)} <strong class="nazanin-num">${formatToman(goalsSaved, lang)}</strong> / <strong class="nazanin-num">${formatToman(goalsTarget, lang)}</strong> (${formatNumber(goalsPct, lang)}%)</span>
-          <span>${tr("budget_remaining", lang)} <strong class="nazanin-num">${formatToman(goalsRem, lang)}</strong></span>
+          <span>${tr("budget_spent", lang)} <strong class="nazanin-num">${money(goalsSaved, lang)}</strong> / <strong class="nazanin-num">${money(goalsTarget, lang)}</strong> (${formatNumber(goalsPct, lang)}%)</span>
+          <span>${tr("budget_remaining", lang)} <strong class="nazanin-num">${money(goalsRem, lang)}</strong></span>
         </div>
       </div>`
           : ""
@@ -458,7 +539,7 @@
       <!-- Category Donut Chart Card -->
       <div class="ios-card">
         <div class="card-header">
-          <h3 class="card-title">🍩 ${tr("chart_cat_title", lang)}</h3>
+          <h3 class="card-title">${tr("chart_cat_title", lang)}</h3>
         </div>
         ${buildDonutSvg(summary.by_category, lang)}
       </div>`
@@ -471,14 +552,14 @@
       <!-- Recent Transactions Card -->
       <div class="ios-card">
         <div class="card-header">
-          <h3 class="card-title">🧾 ${tr("recent_tx_title", lang)}</h3>
+          <h3 class="card-title">${tr("recent_tx_title", lang)}</h3>
           <button class="link-btn" id="btnDashViewAll">${tr("view_all", lang)}</button>
         </div>
         <div class="tx-list">
           ${
             recent.length > 0
               ? recent.map((t) => buildTxCardHtml(t, lang, true)).join("")
-              : `<div style="text-align:center;color:var(--text-secondary);padding:16px;">${tr("empty_tx", lang)}</div>`
+              : `<div class="empty-state"><div class="empty-icon">＋</div><p>${tr("empty_tx", lang)}</p></div>`
           }
         </div>
       </div>`
@@ -489,9 +570,16 @@
     const btnGoGoals = document.getElementById("btnGoGoals");
     if (btnGoGoals) {
       btnGoGoals.addEventListener("click", () => {
-        switchTab("analytics");
+        switchTab("goals");
       });
     }
+
+    document.getElementById("btnQuickIncome").addEventListener("click", () => {
+      openTransactionModal("income");
+    });
+    document.getElementById("btnQuickExpense").addEventListener("click", () => {
+      openTransactionModal("expense");
+    });
 
     const btnOverviewSmsImport = document.getElementById("btnOverviewSmsImport");
     if (btnOverviewSmsImport) btnOverviewSmsImport.addEventListener("click", openSmsImportModal);
@@ -622,6 +710,7 @@
     const curColor = editingItem ? editingItem.color || "#10B981" : "#10B981";
 
     container.innerHTML = `
+      ${pageHeadHtml({ title: tr("cms_title", lang), sub: tr("more_cms_sub", lang), backTo: "more", lang })}
       <div class="cms-subnav" role="tablist" aria-label="${tr("cms_title", lang)}">
         ${groups.map((g) => `<button type="button" role="tab" aria-selected="${g === cmsGroupFilter}" class="chip-btn ${g === cmsGroupFilter ? "active" : ""}" data-cms-page="${g}">${getCmsGroupLabel(g, lang)}</button>`).join("")}
       </div>
@@ -724,6 +813,8 @@
       </div>
     `;
 
+    bindGoTabs(container);
+
     document.getElementById("btnResetCmsDefaults").addEventListener("click", () => {
       Store.resetDefaultCmsItems();
       showToast(tr("toast_saved", lang));
@@ -791,9 +882,51 @@
   }
 
   // --- 2. Transactions View ---
+  // Groups an already date-sorted list under day headings, preserving order.
+  function buildTxGroupsHtml(items, lang) {
+    if (!items.length) {
+      return `<div class="ios-card empty-state"><div class="empty-icon">⌕</div><h3>${tr("empty_tx", lang)}</h3></div>`;
+    }
+    const groups = [];
+    const byDay = new Map();
+    for (const tx of items) {
+      const key = tx.iso_date || tx.jalali_date || "";
+      if (!byDay.has(key)) {
+        byDay.set(key, []);
+        groups.push(byDay.get(key));
+      }
+      byDay.get(key).push(tx);
+    }
+    return groups
+      .map((group) => {
+        const first = group[0];
+        const label = formatDateDisplay(first.iso_date, first.jalali_date, lang);
+        return `
+          <div class="day-label"><span>${label}</span><span class="nazanin-num">${formatNumber(group.length, lang)}</span></div>
+          <div class="ios-card tx-group-card"><div class="tx-list">
+            ${group.map((t) => buildTxCardHtml(t, lang)).join("")}
+          </div></div>`;
+      })
+      .join("");
+  }
+
+  // Totals for the currently shown (filtered) rows. Every non-income type
+  // (expense + micro) counts as an expense — same semantics as getSummary().
+  function txShownTotals(items) {
+    let income = 0;
+    let expense = 0;
+    for (const t of items) {
+      const amt = Number(t.amount_toman) || 0;
+      if (t.tx_type === "income") income += amt;
+      else expense += amt;
+    }
+    return { income, expense };
+  }
+
   function renderTransactions(container) {
     const lang = getLang();
     const filtered = Store.listTransactions(txFilters);
+    const totals = txShownTotals(filtered);
 
     const catOptions = [
       `<option value="all">${tr("filter_all_cats", lang)}</option>`,
@@ -812,55 +945,70 @@
     ].join("");
 
     container.innerHTML = `
-      <div class="ios-card">
+      ${pageHeadHtml({
+        title: tr("tab_transactions", lang),
+        sub: tr("tx_page_sub", lang),
+        actionHtml: `<button type="button" class="icon-btn" id="btnTxPageAdd" aria-label="${tr("tab_add", lang)}">＋</button>`,
+        lang
+      })}
+
+      <div class="Search">
+        <span class="search-icon" aria-hidden="true">⌕</span>
         <input
           type="text"
           class="ios-input"
           id="txSearchInput"
           placeholder="${tr("search_placeholder", lang)}"
           value="${escapeHtml(txFilters.search)}"
+          aria-label="${tr("search_placeholder", lang)}"
         />
-        <div class="filter-pills">
-          <button class="pill-btn ${txFilters.tx_type === "all" ? "active" : ""}" data-type-pill="all">
-            ${tr("filter_all", lang)}
-          </button>
-          <button class="pill-btn ${txFilters.tx_type === "expense" ? "active" : ""}" data-type-pill="expense">
-            ➖ ${tr("filter_expense", lang)}
-          </button>
-          <button class="pill-btn ${txFilters.tx_type === "income" ? "active" : ""}" data-type-pill="income">
-            ➕ ${tr("filter_income", lang)}
-          </button>
-          <button class="pill-btn ${txFilters.tx_type === "micro" ? "active" : ""}" data-type-pill="micro">
-            ⚡ ${tr("filter_micro", lang)}
-          </button>
-        </div>
-        <div class="filter-selects-row">
-          <select class="ios-select" id="txCatFilter">${catOptions}</select>
-          <select class="ios-select" id="txAccFilter">${accOptions}</select>
-        </div>
-        <div style="font-size:12px;color:var(--accent);margin-top:10px;font-weight:700;">
-          💡 ${tr("click_title_hint", lang)}
-        </div>
       </div>
 
-      <div class="tx-list" id="txListContainer">
-        ${
-          filtered.length > 0
-            ? filtered.map((t) => buildTxCardHtml(t, lang)).join("")
-            : `<div class="ios-card" style="text-align:center;color:var(--text-secondary);padding:24px;">${tr("empty_tx", lang)}</div>`
-        }
+      <div class="filter-pills">
+        <button class="pill-btn ${txFilters.tx_type === "all" ? "active" : ""}" data-type-pill="all">
+          ${tr("filter_all", lang)}
+        </button>
+        <button class="pill-btn ${txFilters.tx_type === "expense" ? "active" : ""}" data-type-pill="expense">
+          − ${tr("filter_expense", lang)}
+        </button>
+        <button class="pill-btn ${txFilters.tx_type === "income" ? "active" : ""}" data-type-pill="income">
+          + ${tr("filter_income", lang)}
+        </button>
+        <button class="pill-btn ${txFilters.tx_type === "micro" ? "active" : ""}" data-type-pill="micro">
+          ⚡ ${tr("filter_micro", lang)}
+        </button>
+      </div>
+
+      <div class="filter-selects-row">
+        <select class="ios-select" id="txCatFilter">${catOptions}</select>
+        <select class="ios-select" id="txAccFilter">${accOptions}</select>
+      </div>
+
+      <div class="note-text" style="margin:0 2px;">${tr("click_title_hint", lang)}</div>
+
+      <div class="summary-strip">
+        <div class="mini-stat"><span>${tr("shown_income", lang)}</span><strong class="positive nazanin-num" id="txSumIncome">${money(totals.income, lang)}</strong></div>
+        <div class="mini-stat"><span>${tr("shown_expense", lang)}</span><strong class="negative nazanin-num" id="txSumExpense">${money(totals.expense, lang)}</strong></div>
+      </div>
+
+      <div id="txListContainer" style="display:flex;flex-direction:column;">
+        ${buildTxGroupsHtml(filtered, lang)}
       </div>
     `;
+
+    document.getElementById("btnTxPageAdd").addEventListener("click", () => {
+      openTransactionModal("expense");
+    });
 
     const searchEl = document.getElementById("txSearchInput");
     searchEl.addEventListener("input", (e) => {
       txFilters.search = e.target.value;
-      const listEl = document.getElementById("txListContainer");
       const items = Store.listTransactions(txFilters);
-      listEl.innerHTML =
-        items.length > 0
-          ? items.map((t) => buildTxCardHtml(t, lang)).join("")
-          : `<div class="ios-card" style="text-align:center;color:var(--text-secondary);padding:24px;">${tr("empty_tx", lang)}</div>`;
+      const nextTotals = txShownTotals(items);
+      const listEl = document.getElementById("txListContainer");
+      listEl.innerHTML = buildTxGroupsHtml(items, lang);
+      document.getElementById("txSumIncome").textContent = money(nextTotals.income, lang);
+      document.getElementById("txSumExpense").textContent = money(nextTotals.expense, lang);
       bindTxItemButtons(listEl, lang);
     });
 
@@ -889,8 +1037,10 @@
     const lang = getLang();
     const currencies = Store.getCurrencies();
     const settings = Store.getSettings();
-    container.innerHTML = `<section class="ios-card">
-      <div class="card-header"><h3 class="card-title">💱 ${tr("conv_title", lang)}</h3>
+    container.innerHTML = `
+      ${pageHeadHtml({ title: tr("tab_converter", lang), sub: tr("more_converter_sub", lang), backTo: "more", lang })}
+      <section class="ios-card">
+      <div class="card-header"><h3 class="card-title">${tr("conv_title", lang)}</h3>
         <button class="btn-secondary" style="width:auto" id="btnFetchLiveRates">${tr("conv_live_btn", lang)}</button></div>
       <p id="liveRateStatus" class="words-preview">${tr("conv_last_update", lang)} ${escapeHtml(settings.last_rate_update || "—")}</p>
       <div class="form-group"><label class="form-label" for="convFxSelect">${tr("conv_lbl_fx_select", lang)}</label>
@@ -922,6 +1072,7 @@
         showToast(tr(result.ok ? "conv_live_success" : "conv_live_err", lang));
       } finally { if (currentTab === "converter") renderConverter(container); }
     });
+    bindGoTabs(container);
     recalculate();
   }
 
@@ -959,15 +1110,16 @@
   }
 
   function bankCardsHtml(lang) {
+    const masked = getMasked();
     const cards = Store.listCmsItems("account").filter((item) => item.code.startsWith("card") || item.card_number || item.iban || item.account_number);
     return `<section class="ios-card">
-      <div class="card-header"><h3 class="card-title">💳 ${tr("bank_cards", lang)}</h3>
+      <div class="card-header"><h3 class="card-title">${tr("bank_cards", lang)}</h3>
         <button class="btn-secondary" style="width:auto" id="btnAddBankCard">${tr("card_add", lang)}</button></div>
       <p class="words-preview">${tr("cards_privacy", lang)}</p>
       ${cards.length ? cards.map((card) => `<div class="fx-row-card bank-card-row" data-card-details="${escapeHtml(card.id)}" role="button" tabindex="0">
         <div><strong>${escapeHtml(card[lang === "fa" ? "name_fa" : "name_en"] || card.name_fa)}</strong>
           <div dir="ltr" class="words-preview">${card.card_number ? escapeHtml(formatCardNumber(card.card_number)) : escapeHtml(card.account_number || "")}</div>
-          <small>${escapeHtml(card.bank_name || "")}</small>${card.balance_rial ? `<div class="words-preview">${lang === "fa" ? "مانده" : "Balance"}: ${formatNumber(card.balance_rial, lang)} ${lang === "fa" ? "ریال" : "Rial"}</div>` : ""}</div>
+          <small>${escapeHtml(card.bank_name || "")}</small>${card.balance_rial ? `<div class="words-preview">${lang === "fa" ? "مانده" : "Balance"}: ${masked ? "••••••" : formatNumber(card.balance_rial, lang)} ${lang === "fa" ? "ریال" : "Rial"}</div>` : ""}</div>
         <div class="tx-icon-actions"><button class="icon-action-btn" data-edit-bank-card="${escapeHtml(card.id)}" aria-label="${tr("btn_edit", lang)}">${editIconSvg()}</button>
           <button class="icon-action-btn danger" data-delete-bank-card="${escapeHtml(card.id)}" aria-label="${tr("btn_delete", lang)}">${deleteIconSvg()}</button></div>
       </div>`).join("") : `<p>${tr("cards_empty", lang)}</p>`}
@@ -986,7 +1138,7 @@
       if (!confirm(tr("confirm_delete", lang))) return;
       try { Store.deleteCmsItem(button.dataset.deleteBankCard); }
       catch (error) { alert(tr(error.message, lang)); return; }
-      renderGoalsAndAnalytics(container);
+      renderCards(container);
     }));
   }
 
@@ -1027,13 +1179,10 @@
     });
   }
 
-  // --- 4. Goals & Projects Budget Manager + Analytics & Settings View ---
-  function renderGoalsAndAnalytics(container) {
+  // --- 4. Goals (dock tab) ---
+  function renderGoals(container) {
     const lang = getLang();
-    const summary = Store.getSummary();
     const goals = Store.listGoals();
-    const totalExp = Math.max(summary.total_expense, 1);
-    const currentFont = Store.getSettings().font_choice || "vazir_nazanin";
 
     const goalsCardsHtml = goals
       .map((g) => {
@@ -1055,7 +1204,7 @@
                       ${e.notes ? `<div style="font-size:11px;color:var(--text-secondary)">${escapeHtml(e.notes)}</div>` : ""}
                     </div>
                     <div style="display:flex;align-items:center;gap:8px;">
-                      <strong class="nazanin-num" style="color:var(--income)">+${formatToman(e.amount_toman, lang)}</strong>
+                      <strong class="nazanin-num" style="color:var(--income)">+${money(e.amount_toman, lang)}</strong>
                       <button type="button" class="icon-action-btn danger" data-del-goal-entry="${g.id}:::${e.id}" title="${tr("btn_delete", lang)}" aria-label="${tr("btn_delete", lang)}">${deleteIconSvg()}</button>
                     </div>
                   </div>
@@ -1068,39 +1217,42 @@
           <div class="goal-card">
             <div class="goal-header-row">
               <div class="goal-title-group">
-                <div class="goal-icon-badge" style="background:${g.color || "#6366F1"}22;color:${g.color || "#6366F1"}">
-                  ${g.icon || "🎯"}
+                <div class="goal-icon-badge" style="background:${g.color || "#27765b"}22;color:${g.color || "#27765b"}">
+                  ${g.icon || "◎"}
                 </div>
                 <div>
-                  <div style="font-weight:800;font-size:15px;">${escapeHtml(g.title)}</div>
+                  <div style="font-weight:700;font-size:15px;">${escapeHtml(g.title)}</div>
                   <div style="font-size:12px;color:var(--text-secondary);">
-                    ${g.deadline ? `📅 ${escapeHtml(g.deadline)} ` : ""}
+                    ${g.deadline ? `${escapeHtml(g.deadline)} ` : ""}
                     ${g.notes ? `• ${escapeHtml(g.notes)}` : ""}
                   </div>
                 </div>
               </div>
-              <div class="tx-icon-actions">
-                <button type="button" class="icon-action-btn" data-edit-goal="${g.id}" title="${tr("btn_edit", lang)}" aria-label="${tr("btn_edit", lang)}">${editIconSvg()}</button>
-                <button type="button" class="icon-action-btn danger" data-del-goal="${g.id}" title="${tr("btn_delete", lang)}" aria-label="${tr("btn_delete", lang)}">${deleteIconSvg()}</button>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <strong class="nazanin-num" style="color:var(--accent)">${formatNumber(pct, lang)}%</strong>
+                <div class="tx-icon-actions">
+                  <button type="button" class="icon-action-btn" data-edit-goal="${g.id}" title="${tr("btn_edit", lang)}" aria-label="${tr("btn_edit", lang)}">${editIconSvg()}</button>
+                  <button type="button" class="icon-action-btn danger" data-del-goal="${g.id}" title="${tr("btn_delete", lang)}" aria-label="${tr("btn_delete", lang)}">${deleteIconSvg()}</button>
+                </div>
               </div>
             </div>
 
-            <div class="progress-track" style="margin:12px 0 8px;">
+            <div class="progress-track" style="margin:14px 0 8px;">
               <div class="progress-fill" style="width:${pct}%"></div>
             </div>
 
-            <div class="budget-meta nazanin-num" style="margin-bottom:10px;">
-              <span><strong>${formatToman(saved, lang)}</strong> ${tr("goal_progress_of", lang)} <strong>${formatToman(target, lang)}</strong> (${formatNumber(pct, lang)}%)</span>
+            <div class="budget-meta nazanin-num" style="margin-bottom:12px;">
+              <span><strong>${money(saved, lang)}</strong> ${tr("goal_progress_of", lang)} <strong>${money(target, lang)}</strong></span>
               <span>
                 ${
                   rem > 0
-                    ? `${tr("goal_remaining_lbl", lang)} <strong>${formatToman(rem, lang)}</strong>`
+                    ? `${tr("goal_remaining_lbl", lang)} <strong>${money(rem, lang)}</strong>`
                     : `<strong style="color:var(--income)">${tr("goal_completed_lbl", lang)}</strong>`
                 }
               </span>
             </div>
 
-            <button type="button" class="btn-primary" data-add-goal-entry="${g.id}" style="padding:8px 12px;font-size:13px;">
+            <button type="button" class="btn-primary" data-add-goal-entry="${g.id}" style="padding:10px 12px;font-size:13px;">
               ${tr("goal_add_entry_btn", lang)}
             </button>
 
@@ -1115,189 +1267,24 @@
       })
       .join("");
 
-    const catRows = Object.entries(summary.by_category)
-      .sort((a, b) => b[1] - a[1])
-      .map(([catId, amt]) => {
-        const meta = getCategoryMeta(catId);
-        const pct = Math.round((amt / totalExp) * 100);
-        return `
-          <div style="margin-bottom:12px;">
-            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
-              <span>${meta.icon} <strong>${meta[lang]}</strong></span>
-              <span class="nazanin-num">${formatToman(amt, lang)} (${formatNumber(pct, lang)}%)</span>
-            </div>
-            <div class="progress-track" style="height:8px;margin:0;">
-              <div style="height:100%;width:${pct}%;background:${meta.color};border-radius:999px;"></div>
-            </div>
-          </div>
-        `;
-      })
-      .join("");
-
-    const necRows = Object.entries(summary.by_necessity)
-      .map(([necId, amt]) => {
-        const meta = getNecessityMeta(necId);
-        const pct = summary.total_expense > 0 ? Math.round((amt / totalExp) * 100) : 0;
-        return `
-          <div class="fx-row-card" style="margin-bottom:8px;">
-            <span><strong style="color:${meta.color}">${meta[lang]}</strong></span>
-            <span class="nazanin-num"><strong>${formatToman(amt, lang)}</strong> (${formatNumber(pct, lang)}%)</span>
-          </div>
-        `;
-      })
-      .join("");
-
-    const accRows = Object.entries(summary.by_account)
-      .map(([accId, st]) => {
-        const meta = getAccountMeta(accId);
-        return `
-          <div class="fx-row-card" style="margin-bottom:8px;">
-            <div>
-              <div class="fx-name">${meta.icon} ${meta[lang]}</div>
-              <div class="fx-rate-sub nazanin-num">
-                +${formatNumber(st.income, lang)} | -${formatNumber(st.expense, lang)}
-              </div>
-            </div>
-            <div class="fx-equiv-val" style="color:${st.balance >= 0 ? "var(--income)" : "var(--expense)"}">
-              ${formatToman(st.balance, lang)}
-            </div>
-          </div>
-        `;
-      })
-      .join("");
-
     container.innerHTML = `
-      <!-- 1. Goals & Projects Budget Section -->
-      <div class="ios-card">
-        <div class="card-header">
-          <h3 class="card-title">${tr("goals_header", lang)}</h3>
-        </div>
-        <p style="font-size:12.5px;color:var(--text-secondary);margin-top:0;margin-bottom:12px;">
-          ${tr("goals_subtitle", lang)}
-        </p>
-        <button class="btn-primary" id="btnCreateNewGoal" style="margin-bottom:16px;">
-          ${tr("btn_new_goal", lang)}
-        </button>
-
-        <div id="goalsListContainer">
-          ${goalsCardsHtml}
-        </div>
+      ${pageHeadHtml({
+        title: tr("tab_goals", lang),
+        sub: tr("goals_page_sub", lang),
+        actionHtml: `<button type="button" class="icon-btn" id="btnCreateNewGoalTop" aria-label="${tr("btn_new_goal", lang)}">＋</button>`,
+        lang
+      })}
+      <p class="note-text" style="margin:0 2px;">${tr("goals_subtitle", lang)}</p>
+      <div id="goalsListContainer" style="display:flex;flex-direction:column;gap:14px;">
+        ${goalsCardsHtml || `<div class="ios-card empty-state"><div class="empty-icon">◎</div><h3>${tr("goals_header", lang)}</h3><p>${tr("goal_no_entries", lang)}</p></div>`}
       </div>
-
-      <div class="ios-card"><button class="btn-secondary" id="btnCustomizeDash">${tr("dash_customize_btn", lang)}</button></div>
-
-      <!-- 2. Persian Font Selector (Vazir / B Nazanin) -->
-      <div class="ios-card">
-        <div class="card-header">
-          <h3 class="card-title">${tr("font_selector_title", lang)}</h3>
-        </div>
-        <div class="filter-pills" style="margin:0;">
-          <button class="pill-btn ${currentFont === "vazir_nazanin" ? "active" : ""}" data-font-choice="vazir_nazanin">
-            ${tr("font_vazir_nazanin", lang)}
-          </button>
-          <button class="pill-btn ${currentFont === "b_nazanin" ? "active" : ""}" data-font-choice="b_nazanin">
-            ${tr("font_b_nazanin", lang)}
-          </button>
-          <button class="pill-btn ${currentFont === "vazir" ? "active" : ""}" data-font-choice="vazir">
-            ${tr("font_vazir", lang)}
-          </button>
-        </div>
-      </div>
-
-      <!-- 3. Category Breakdown -->
-      <div class="ios-card">
-        <div class="card-header">
-          <h3 class="card-title">📊 ${tr("analytics_by_cat", lang)}</h3>
-        </div>
-        ${catRows || `<div style="color:var(--text-secondary)">${tr("empty_tx", lang)}</div>`}
-      </div>
-
-      <!-- 4. Essential vs Optional Breakdown -->
-      <div class="ios-card">
-        <div class="card-header">
-          <h3 class="card-title">⚖️ ${tr("analytics_by_nec", lang)}</h3>
-        </div>
-        ${necRows}
-      </div>
-
-      <!-- 5. Account / Card Balances -->
-      <div class="ios-card">
-        <div class="card-header">
-          <h3 class="card-title">💳 ${tr("analytics_by_acc", lang)}</h3>
-        </div>
-        ${accRows}
-      </div>
-
-      ${bankCardsHtml(lang)}
-
-      <!-- 6. Cross-Device Backup, Dynamic Date Update & Sync (iPhone <-> Windows Desktop) -->
-      <div class="ios-card">
-        <div class="card-header">
-          <h3 class="card-title">🔄 ${tr("settings_sync_title", lang)}</h3>
-        </div>
-        <p style="font-size:12.5px;color:var(--text-secondary);margin-top:0;">
-          ${tr("settings_sync_desc", lang)}
-        </p>
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          <button class="btn-primary" id="btnUpdateDataSettings" style="background:linear-gradient(135deg,#059669,#10b981);">
-            ${tr("btn_update_data", lang)}
-          </button>
-          <button class="btn-primary" id="btnExportJson">${tr("btn_export_json", lang)}</button>
-          <button class="btn-secondary" id="btnImportJsonTrigger">${tr("btn_import_json", lang)}</button>
-          <input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none;" />
-          <button class="btn-secondary" id="btnExportCsv">${tr("btn_export_csv", lang)}</button>
-        </div>
-      </div>
-
-      <!-- 7. Security / App PIN Passcode Lock -->
-      <div class="ios-card">
-        <div class="card-header">
-          <h3 class="card-title">${tr("security_title", lang)}</h3>
-        </div>
-        <p style="font-size:12.5px;color:var(--text-secondary);margin-top:0;">
-          ${tr("security_desc", lang)}
-        </p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <input
-            type="password"
-            inputmode="numeric"
-            class="ios-input"
-            style="flex:1;min-width:150px;"
-            id="pinSetupInput"
-            placeholder="${tr("pin_placeholder", lang)}"
-          />
-          <button class="btn-primary" style="width:auto;white-space:nowrap;" id="btnSavePin">
-            ${tr("btn_set_pin", lang)}
-          </button>
-          ${
-            Store.getSettings().app_pin
-              ? `<button class="btn-secondary" style="width:auto;white-space:nowrap;color:var(--expense);" id="btnRemovePin">${tr("btn_remove_pin", lang)}</button>`
-              : ""
-          }
-        </div>
-      </div>
-
-      <details class="ios-card patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
-
-      <!-- 8. Demo Reset / Clear All -->
-      <div class="ios-card">
-        <div class="quick-actions-row" style="margin:0;">
-          <button class="btn-secondary" id="btnResetDemo">${tr("btn_reset_demo", lang)}</button>
-          <button class="btn-secondary" style="color:var(--expense);" id="btnClearAll">${tr("btn_clear_all", lang)}</button>
-        </div>
-      </div>
+      <button class="btn-primary" id="btnCreateNewGoal">${tr("btn_new_goal", lang)}</button>
     `;
 
-    const pageCards = [...container.children].filter((node) => node.classList.contains("ios-card"));
-    pageCards.forEach((card, index) => {
-      card.hidden = currentTab === "analytics" ? index > 0 : index === 0;
-    });
-
-    document.getElementById("btnCustomizeDash").addEventListener("click", openDashboardCustomizeModal);
-    bindBankCards(container, lang);
-
-    // Bind Goal Actions
     document.getElementById("btnCreateNewGoal").addEventListener("click", () => {
+      openGoalModal(null);
+    });
+    document.getElementById("btnCreateNewGoalTop").addEventListener("click", () => {
       openGoalModal(null);
     });
 
@@ -1313,7 +1300,7 @@
         if (window.confirm(tr("confirm_delete", lang))) {
           Store.deleteGoal(gid);
           showToast(tr("toast_deleted", lang));
-          renderGoalsAndAnalytics(container);
+          renderGoals(container);
         }
       });
     });
@@ -1329,23 +1316,149 @@
         const [gid, eid] = btn.getAttribute("data-del-goal-entry").split(":::");
         Store.deleteGoalEntry(gid, eid);
         showToast(tr("toast_deleted", lang));
-        renderGoalsAndAnalytics(container);
+        renderGoals(container);
       });
     });
+  }
 
-    // Font selector pills
-    container.querySelectorAll("[data-font-choice]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        Store.updateSetting("font_choice", btn.getAttribute("data-font-choice"));
-        applyAppearance();
-        renderGoalsAndAnalytics(container);
-      });
-    });
+  // --- 5. Spending Reports (More sub-page) ---
+  function renderReports(container) {
+    const lang = getLang();
+    const summary = Store.getSummary();
+    const masked = getMasked();
+    const totalExp = Math.max(summary.total_expense, 1);
+
+    const catRows = Object.entries(summary.by_category)
+      .sort((a, b) => b[1] - a[1])
+      .map(([catId, amt]) => {
+        const meta = getCategoryMeta(catId);
+        const pct = Math.round((amt / totalExp) * 100);
+        return `
+          <div style="margin-bottom:13px;">
+            <div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;margin-bottom:7px;">
+              <span>${meta.icon} <strong>${meta[lang]}</strong></span>
+              <span class="nazanin-num" style="font-weight:650;">${money(amt, lang)} (${formatNumber(pct, lang)}%)</span>
+            </div>
+            <div class="progress-track" style="margin:0;">
+              <div style="height:100%;width:${pct}%;background:${meta.color};border-radius:999px;"></div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    const necRows = Object.entries(summary.by_necessity)
+      .map(([necId, amt]) => {
+        const meta = getNecessityMeta(necId);
+        const pct = summary.total_expense > 0 ? Math.round((amt / totalExp) * 100) : 0;
+        return `
+          <div class="fx-row-card">
+            <span><strong style="color:${meta.color}">${meta[lang]}</strong></span>
+            <span class="nazanin-num"><strong>${money(amt, lang)}</strong> (${formatNumber(pct, lang)}%)</span>
+          </div>
+        `;
+      })
+      .join("");
+
+    const accRows = Object.entries(summary.by_account)
+      .map(([accId, st]) => {
+        const meta = getAccountMeta(accId);
+        return `
+          <div class="fx-row-card">
+            <div>
+              <div class="fx-name">${meta.icon} ${escapeHtml(meta[lang])}</div>
+              <div class="fx-rate-sub nazanin-num">
+                ${masked ? "••••••" : `+${formatNumber(st.income, lang)} | -${formatNumber(st.expense, lang)}`}
+              </div>
+            </div>
+            <div class="fx-equiv-val" style="color:${st.balance >= 0 ? "var(--income)" : "var(--expense)"}">
+              ${money(st.balance, lang)}
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    container.innerHTML = `
+      ${pageHeadHtml({ title: tr("reports_title", lang), sub: tr("reports_subtitle", lang), backTo: "more", lang })}
+
+      <div class="ios-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("analytics_by_cat", lang)}</h3>
+        </div>
+        ${catRows || `<div style="color:var(--text-secondary)">${tr("empty_tx", lang)}</div>`}
+      </div>
+
+      <div class="ios-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("analytics_by_nec", lang)}</h3>
+        </div>
+        ${necRows}
+      </div>
+
+      <div class="ios-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("analytics_by_acc", lang)}</h3>
+        </div>
+        ${accRows}
+      </div>
+    `;
+
+    bindGoTabs(container);
+  }
+
+  // --- 6. Bank Cards (More sub-page) ---
+  function renderCards(container) {
+    const lang = getLang();
+    container.innerHTML = `
+      ${pageHeadHtml({ title: tr("bank_cards", lang), sub: tr("cards_page_sub", lang), backTo: "more", lang })}
+      ${bankCardsHtml(lang)}
+    `;
+    bindGoTabs(container);
+    bindBankCards(container, lang);
+  }
+
+  // --- 7. Backup & Data (More sub-page) ---
+  function renderBackup(container) {
+    const lang = getLang();
+    container.innerHTML = `
+      ${pageHeadHtml({ title: tr("backup_title", lang), sub: tr("backup_subtitle", lang), backTo: "more", lang })}
+
+      <div class="ios-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("settings_sync_title", lang)}</h3>
+        </div>
+        <p style="font-size:12.5px;color:var(--text-secondary);margin-top:0;">
+          ${tr("settings_sync_desc", lang)}
+        </p>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button class="btn-secondary" id="btnUpdateDataSettings">
+            ${tr("btn_update_data", lang)}
+          </button>
+          <button class="btn-primary" id="btnExportJson">${tr("btn_export_json", lang)}</button>
+          <button class="btn-secondary" id="btnImportJsonTrigger">${tr("btn_import_json", lang)}</button>
+          <input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none;" />
+          <button class="btn-secondary" id="btnExportCsv">${tr("btn_export_csv", lang)}</button>
+        </div>
+      </div>
+
+      <div class="ios-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("data_danger_title", lang)}</h3>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button class="btn-secondary" id="btnResetDemo">${tr("btn_reset_demo", lang)}</button>
+          <button class="btn-danger-soft" id="btnClearAll">${tr("btn_clear_all", lang)}</button>
+        </div>
+      </div>
+    `;
+
+    bindGoTabs(container);
 
     document.getElementById("btnUpdateDataSettings").addEventListener("click", () => {
       Store.updateAndSyncAllData();
       showToast(tr("toast_data_updated", lang));
-      renderGoalsAndAnalytics(container);
+      renderBackup(container);
     });
 
     document.getElementById("btnExportJson").addEventListener("click", async () => {
@@ -1376,7 +1489,7 @@
           Store.importJsonBackup(clear);
           await Store.flush();
           showToast(tr("toast_saved", lang));
-          renderGoalsAndAnalytics(container);
+          renderBackup(container);
         } catch (err) {
           alert("Invalid JSON backup file: " + err.message);
         }
@@ -1393,14 +1506,117 @@
     document.getElementById("btnResetDemo").addEventListener("click", () => {
       Store.resetDemoData();
       showToast(tr("toast_saved", lang));
-      renderGoalsAndAnalytics(container);
+      renderBackup(container);
     });
 
     document.getElementById("btnClearAll").addEventListener("click", () => {
       if (window.confirm(tr("confirm_delete", lang))) {
         Store.clearAllData();
-        renderGoalsAndAnalytics(container);
+        renderBackup(container);
       }
+    });
+  }
+
+  // --- 8. Settings (More sub-page) ---
+  function renderSettings(container) {
+    const lang = getLang();
+    const settings = Store.getSettings();
+    const currentFont = settings.font_choice || "vazir_nazanin";
+    const isDark = (settings.theme || "light") === "dark";
+    const masked = settings.mask_amounts === true;
+
+    container.innerHTML = `
+      ${pageHeadHtml({ title: tr("page_settings_title", lang), sub: tr("page_settings_sub", lang), backTo: "more", lang })}
+
+      <div class="ios-card">
+        <div class="section-label">${tr("appearance_title", lang)}</div>
+        <div class="setting-row">
+          <span class="setting-icon">◐</span>
+          <span class="setting-info"><strong>${tr("dark_theme", lang)}</strong><small>${tr("dark_theme_sub", lang)}</small></span>
+          <button type="button" class="switch ${isDark ? "on" : ""}" id="switchTheme" role="switch" aria-checked="${isDark}" aria-label="${tr("dark_theme", lang)}"></button>
+        </div>
+        <div class="setting-row">
+          <span class="setting-icon">◉</span>
+          <span class="setting-info"><strong>${tr("mask_amounts", lang)}</strong><small>${tr("mask_amounts_sub", lang)}</small></span>
+          <button type="button" class="switch ${masked ? "on" : ""}" id="switchMask" role="switch" aria-checked="${masked}" aria-label="${tr("mask_amounts", lang)}"></button>
+        </div>
+      </div>
+
+      <div class="ios-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("font_selector_title", lang)}</h3>
+        </div>
+        <div class="filter-pills" style="margin:0;">
+          <button class="pill-btn ${currentFont === "vazir_nazanin" ? "active" : ""}" data-font-choice="vazir_nazanin">
+            ${tr("font_vazir_nazanin", lang)}
+          </button>
+          <button class="pill-btn ${currentFont === "b_nazanin" ? "active" : ""}" data-font-choice="b_nazanin">
+            ${tr("font_b_nazanin", lang)}
+          </button>
+          <button class="pill-btn ${currentFont === "vazir" ? "active" : ""}" data-font-choice="vazir">
+            ${tr("font_vazir", lang)}
+          </button>
+        </div>
+      </div>
+
+      <div class="ios-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("dash_customize_title", lang)}</h3>
+        </div>
+        <button class="btn-secondary" id="btnCustomizeDash">${tr("dash_customize_btn", lang)}</button>
+      </div>
+
+      <div class="ios-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("security_title", lang)}</h3>
+        </div>
+        <p style="font-size:12.5px;color:var(--text-secondary);margin-top:0;">
+          ${tr("security_desc", lang)}
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input
+            type="password"
+            inputmode="numeric"
+            class="ios-input"
+            style="flex:1;min-width:150px;"
+            id="pinSetupInput"
+            placeholder="${tr("pin_placeholder", lang)}"
+          />
+          <button class="btn-primary" style="width:auto;white-space:nowrap;" id="btnSavePin">
+            ${tr("btn_set_pin", lang)}
+          </button>
+          ${
+            Store.getSettings().app_pin
+              ? `<button class="btn-secondary" style="width:auto;white-space:nowrap;color:var(--expense);" id="btnRemovePin">${tr("btn_remove_pin", lang)}</button>`
+              : ""
+          }
+        </div>
+      </div>
+
+      <details class="ios-card patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
+    `;
+
+    bindGoTabs(container);
+    document.getElementById("btnCustomizeDash").addEventListener("click", openDashboardCustomizeModal);
+
+    document.getElementById("switchTheme").addEventListener("click", () => {
+      Store.updateSetting("theme", getTheme() === "dark" ? "light" : "dark");
+      applyAppearance();
+      renderSettings(container);
+    });
+
+    document.getElementById("switchMask").addEventListener("click", () => {
+      Store.updateSetting("mask_amounts", !getMasked());
+      applyAppearance();
+      renderSettings(container);
+    });
+
+    container.querySelectorAll("[data-font-choice]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        Store.updateSetting("font_choice", btn.getAttribute("data-font-choice"));
+        applyAppearance();
+        renderSettings(container);
+      });
     });
 
     const btnSavePin = document.getElementById("btnSavePin");
@@ -1414,7 +1630,7 @@
         Store.updateSetting("app_pin", rawPin);
         showToast(tr("toast_saved", lang));
         applyAppearance();
-        renderGoalsAndAnalytics(container);
+        renderSettings(container);
       });
     }
 
@@ -1424,9 +1640,49 @@
         Store.updateSetting("app_pin", "");
         showToast(tr("toast_saved", lang));
         applyAppearance();
-        renderGoalsAndAnalytics(container);
+        renderSettings(container);
       });
     }
+  }
+
+  // --- 9. More hub (dock tab) ---
+  function renderMore(container) {
+    const lang = getLang();
+    const rows = [
+      ["cms", "▤", tr("cms_title", lang), tr("more_cms_sub", lang)],
+      ["converter", "⇄", tr("tab_converter", lang), tr("more_converter_sub", lang)],
+      ["cards", "▣", tr("bank_cards", lang), tr("more_cards_sub", lang)],
+      ["reports", "▦", tr("reports_title", lang), tr("more_reports_sub", lang)],
+      ["backup", "⇅", tr("backup_title", lang), tr("more_backup_sub", lang)],
+      ["settings", "⚙", tr("page_settings_title", lang), tr("more_settings_sub", lang)]
+    ];
+
+    container.innerHTML = `
+      ${pageHeadHtml({ title: tr("more_title", lang), sub: tr("more_subtitle", lang), lang })}
+      <div class="ios-card">
+        ${rows
+          .map(
+            ([tab, icon, title, sub]) => `
+          <button type="button" class="setting-row" data-go-tab="${tab}">
+            <span class="setting-icon">${icon}</span>
+            <span class="setting-info"><strong>${title}</strong><small>${sub}</small></span>
+            <span class="chev">‹</span>
+          </button>`
+          )
+          .join("")}
+      </div>
+      <div class="ios-card more-note-card">
+        <div style="display:flex;gap:12px;align-items:flex-start">
+          <span class="setting-icon" style="background:var(--bg-card)">${lockIconSvg()}</span>
+          <div>
+            <h3 class="card-title">${tr("privacy_local_title", lang)}</h3>
+            <p class="note-text" style="color:var(--text-primary);margin:4px 0 0">${tr("privacy_local_desc", lang)}</p>
+          </div>
+        </div>
+      </div>
+    `;
+
+    bindGoTabs(container);
   }
 
   function openSmsImportModal() {
@@ -1435,7 +1691,7 @@
     const sheet = document.getElementById("txModalSheet");
     backdrop.classList.add("open", "sms-dialog-open");
     sheet.innerHTML = `<div class="sheet-handle"></div>
-      <div class="card-header"><h3 class="card-title">📩 ${lang === "fa" ? "ثبت سریع تراکنش از پیامک" : "Import transaction from SMS"}</h3><button type="button" class="icon-pill-btn" id="btnCloseSmsImport" aria-label="${lang === "fa" ? "بستن" : "Close"}">✕</button></div>
+      <div class="card-header"><h3 class="card-title">${lang === "fa" ? "ثبت سریع تراکنش از پیامک" : "Import transaction from SMS"}</h3><button type="button" class="icon-pill-btn" id="btnCloseSmsImport" aria-label="${lang === "fa" ? "بستن" : "Close"}">✕</button></div>
       <p class="words-preview">${lang === "fa" ? "متن کامل پیامک را جای‌گذاری کنید تا تراکنش و مانده کارت استخراج شود." : "Paste the complete bank SMS to extract the transaction and card balance."}</p>
       <textarea class="ios-input sms-input" id="bankSmsInput" rows="6" placeholder="${lang === "fa" ? "پیامک کامل را اینجا جای‌گذاری کنید…" : "Paste the complete SMS here…"}"></textarea>
       <div class="sms-modal-actions"><button type="button" class="btn-secondary sms-paste-button" id="btnPasteBankSms">${lang === "fa" ? "جای‌گذاری از کلیپ‌بورد" : "Paste from clipboard"}</button><button type="button" class="btn-primary" id="btnImportBankSms">${lang === "fa" ? "تحلیل و ثبت تراکنش" : "Parse and save transaction"}</button></div>
@@ -1811,34 +2067,20 @@
       <!-- Segmented Type Switcher -->
       <div class="segmented-control">
         <button type="button" class="seg-btn expense ${txType === "expense" ? "active" : ""}" id="segExpense">
-          ➖ ${tr("type_expense", lang)}
+          − ${tr("type_expense", lang)}
         </button>
         <button type="button" class="seg-btn income ${txType === "income" ? "active" : ""}" id="segIncome">
-          ➕ ${tr("type_income", lang)}
+          + ${tr("type_income", lang)}
         </button>
         <button type="button" class="seg-btn micro ${txType === "micro" ? "active" : ""}" id="segMicro">
           ⚡ ${tr("type_micro", lang)}
         </button>
       </div>
-      ${txType === "micro" ? `<div class="micro-hint">💡 ${tr("micro_hint", lang)}</div>` : ""}
+      ${txType === "micro" ? `<div class="micro-hint">${tr("micro_hint", lang)}</div>` : ""}
 
       <div class="form-group">
-        <label class="form-label">${tr("lbl_title", lang)}</label>
-        <input
-          type="text"
-          class="ios-input"
-          id="fTitle"
-          list="cmsQuickTitlesList"
-          placeholder="${tr("ph_title", lang)}"
-          value="${escapeHtml(existing ? existing.title : "")}"
-        />
-        <datalist id="cmsQuickTitlesList">
-          ${CUSTOM_TITLES.map((qt) => `<option value="${escapeHtml(qt[lang] || qt.fa)}"></option>`).join("")}
-        </datalist>
-      </div>
-
-      <div class="form-group">
-        <label class="form-label">${tr("lbl_amount", lang)}</label>
+        <div class="amount-entry">
+          <label class="form-label" for="fAmount">${tr("lbl_amount", lang)}</label>
         <input
           type="text"
           class="ios-input nazanin-num"
@@ -1846,6 +2088,10 @@
           placeholder="${tr("ph_amount", lang)}"
           value="${initAmount !== "" ? Number(initAmount).toLocaleString("en-US") : ""}"
         />
+          <div class="words-preview" id="fAmountWords">
+          ${initAmount ? tomanToWords(initAmount, lang) : ""}
+        </div>
+        </div>
         <div class="chip-row">
           ${
             txType === "micro"
@@ -1864,9 +2110,21 @@
           <button type="button" class="chip-btn" data-f-multiply="1000" title="${lang === "fa" ? "افزودن سه صفر" : "Append three zeros"}">${tr("amount_x1000", lang)}</button>
           <button type="button" class="chip-btn" data-f-multiply="1000000" title="${lang === "fa" ? "افزودن شش صفر" : "Append six zeros"}">${tr("amount_x1000000", lang)}</button>
         </div>
-        <div class="words-preview" id="fAmountWords">
-          ${initAmount ? tomanToWords(initAmount, lang) : ""}
-        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">${tr("lbl_title", lang)}</label>
+        <input
+          type="text"
+          class="ios-input"
+          id="fTitle"
+          list="cmsQuickTitlesList"
+          placeholder="${tr("ph_title", lang)}"
+          value="${escapeHtml(existing ? existing.title : "")}"
+        />
+        <datalist id="cmsQuickTitlesList">
+          ${CUSTOM_TITLES.map((qt) => `<option value="${escapeHtml(qt[lang] || qt.fa)}"></option>`).join("")}
+        </datalist>
       </div>
 
       <div class="filter-selects-row form-group">
@@ -2075,6 +2333,15 @@
       applyAppearance();
       renderCurrentTab();
     });
+
+    const btnMaskToggle = document.getElementById("btnMaskToggle");
+    if (btnMaskToggle) {
+      btnMaskToggle.addEventListener("click", () => {
+        Store.updateSetting("mask_amounts", !getMasked());
+        applyAppearance();
+        renderCurrentTab();
+      });
+    }
 
     const btnFrame = document.getElementById("btnFrameToggle");
     if (btnFrame) {

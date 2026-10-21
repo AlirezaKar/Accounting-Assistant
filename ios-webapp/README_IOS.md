@@ -3,16 +3,18 @@
 A standalone **iOS Progressive Web App (PWA)** designed specifically for **iPhone Safari** & **iOS Home Screen** installation, located in its own separate folder (`ios-webapp/`).
 
 ## ✨ Key Features
-- **Native-Feeling iOS UI/UX**:
-  - Frosted glass bottom tab bar, floating `+` quick-add button, slide-up iOS bottom sheets, Dynamic Island & Safe Area Inset support, and smooth touch interactions.
+- **Native-Feeling iOS UI/UX (v2 flat redesign)**:
+  - Calm flat design with a five-item bottom dock — `خانه` Home, `تراکنش‌ها` Transactions, raised `＋` quick-add, `اهداف` Goals, `بیشتر` More. CMS, currency converter, bank cards, spending reports, backup/data and Settings are grouped as sub-pages under **More**.
+  - Ink balance hero, Home quick actions (add income/expense), day-grouped transactions with shown-total summary, slide-up iOS bottom sheets, Dynamic Island & Safe Area Inset support, and smooth touch interactions.
+  - **Hide amounts**: the eye button in the top bar (or More → Settings) masks every amount on screen. Display-only — stored data and backups are unaffected.
 - **Toman-First Accounting (`تومان`)**:
   - Live **Persian/English words preview (`حروفی`)** in Toman only.
   - Additive chips (`+ هزار`, `+ میلیون`, `+100k`, `+500k`, `+1M`).
 - **Persian (RTL `فارسی`) & English (LTR) + Dark / Light Mode**:
-  - Defaults to Persian with Shamsi (Jalali) calendar (`۱۴۰۵/۰۷/۲۳`), switchable to English and Light/Dark themes with 1 tap in the top bar.
+  - Defaults to Persian with Shamsi (Jalali) calendar (`۱۴۰۵/۰۷/۲۳`), switchable to English with 1 tap in the top bar. New installs start in the light theme; the dark theme is one tap away and every existing install keeps its saved theme.
 - **Currency → Toman Converter**: One amount and selected currency, API-only refresh, and numeric/words output. No manual rates or record-as-transaction action.
 - **Jalali Date Picker**: Day calendar → all 12 months → six-year grid, with arrows and Today.
-- **Settings Customization**: Overview section/budget configuration lives in Settings, not in the Overview.
+- **Settings Customization**: Home section/budget configuration lives in More → Settings, not on the Home page.
 - **Encrypted Offline Storage**: AES-256-GCM app state in localStorage, with a non-extractable device key in IndexedDB. Password-protected JSON backups transfer to/from Windows; legacy plaintext imports remain supported. See [security and recovery notes](../README.md#-storage-migration--recovery).
 
 ---
