@@ -163,7 +163,9 @@ textarea:focus-visible {
 @media (min-width: 600px) {
   body.iphone-frame-mode {
     background: var(--bg-page);
+    height: 100dvh;
     min-height: 100vh;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -175,7 +177,8 @@ textarea:focus-visible {
     width: 430px;
     max-width: 100%;
     height: 880px;
-    max-height: calc(100vh - 64px);
+    max-height: calc(100vh - 112px);
+    max-height: calc(100dvh - 112px);
     background-color: var(--bg-app);
     border-radius: 44px;
     border: 8px solid #26332d;
@@ -386,6 +389,7 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 /* Scrollable Main View Container */
 .ios-content {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   padding: 4px 18px 18px;
@@ -393,6 +397,20 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.ios-content::after {
+  content: "";
+  flex: 0 0 auto;
+  height: 0;
+}
+
+/* Where the dock overlays the content (desktop frame: absolute dock),
+   reserve space so the last items can scroll fully above it. */
+@media (min-width: 600px) {
+  body.iphone-frame-mode .ios-content::after {
+    height: 84px;
+  }
 }
 
 .ios-content > * {
