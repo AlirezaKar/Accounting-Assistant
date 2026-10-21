@@ -28,7 +28,7 @@ Accounting-Assistant/
     ├── manifest.json                # Web App Manifest for "Add to Home Screen"
     ├── sw.js                        # Offline Service Worker
     ├── server.py                    # Local HTTP server (0.0.0.0:8080) for Wi-Fi / preview
-    ├── css/styles.css               # iOS Dark/Light glassmorphic design & sheet modals
+    ├── css/styles.css               # iOS calm flat light/dark design, dock & sheet modals
     ├── js/i18n.js                   # Bilingual FA/EN dictionary, Jalali dates & Toman words
     ├── js/store.js                  # Offline persistence & compatible JSON/CSV backup engine
     └── js/app.js                    # Interactive UI controller
@@ -57,7 +57,7 @@ Accounting-Assistant/
 - **💳 Multiple Bank Cards**: In Settings, add/edit cards with a name, bank, holder, card number, Iranian Sheba/IBAN, and account number. Saved cards are selectable for transactions; their labels show only the last four card digits. Existing transactions keep their account links when a card is renamed, and referenced cards cannot be deleted.
   - No PIN, CVV2, or expiry fields. Local storage is encrypted, and the UI exports password-protected JSON backups compatible across both platforms.
 - **📅 Layered Jalali Calendar**: Open a transaction's date field for the full month calendar. Tap the heading for all 12 months, then again for a six-year grid. Arrows navigate at the current layer; Today remains available.
-- **⚙️ Read-Only Overview**: Dashboard configuration and budget assignment are available from Settings → سفارشی‌سازی, leaving the Overview focused on data.
+- **⚙️ Read-Only Overview**: Dashboard configuration and budget assignment are available from Settings → سفارشی‌سازی (on iPhone: More → Settings), leaving the Overview focused on data.
 - **💱 Currency → Toman Converter**:
   - One amount box and currency selector, with the selected unit rate, Toman result, and words preview.
   - API-only refresh; no manual rate controls or “record as transaction” action.

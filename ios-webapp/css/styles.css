@@ -1,7 +1,8 @@
 /* ==========================================================================
    Accounting Assistant — iOS / iPhone Web App (PWA) Stylesheet
-   Typography: Vazir & B Nazanin for Persian, clean scrollable pages,
-   compact icon buttons, click-title expandable transaction rows & Goals cards.
+   UI v2: calm flat redesign — warm paper background, ink-green balance
+   hero, hairline list rows and a 5-item bottom dock (Home | Transactions
+   | + Add | Goals | More). Typography: Vazir & B Nazanin for Persian.
    ========================================================================== */
 
 @import url("https://cdn.jsdelivr.net/gh/rastikerdar/vazir-font@v30.1.0/dist/font-face.css");
@@ -27,55 +28,70 @@
   font-display: swap;
 }
 
+/* --- Design tokens (light-first) --- */
 :root,
-[data-theme="dark"] {
-  --bg-page: #060b16;
-  --bg-page-top: #1e1b4b;
-  --bg-app: #0b1120;
-  --bg-card: #151f32;
-  --bg-card-elevated: #1e293b;
-  --bg-banner: rgba(30, 58, 138, 0.35);
-  --bg-input: #0f172a;
-  --bg-glass: rgba(15, 23, 42, 0.88);
-  --border-color: rgba(148, 163, 184, 0.18);
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --accent: #6366f1;
-  --accent-hover: #4f46e5;
-  --accent-soft: rgba(99, 102, 241, 0.16);
-  --income: #10b981;
-  --income-soft: rgba(16, 185, 129, 0.16);
-  --expense: #f43f5e;
-  --expense-soft: rgba(244, 63, 94, 0.16);
-  --warning: #f59e0b;
-  --shadow-card: 0 10px 26px -6px rgba(0, 0, 0, 0.45);
+[data-theme="light"] {
+  --bg-page: #e9ebe5;
+  --bg-page-top: #e9ebe5;
+  --bg-app: #f7f6f2;
+  --bg-card: #ffffff;
+  --bg-card-elevated: #f0f1eb;
+  --bg-banner: #f0f1eb;
+  --bg-input: #ffffff;
+  --bg-glass: rgba(255, 255, 255, 0.92);
+  --border-color: #e7e8e1;
+  --text-primary: #172b27;
+  --text-secondary: #777f79;
+  --text-muted: #9aa39d;
+  --accent: #27765b;
+  --accent-hover: #1f6249;
+  --accent-soft: #dcefe4;
+  --on-accent: #ffffff;
+  --income: #27765b;
+  --income-soft: #dcefe4;
+  --expense: #b85f53;
+  --expense-soft: #f8e8e5;
+  --warning: #b67a35;
+  --warning-soft: #f5e8d5;
+  --blue: #657fa5;
+  --hero-bg: #172b27;
+  --hero-text: #ffffff;
+  --hero-sub: rgba(255, 255, 255, 0.72);
+  --hero-line: rgba(255, 255, 255, 0.17);
+  --hero-inc: #b5e8c7;
+  --hero-exp: #ffc0b5;
+  --shadow-card: 0 8px 30px rgba(23, 43, 39, 0.06);
+  --radius: 20px;
   --font-main: "Vazir", "Vazirmatn", "B Nazanin", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-numbers: "B Nazanin", "Vazir", "Vazirmatn", sans-serif;
 }
 
-[data-theme="light"] {
-  --bg-page: #e2e8f0;
-  --bg-page-top: #dbeafe;
-  --bg-app: #f1f5f9;
-  --bg-card: #ffffff;
-  --bg-card-elevated: #f8fafc;
-  --bg-banner: #eef2ff;
-  --bg-input: #f8fafc;
-  --bg-glass: rgba(255, 255, 255, 0.9);
-  --border-color: rgba(15, 23, 42, 0.12);
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #94a3b8;
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-soft: rgba(79, 70, 229, 0.12);
-  --income: #059669;
-  --income-soft: rgba(5, 150, 105, 0.12);
-  --expense: #e11d48;
-  --expense-soft: rgba(225, 29, 72, 0.12);
-  --warning: #d97706;
-  --shadow-card: 0 8px 22px -6px rgba(15, 23, 42, 0.08);
+[data-theme="dark"] {
+  --bg-page: #0b100e;
+  --bg-page-top: #131b17;
+  --bg-app: #101715;
+  --bg-card: #18211e;
+  --bg-card-elevated: #222d29;
+  --bg-banner: #222d29;
+  --bg-input: #18211e;
+  --bg-glass: rgba(24, 33, 30, 0.92);
+  --border-color: #2c3a34;
+  --text-primary: #edf4ef;
+  --text-secondary: #a1b0a8;
+  --text-muted: #7e8f87;
+  --accent: #7bc6a1;
+  --accent-hover: #93d4b6;
+  --accent-soft: #203c30;
+  --on-accent: #10201a;
+  --income: #7bc6a1;
+  --income-soft: #203c30;
+  --expense: #f09c90;
+  --expense-soft: #402a28;
+  --warning: #e5b16d;
+  --warning-soft: #3a2f1f;
+  --blue: #a0b7dc;
+  --hero-bg: #22362d;
+  --shadow-card: 0 8px 30px rgba(0, 0, 0, 0.16);
 }
 
 body[data-font="b_nazanin"] {
@@ -109,6 +125,26 @@ body {
   font-size: 14.5px;
   line-height: 1.6;
   overscroll-behavior-y: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 2px;
 }
 
 /* Numbers & Currency Amounts use B Nazanin + Vazir */
@@ -120,12 +156,13 @@ body {
 .rate-input,
 .nazanin-num {
   font-family: var(--font-numbers);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Desktop Preview Wrapper vs Native Phone Viewport */
 @media (min-width: 600px) {
   body.iphone-frame-mode {
-    background: radial-gradient(circle at top, var(--bg-page-top) 0%, var(--bg-page) 70%);
+    background: var(--bg-page);
     min-height: 100vh;
     display: flex;
     flex-direction: column;
@@ -141,8 +178,8 @@ body {
     max-height: calc(100vh - 64px);
     background-color: var(--bg-app);
     border-radius: 44px;
-    border: 8px solid #273244;
-    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65), 0 0 0 2px rgba(255, 255, 255, 0.08);
+    border: 8px solid #26332d;
+    box-shadow: 0 20px 80px rgba(23, 43, 39, 0.18), 0 0 0 2px rgba(255, 255, 255, 0.08);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -168,10 +205,21 @@ body {
     display: none !important;
   }
   .app-shell {
-    min-height: 100vh;
+    height: 100dvh;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
-    padding-bottom: calc(92px + env(safe-area-inset-bottom, 12px));
+    padding-bottom: 0;
+    overflow: hidden;
+  }
+  .ios-content {
+    min-height: 0;
+  }
+  .ios-tabbar {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    flex: 0 0 auto;
   }
 }
 
@@ -224,16 +272,13 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   }
 }
 
-/* iOS Top Navigation Header */
+/* Top Bar */
 .ios-header {
   position: sticky;
   top: 0;
   z-index: 30;
-  background: var(--bg-glass);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border-bottom: 1px solid var(--border-color);
-  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+  background: var(--bg-app);
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 20px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -249,16 +294,17 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 }
 
 .brand-logo {
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  background: linear-gradient(135deg, #4f46e5, #10b981);
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--text-primary);
+  color: var(--bg-app);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 19px;
+  font-size: 20px;
+  font-weight: 800;
   flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
 }
 
 .brand-titles {
@@ -267,16 +313,18 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 
 .brand-titles h1 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 800;
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.3px;
+  line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .brand-titles p {
-  margin: 0;
-  font-size: 11.5px;
+  margin: 3px 0 0;
+  font-size: 11px;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -290,8 +338,36 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   flex-shrink: 0;
 }
 
+/* Round icon button (top bar, page heads) */
+.icon-btn {
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.icon-btn:active {
+  transform: scale(0.95);
+}
+
+.icon-btn.lang-btn {
+  font-size: 11px;
+  font-weight: 800;
+  width: auto;
+  min-width: 42px;
+  padding: 0 8px;
+  border-radius: 999px;
+}
+
 .icon-pill-btn {
-  background: var(--bg-card-elevated);
+  background: var(--bg-card);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
   border-radius: 10px;
@@ -300,33 +376,109 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.12s ease, background 0.15s ease;
+  transition: transform 0.12s ease;
 }
 
 .icon-pill-btn:active {
   transform: scale(0.95);
 }
 
-/* Scrollable Main View Container — Spacious & Never Cramped */
+/* Scrollable Main View Container */
 .ios-content {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 16px 16px 115px;
+  padding: 4px 18px 18px;
   -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
-/* Hero Net Balance Card */
-.hero-card {
-  background: linear-gradient(135deg, #312e81 0%, #4f46e5 52%, #059669 100%);
-  color: #ffffff;
-  border-radius: 22px;
-  padding: 20px 18px 18px;
-  box-shadow: 0 14px 32px -8px rgba(79, 70, 229, 0.5);
+.ios-content > * {
+  animation: appear 0.18s ease;
+}
+
+@keyframes appear {
+  from { opacity: 0.45; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Page heads (title rows on dock & More sub-pages) */
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 2px 2px;
   flex-shrink: 0;
+}
+
+.page-title-wrap {
+  min-width: 0;
+}
+
+.page-title {
+  font-size: 23px;
+  line-height: 1.25;
+  letter-spacing: -0.5px;
+  margin: 0;
+  font-weight: 760;
+}
+
+.page-sub {
+  color: var(--text-secondary);
+  font-size: 12px;
+  margin-top: 5px;
+}
+
+.greeting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 6px 2px 0;
+  flex-shrink: 0;
+}
+
+.greeting-row .page-title {
+  font-size: 23px;
+}
+
+.note-text {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+
+/* Ink Net Balance Hero */
+.hero-card {
+  background: var(--hero-bg);
+  color: var(--hero-text);
+  border: 1px solid var(--hero-bg);
+  border-radius: var(--radius);
+  padding: 20px;
+  overflow: hidden;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.hero-card::after {
+  content: "";
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 50%;
+  top: -95px;
+  inset-inline-end: -45px;
+  box-shadow: 0 0 0 24px rgba(255, 255, 255, 0.025), 0 0 0 48px rgba(255, 255, 255, 0.02);
+  pointer-events: none;
+}
+
+.hero-card > * {
+  position: relative;
+  z-index: 1;
 }
 
 .hero-top {
@@ -334,13 +486,14 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 13px;
-  opacity: 0.94;
+  font-size: 12px;
+  color: var(--hero-sub);
   flex-wrap: wrap;
 }
 
 .hero-savings-badge {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--hero-text);
   padding: 3px 11px;
   border-radius: 999px;
   font-size: 12px;
@@ -348,25 +501,27 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 }
 
 .hero-balance-value {
-  font-size: 28px;
-  font-weight: 800;
-  margin: 8px 0 4px;
+  font-size: 32px;
+  letter-spacing: -1px;
+  font-weight: 780;
+  line-height: 1.25;
+  margin: 9px 0 2px;
 }
 
 .hero-balance-words {
-  font-size: 12.5px;
-  opacity: 0.92;
-  margin-bottom: 14px;
-  line-height: 1.5;
+  font-size: 12px;
+  color: var(--hero-sub);
+  margin-bottom: 4px;
+  line-height: 1.6;
 }
 
 .hero-stats-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  background: rgba(15, 23, 42, 0.34);
-  border-radius: 15px;
-  padding: 12px 14px;
+  gap: 12px;
+  border-top: 1px solid var(--hero-line);
+  margin-top: 16px;
+  padding-top: 14px;
 }
 
 .hero-stat-box {
@@ -376,67 +531,115 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 }
 
 .hero-stat-label {
-  font-size: 11.5px;
-  opacity: 0.88;
+  font-size: 11px;
+  color: var(--hero-sub);
 }
 
 .hero-stat-val {
-  font-size: 15.5px;
-  font-weight: 800;
-  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 700;
+  margin-top: 5px;
 }
 
 .hero-stat-val.inc {
-  color: #6ee7b7;
+  color: var(--hero-inc);
 }
 
 .hero-stat-val.exp {
-  color: #fda4af;
+  color: var(--hero-exp);
 }
 
-/* Quick Action Row */
-.quick-actions-row {
+/* Home quick-action cards (Add Income / Add Expense) */
+.home-quick-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   flex-shrink: 0;
 }
 
+.quick-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 13px;
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.quick-action:active {
+  transform: scale(0.98);
+}
+
+.quick-action .qicon {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 13px;
+  background: var(--income-soft);
+  color: var(--income);
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.quick-action.exp .qicon {
+  background: var(--expense-soft);
+  color: var(--expense);
+}
+
+.quick-action strong {
+  display: block;
+  font-size: 13px;
+}
+
+.quick-action small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+/* Modal save/cancel rows (kept name from v1 templates) */
+.quick-actions-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  flex-shrink: 0;
+  margin-top: 12px;
+}
+
 .btn-quick {
-  border: none;
-  border-radius: 15px;
-  padding: 12px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 12px;
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 700;
-  color: #ffffff;
+  background: var(--bg-card);
+  color: var(--text-primary);
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  box-shadow: var(--shadow-card);
-  transition: transform 0.12s ease;
-}
-
-.btn-quick:active {
-  transform: scale(0.97);
 }
 
 .btn-quick.expense {
-  background: linear-gradient(135deg, #e11d48, #f43f5e);
+  color: var(--expense);
 }
 
 .btn-quick.income {
-  background: linear-gradient(135deg, #059669, #10b981);
+  color: var(--income);
 }
 
 /* Cards */
 .ios-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 20px;
-  padding: 18px 16px;
+  border-radius: var(--radius);
+  padding: 16px;
   box-shadow: var(--shadow-card);
   flex-shrink: 0;
 }
@@ -451,7 +654,7 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 
 .card-title {
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 720;
   margin: 0;
 }
 
@@ -460,17 +663,25 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   border: none;
   color: var(--accent);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  padding: 2px 4px;
+  padding: 6px;
+  white-space: nowrap;
+}
+
+.section-label {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  margin: 0 4px 8px;
 }
 
 /* Progress Bar */
 .progress-track {
   width: 100%;
-  height: 12px;
-  background: var(--bg-input);
+  height: 7px;
+  background: var(--bg-card-elevated);
   border-radius: 999px;
   overflow: hidden;
   margin: 10px 0;
@@ -479,18 +690,18 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 .progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent), var(--income));
+  background: var(--accent);
   transition: width 0.35s ease;
 }
 
 .progress-fill.danger {
-  background: linear-gradient(90deg, var(--warning), var(--expense));
+  background: var(--expense);
 }
 
 .budget-meta {
   display: flex;
   justify-content: space-between;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--text-secondary);
   flex-wrap: wrap;
   gap: 6px;
@@ -539,26 +750,28 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   display: inline-block;
 }
 
-/* Transaction List Items — Spacious, Compact Icon Actions & Clickable Title */
+/* Transaction list rows — flat hairline rows inside one card */
 .tx-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 
 .tx-item {
-  background: var(--bg-card-elevated);
-  border: 1px solid var(--border-color);
-  border-radius: 16px;
-  padding: 14px 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
   gap: 8px;
-  transition: border-color 0.15s ease;
+  min-width: 0;
 }
 
-.tx-item.expanded {
-  border-color: var(--accent);
+.tx-item:first-child {
+  padding-top: 0;
+}
+
+.tx-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
 }
 
 .tx-main-row {
@@ -577,14 +790,14 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 }
 
 .tx-cat-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 13px;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
-  flex-shrink: 0;
+  font-size: 19px;
 }
 
 .tx-info {
@@ -599,37 +812,44 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   margin: 0 0 3px;
   color: var(--text-primary);
   font-family: inherit;
-  font-weight: 800;
-  font-size: 14.5px;
+  font-weight: 680;
+  font-size: 13.5px;
   text-align: start;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   line-height: 1.4;
+  max-width: 100%;
 }
 
-.tx-title-btn:hover {
-  color: var(--accent);
+.tx-title-btn > span:first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tx-expand-chevron {
-  font-size: 11px;
+  font-size: 10px;
   color: var(--accent);
   background: var(--accent-soft);
   padding: 1px 6px;
   border-radius: 6px;
+  flex-shrink: 0;
 }
 
 .tx-sub {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tx-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
@@ -638,8 +858,9 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 }
 
 .tx-amount {
-  font-weight: 800;
-  font-size: 15.5px;
+  font-weight: 730;
+  font-size: 13.5px;
+  white-space: nowrap;
 }
 
 .tx-amount.income {
@@ -651,7 +872,7 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 }
 
 .tx-date {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--text-secondary);
 }
 
@@ -666,7 +887,7 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  background: var(--bg-input);
+  background: var(--bg-card-elevated);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
   display: inline-flex;
@@ -675,26 +896,25 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   font-size: 14px;
   cursor: pointer;
   padding: 0;
-  transition: transform 0.12s ease, border-color 0.12s ease;
 }
 
-.icon-action-btn:hover {
-  border-color: var(--accent);
+.icon-action-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  display: block;
 }
 
-.icon-action-btn.danger:hover {
-  border-color: var(--expense);
-  background: var(--expense-soft);
+.icon-action-btn.danger {
+  color: var(--expense);
 }
 
-/* Expandable "Show More" Details Drawer (Opened by clicking Title) */
+/* Expandable details drawer (click transaction title) */
 .tx-more-drawer {
   display: none;
-  margin-top: 6px;
   padding: 12px 13px;
-  background: var(--bg-input);
+  background: var(--bg-card-elevated);
   border-radius: 12px;
-  border: 1px solid var(--border-color);
   font-size: 12.5px;
   line-height: 1.7;
 }
@@ -730,13 +950,116 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   color: var(--text-primary);
 }
 
-/* Goals & Projects Cards */
-.goal-card {
-  background: var(--bg-card-elevated);
+/* Search, filters, summary strip & day groups */
+.Search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 18px;
+  padding: 4px 13px;
+  border-radius: 14px;
+  flex-shrink: 0;
+}
+
+.Search .search-icon {
+  color: var(--text-secondary);
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.Search .ios-input {
+  border: 0;
+  background: transparent;
+  padding: 10px 0;
+}
+
+.Search .ios-input:focus {
+  outline: none;
+}
+
+.Search:focus-within {
+  border-color: var(--accent);
+}
+
+.summary-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.mini-stat {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 13px;
+}
+
+.mini-stat span {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.mini-stat strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-stat strong.positive {
+  color: var(--income);
+}
+
+.mini-stat strong.negative {
+  color: var(--expense);
+}
+
+.day-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--text-secondary);
+  font-size: 11px;
+  margin: 14px 2px 9px;
+  flex-shrink: 0;
+}
+
+.day-label:first-child {
+  margin-top: 0;
+}
+
+.tx-group-card {
+  margin-bottom: 0;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 34px 16px;
+  color: var(--text-secondary);
+}
+
+.empty-state .empty-icon {
+  font-size: 34px;
+  margin-bottom: 10px;
+}
+
+.empty-state h3 {
+  color: var(--text-primary);
+  font-size: 15px;
+  margin: 0 0 4px;
+}
+
+/* Goals cards */
+.goal-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
   padding: 16px;
-  margin-bottom: 14px;
+  box-shadow: var(--shadow-card);
+  flex-shrink: 0;
 }
 
 .goal-header-row {
@@ -749,17 +1072,18 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 .goal-title-group {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  min-width: 0;
 }
 
 .goal-icon-badge {
-  width: 44px;
-  height: 44px;
-  border-radius: 13px;
+  width: 45px;
+  height: 45px;
+  border-radius: 15px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 22px;
+  font-size: 20px;
   flex-shrink: 0;
 }
 
@@ -774,14 +1098,16 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 7px 10px;
-  background: var(--bg-input);
-  border-radius: 10px;
-  margin-top: 6px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-color);
   font-size: 12.5px;
 }
 
-/* Inputs, Selects & Segmented Controls */
+.goal-entry-item:last-child {
+  border-bottom: 0;
+}
+
+/* Inputs, selects, pills & segmented control */
 .ios-input,
 .ios-select,
 .ios-textarea {
@@ -789,8 +1115,8 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   background: var(--bg-input);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 10px 12px;
+  border-radius: 13px;
+  padding: 13px 14px;
   font-family: inherit;
   font-size: 14px;
   outline: none;
@@ -805,27 +1131,34 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 .filter-pills {
   display: flex;
   gap: 7px;
-  margin: 10px 0;
+  margin: 2px 0;
   overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+
+.filter-pills::-webkit-scrollbar {
+  display: none;
 }
 
 .pill-btn {
-  background: var(--bg-input);
+  flex: 0 0 auto;
+  background: var(--bg-card);
   color: var(--text-secondary);
   border: 1px solid var(--border-color);
   border-radius: 999px;
-  padding: 6px 14px;
+  padding: 8px 12px;
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .pill-btn.active {
-  background: var(--accent);
-  color: #ffffff;
-  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: transparent;
 }
 
 .filter-selects-row {
@@ -840,7 +1173,7 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   }
 }
 
-/* Toman Words Preview & Multiplier Chips */
+/* Toman words preview & additive chips */
 .words-preview {
   font-size: 12.5px;
   font-weight: 700;
@@ -857,39 +1190,62 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 }
 
 .chip-btn {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border: 1px solid rgba(99, 102, 241, 0.3);
-  border-radius: 9px;
-  padding: 5px 11px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  padding: 6px 12px;
   font-family: inherit;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }
 
-/* Currency Converter Grid */
+.chip-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: transparent;
+}
+
+.chip-row-zeros {
+  margin-top: 4px;
+}
+
+.chip-row-zeros .chip-btn {
+  background: var(--income-soft);
+  color: var(--income);
+  border-color: transparent;
+}
+
+/* Flat list rows (reports, CMS items, bank cards, card details) */
 .fx-grid {
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
 .fx-row-card {
-  background: var(--bg-card-elevated);
-  border: 1px solid var(--border-color);
-  border-radius: 14px;
-  padding: 12px 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-color);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
+.fx-row-card:first-child {
+  padding-top: 0;
+}
+
+.fx-row-card:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
 .fx-left {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 
 .fx-flag {
@@ -934,34 +1290,331 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   text-align: center;
 }
 
-/* Primary Buttons */
+.bank-card-row {
+  cursor: pointer;
+}
+
+/* More hub & settings rows */
+.setting-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: start;
+}
+
+.setting-row:first-child {
+  padding-top: 0;
+}
+
+.setting-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.setting-icon {
+  width: 39px;
+  height: 39px;
+  flex: 0 0 39px;
+  border-radius: 13px;
+  background: var(--bg-card-elevated);
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+}
+
+.setting-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.setting-info strong {
+  display: block;
+  font-size: 13px;
+}
+
+.setting-info small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 11px;
+  margin-top: 3px;
+}
+
+.chev {
+  color: var(--text-secondary);
+  font-size: 19px;
+  flex-shrink: 0;
+}
+
+html[dir="ltr"] .chev {
+  transform: scaleX(-1);
+}
+
+.more-note-card {
+  background: var(--accent-soft);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* iOS-style switch (RTL-aware knob travels toward inline-end) */
+.switch {
+  width: 42px;
+  height: 25px;
+  flex: 0 0 42px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--border-color);
+  padding: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  cursor: pointer;
+}
+
+.switch::after {
+  content: "";
+  width: 19px;
+  height: 19px;
+  background: #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.18s;
+}
+
+.switch.on {
+  background: var(--accent);
+}
+
+html[dir="rtl"] .switch.on::after {
+  transform: translateX(-17px);
+}
+
+html[dir="ltr"] .switch.on::after {
+  transform: translateX(17px);
+}
+
+/* Primary buttons */
 .btn-primary {
   width: 100%;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   border: none;
-  border-radius: 13px;
-  padding: 11px 16px;
+  border-radius: 14px;
+  padding: 14px 16px;
   font-family: inherit;
   font-size: 13.5px;
-  font-weight: 700;
+  font-weight: 750;
   cursor: pointer;
+}
+
+.btn-primary:active {
+  background: var(--accent-hover);
+}
+
+.btn-primary:disabled {
+  opacity: 0.55;
+  cursor: wait;
 }
 
 .btn-secondary {
   width: 100%;
   background: var(--bg-card-elevated);
   color: var(--text-primary);
-  border: 1px solid var(--border-color);
-  border-radius: 13px;
-  padding: 10px 14px;
+  border: none;
+  border-radius: 14px;
+  padding: 13px 14px;
   font-family: inherit;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 750;
   cursor: pointer;
 }
 
-/* iOS Bottom Tab Bar */
+.btn-danger-soft {
+  width: 100%;
+  background: var(--expense-soft);
+  color: var(--expense);
+  border: none;
+  border-radius: 14px;
+  padding: 13px 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+/* Dynamic Jalali date banner (slim flat bar) */
+.dynamic-date-banner {
+  background: var(--bg-banner);
+  border-radius: 12px;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.overview-date-lines {
+  display: block;
+  width: 100%;
+  margin: 0 auto;
+  white-space: pre-line;
+  direction: ltr;
+  text-align: center;
+  font-weight: 700;
+  font-size: clamp(10px, 3.4vw, 13px);
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+/* SMS import shortcut & dialog */
+.overview-sms-import-btn {
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  color: var(--text-primary);
+  font: 800 14px/1.3 var(--font-main);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.overview-sms-import-btn:active {
+  transform: scale(0.985);
+}
+
+.overview-sms-import-btn span:first-child {
+  font-size: 19px;
+  color: var(--accent);
+}
+
+.modal-backdrop.sms-dialog-open {
+  align-items: center;
+  padding: 18px;
+  background: rgba(8, 17, 14, 0.6);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.sms-dialog-open .ios-sheet {
+  width: min(100%, 520px);
+  max-height: min(84dvh, 720px);
+  border-radius: 24px;
+  padding: 18px;
+  animation: smsDialogIn 0.2s ease-out;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+}
+
+.sms-modal-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.sms-modal-actions > button {
+  flex: 1;
+  min-height: 48px;
+  margin: 0;
+  font-weight: 800;
+}
+
+.sms-input {
+  min-height: 140px;
+  resize: vertical;
+  direction: rtl;
+}
+
+.sms-paste-button {
+  margin: 8px 0;
+}
+
+.sms-format-help {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-card-elevated);
+}
+
+.sms-format-help pre {
+  white-space: pre-wrap;
+  direction: rtl;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.8;
+  margin: 8px 0;
+}
+
+@keyframes smsDialogIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 420px) {
+  .sms-dialog-open .ios-sheet { padding: 16px 14px; }
+  .sms-modal-actions { flex-direction: column; }
+}
+
+.sms-success-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 17, 14, 0.66);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+
+.sms-success-overlay.visible {
+  opacity: 1;
+}
+
+.sms-success-check svg {
+  width: 140px;
+  height: 140px;
+  overflow: visible;
+}
+
+.sms-success-check circle,
+.sms-success-check path {
+  fill: none;
+  stroke: #7bc6a1;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sms-success-check circle {
+  stroke-dasharray: 214;
+  stroke-dashoffset: 214;
+  animation: sms-check-draw 0.6s ease forwards;
+}
+
+.sms-success-check path {
+  stroke-dasharray: 55;
+  stroke-dashoffset: 55;
+  animation: sms-check-draw 0.35s 0.45s ease forwards;
+}
+
+@keyframes sms-check-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* Bottom dock: Home | Transactions | + Add | Goals | More */
 .ios-tabbar {
   position: fixed;
   bottom: 0;
@@ -972,22 +1625,10 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-top: 1px solid var(--border-color);
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 6px));
+  padding: 9px 8px calc(9px + env(safe-area-inset-bottom, 6px));
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr);
-  align-items: center;
-}
-
-.dynamic-date-banner {
-  background: var(--bg-banner);
-  border: 1px solid var(--accent);
-  border-radius: 16px;
-  padding: 12px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: end;
 }
 
 @media (min-width: 600px) {
@@ -999,19 +1640,6 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   }
 }
 
-.tab-group {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  align-items: center;
-  min-width: 0;
-}
-
-.tab-add {
-  display: flex;
-  justify-content: center;
-}
-
 .tab-item {
   background: none;
   border: none;
@@ -1020,16 +1648,19 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 4px 2px;
+  gap: 3px;
+  padding: 3px 2px;
+  min-height: 48px;
+  min-width: 0;
   font-family: inherit;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: clamp(9px, 2.7vw, 10.5px);
+  line-height: 1.2;
   cursor: pointer;
 }
 
 .tab-item .tab-icon {
-  font-size: 19px;
+  font-size: 21px;
+  line-height: 1.2;
 }
 
 .tab-item.active {
@@ -1037,30 +1668,53 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   font-weight: 800;
 }
 
+.tab-item span:last-child {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Center raised add action (raised rounded-square + label under it) */
 .tab-fab {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #4f46e5, #10b981);
-  color: #ffffff;
+  background: none;
   border: none;
-  font-size: 24px;
-  font-weight: 800;
+  color: var(--text-secondary);
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  margin: -14px auto 0;
-  box-shadow: 0 8px 20px rgba(79, 70, 229, 0.5);
+  gap: 3px;
+  padding: 3px 2px;
+  min-height: 48px;
+  font-family: inherit;
+  font-size: clamp(9px, 2.7vw, 10.5px);
+  line-height: 1.2;
   cursor: pointer;
 }
 
-/* iOS Slide-up Sheet Modal */
+.tab-fab .fab-icon {
+  width: 42px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: 14px;
+  font-size: 22px;
+  font-weight: 700;
+  margin-top: -12px;
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.tab-fab:active .fab-icon {
+  transform: scale(0.95);
+}
+
+/* Slide-up sheet modal */
 .modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
+  background: rgba(8, 17, 14, 0.45);
   display: none;
   align-items: flex-end;
   justify-content: center;
@@ -1073,66 +1727,94 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 .ios-sheet {
   width: 100%;
   max-width: 500px;
-  max-height: 90vh;
-  background: var(--bg-card);
-  border-top-left-radius: 26px;
-  border-top-right-radius: 26px;
+  max-height: 92dvh;
+  background: var(--bg-app);
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
   border: 1px solid var(--border-color);
-  padding: 16px 18px calc(22px + env(safe-area-inset-bottom, 10px));
+  padding: 10px 20px calc(22px + env(safe-area-inset-bottom, 10px));
   overflow-y: auto;
   animation: sheetSlideUp 0.22s ease-out;
 }
 
 @keyframes sheetSlideUp {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
-  }
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
 }
 
 .sheet-handle {
-  width: 42px;
-  height: 5px;
+  width: 38px;
+  height: 4px;
   background: var(--border-color);
   border-radius: 999px;
-  margin: 0 auto 12px;
+  margin: 0 auto 14px;
 }
 
 .form-group {
-  margin-bottom: 13px;
+  margin-bottom: 15px;
 }
 
 .form-label {
   display: block;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--text-secondary);
-  margin-bottom: 5px;
+  margin: 0 2px 7px;
+}
+
+/* Big centered amount entry (transaction sheet) */
+.amount-entry {
+  padding: 18px 12px 12px;
+  background: var(--bg-card-elevated);
+  border-radius: 17px;
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.amount-entry .form-label {
+  text-align: center;
+  font-size: 11px;
+  margin: 0 0 2px;
+}
+
+.amount-entry .ios-input {
+  width: 100%;
+  text-align: center;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  color: var(--text-primary);
+  font-size: 31px;
+  font-weight: 780;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 8px;
+}
+
+.amount-entry .words-preview {
+  text-align: center;
+  margin-top: 2px;
 }
 
 .segmented-control {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
-  gap: 6px;
-  background: var(--bg-input);
+  gap: 5px;
+  background: var(--bg-card-elevated);
   padding: 4px;
-  border-radius: 12px;
-  margin-bottom: 12px;
+  border-radius: 14px;
+  margin-bottom: 14px;
 }
 
 .seg-btn {
   border: none;
   background: transparent;
   color: var(--text-secondary);
-  padding: 8px 6px;
-  border-radius: 9px;
+  padding: 10px 5px;
+  border-radius: 10px;
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  /* Label stays centred even when it wraps to two lines on narrow iPhones. */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1141,28 +1823,30 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   min-height: 34px;
 }
 
+.seg-btn.active {
+  background: var(--bg-card);
+  box-shadow: 0 2px 6px rgba(23, 43, 39, 0.08);
+  font-weight: 750;
+}
+
 .seg-btn.active.expense {
-  background: var(--expense);
-  color: #ffffff;
+  color: var(--expense);
 }
 
 .seg-btn.active.income {
-  background: var(--income);
-  color: #ffffff;
+  color: var(--income);
 }
 
 .seg-btn.active.micro {
-  background: var(--warning);
-  color: #ffffff;
+  color: var(--warning);
 }
 
-/* Micro-transaction (routine, repeatable small expense) accents */
+/* Micro-transaction accents */
 .micro-hint {
   font-size: 11.5px;
   line-height: 1.6;
   color: var(--warning);
-  background: rgba(245, 158, 11, 0.1);
-  border: 1px dashed var(--warning);
+  background: var(--warning-soft);
   border-radius: 10px;
   padding: 7px 10px;
   margin: -4px 0 12px;
@@ -1178,25 +1862,30 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   color: var(--warning);
 }
 
-/* Toast Notification */
+/* Toast (above the dock, ink pill) */
 .ios-toast {
   position: fixed;
-  top: 20px;
+  bottom: calc(86px + env(safe-area-inset-bottom, 0px));
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, 12px);
   z-index: 200;
-  background: #10b981;
-  color: #ffffff;
-  padding: 9px 18px;
-  border-radius: 999px;
-  font-size: 13px;
+  background: var(--hero-bg);
+  color: var(--hero-text);
+  padding: 12px 16px;
+  border-radius: 13px;
+  font-size: 12.5px;
   font-weight: 700;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
-  display: none;
+  box-shadow: var(--shadow-card);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  max-width: 90vw;
+  text-align: center;
 }
 
 .ios-toast.show {
-  display: block;
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 
 /* Fullscreen PIN Lock Overlay */
@@ -1204,9 +1893,9 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   position: fixed;
   inset: 0;
   z-index: 300;
-  background: rgba(11, 17, 32, 0.96);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  background: rgba(8, 17, 14, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   display: none;
   align-items: center;
   justify-content: center;
@@ -1222,100 +1911,157 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   max-width: 340px;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 26px;
+  border-radius: 24px;
   padding: 26px 22px;
   text-align: center;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
 }
 
 .lock-icon-circle {
-  width: 64px;
-  height: 64px;
-  border-radius: 20px;
-  background: linear-gradient(135deg, #4f46e5, #10b981);
+  width: 58px;
+  height: 58px;
+  border-radius: 19px;
+  background: var(--text-primary);
+  color: var(--bg-app);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 30px;
   margin: 0 auto 14px;
 }
 
-/* CMS content-type subpages remain easy to reach on narrow RTL/LTR screens. */
-.cms-subnav { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 14px; }
-.cms-subnav .chip-btn { flex: 0 0 auto; }
-.cms-subnav .chip-btn.active { background: var(--accent); color: white; }
-
-.jalali-date-input { cursor: pointer; }
-.jalali-calendar { position:fixed; z-index:10000; left:50%; top:50%; transform:translate(-50%,-50%); max-height:min(88dvh,620px); overflow:auto; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 16px; padding: 10px; margin: 8px 0; width: min(100%, 340px); box-sizing: border-box; box-shadow: 0 8px 24px #0003; }
-.jalali-calendar-header { display: grid; grid-template-columns: 40px 1fr 40px; gap: 4px; margin-bottom: 8px; }
-.jalali-calendar button { border: 0; border-radius: 8px; background: var(--bg-input); color: var(--text-primary); font: inherit; min-height: 38px; cursor: pointer; }
-.jalali-calendar-grid { display: grid; gap: 4px; margin-bottom: 8px; text-align: center; }
-.jalali-calendar-grid.days { grid-template-columns: repeat(7,minmax(0,1fr)); }
-.jalali-calendar-grid.months, .jalali-calendar-grid.years { grid-template-columns: repeat(3,minmax(0,1fr)); }
-.jalali-calendar-grid span { font-size: 12px; color: var(--text-secondary); }
-.jalali-calendar button.selected { background: var(--accent); color: white; }
-.jalali-calendar button:hover, .jalali-calendar button:focus-visible { outline: 2px solid var(--accent); }
-
-/* Balanced three-item navigation groups around the centered add action. */
-.ios-tabbar { display:grid; grid-template-columns:minmax(0,1fr) 60px minmax(0,1fr); align-items:center; padding:9px 8px calc(9px + env(safe-area-inset-bottom, 6px)); }
-.ios-tabbar .tab-group { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); justify-content:stretch; min-width:0; }
-.ios-tabbar .tab-item { min-width:0; width:100%; font-size:clamp(9px,2.7vw,11px); line-height:1.2; padding:5px 2px; }
-.ios-tabbar .tab-item .tab-icon { font-size:21px; }
-.ios-tabbar .tab-fab { width:52px; height:52px; }
-.ios-tabbar .tab-item span:last-child { max-width:100%; overflow-wrap:anywhere; }
-.bank-card-row { cursor:pointer; }
-
-.dynamic-date-banner { justify-content:center; padding:5px 10px; gap:0; border-radius:12px; }
-.overview-date-lines { display:block; width:100%; margin:0 auto; white-space:pre-line; direction:ltr; text-align:center; font-weight:800; font-size:12px; line-height:1.3; }
-.icon-action-btn svg { width:18px; height:18px; fill:currentColor; display:block; }
-.icon-action-btn.danger { color:var(--expense); }
-
-.sms-format-help { margin:12px 0; padding:12px; border:1px solid var(--border-color); border-radius:12px; background:var(--bg-card-elevated); }
-.sms-format-help pre { white-space:pre-wrap; direction:rtl; font:inherit; font-size:12px; line-height:1.8; margin:8px 0; }
-.sms-input { min-height:110px; resize:vertical; direction:rtl; }
-.sms-paste-button { margin:8px 0; }
-.patch-notes-card summary { cursor:pointer; font-weight:800; font-size:15px; }
-.patch-version { padding-top:10px; }
-.patch-version ul { margin:8px 0 0; padding-inline-start:22px; }
-.sms-success-overlay { position:fixed; inset:0; z-index:20000; display:grid; place-items:center; background:rgba(0,0,0,.68); opacity:0; transition:opacity .25s ease; pointer-events:none; }
-.sms-success-overlay.visible { opacity:1; }
-.sms-success-check svg { width:140px; height:140px; overflow:visible; }
-.sms-success-check circle,.sms-success-check path { fill:none; stroke:#22c55e; stroke-width:5; stroke-linecap:round; stroke-linejoin:round; }
-.sms-success-check circle { stroke-dasharray:214; stroke-dashoffset:214; animation:sms-check-draw .6s ease forwards; }
-.sms-success-check path { stroke-dasharray:55; stroke-dashoffset:55; animation:sms-check-draw .35s .45s ease forwards; }
-@keyframes sms-check-draw { to { stroke-dashoffset:0; } }
-
-/* Overview shortcut opens the importer in a centered, blurred modal. */
-.overview-sms-import-btn {
-  width:100%; min-height:52px; margin:10px 0 14px; padding:12px 16px;
-  display:flex; align-items:center; justify-content:center; gap:10px;
-  border:1px solid rgba(129,140,248,.55); border-radius:16px;
-  color:#fff; font:800 14px/1.3 var(--font-main);
-  background:linear-gradient(115deg,#4f46e5,#6366f1 55%,#0f9f78);
-  box-shadow:0 8px 20px rgba(79,70,229,.25); cursor:pointer;
-  transition:transform .15s ease,box-shadow .15s ease,filter .15s ease;
+/* CMS content-type subpages */
+.cms-subnav {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 0 4px;
+  scrollbar-width: none;
+  flex-shrink: 0;
 }
-.overview-sms-import-btn:hover { transform:translateY(-1px); filter:brightness(1.08); box-shadow:0 11px 24px rgba(79,70,229,.34); }
-.overview-sms-import-btn:active { transform:scale(.985); }
-.overview-sms-import-btn span:first-child { font-size:19px; }
-.modal-backdrop.sms-dialog-open { align-items:center; padding:18px; background:rgba(4,8,20,.66); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
-.sms-dialog-open .ios-sheet { width:min(100%,520px); max-height:min(84dvh,720px); border-radius:24px; padding:18px; animation:smsDialogIn .2s ease-out; box-shadow:0 24px 80px rgba(0,0,0,.42); }
-.sms-modal-actions { display:flex; gap:10px; margin-top:12px; }
-.sms-modal-actions > button { flex:1; min-height:48px; margin:0; font-weight:800; }
-.sms-input { min-height:140px; }
-.overview-date-lines { font-size:clamp(10px,3.4vw,14px) !important; line-height:1.2 !important; font-weight:700 !important; }
-.dynamic-date-banner { padding:4px 8px !important; min-height:0 !important; }
-@keyframes smsDialogIn { from { opacity:0; transform:translateY(10px) scale(.98); } to { opacity:1; transform:translateY(0) scale(1); } }
-@media (max-width:420px) { .sms-dialog-open .ios-sheet { padding:16px 14px; } .sms-modal-actions { flex-direction:column; } }
 
-.copy-icon-img { display:block; width:17px; height:17px; object-fit:contain; }
-[data-theme="dark"] .copy-icon-img { filter:invert(1); }
-[data-theme="light"] .copy-icon-img { filter:none; }
+.cms-subnav::-webkit-scrollbar {
+  display: none;
+}
 
-.chip-row-zeros { margin-top:4px; }
-.chip-row-zeros .chip-btn { border-color:rgba(16,185,129,.4); background:var(--income-soft); color:var(--income); }
-@media (max-width:599px) {
-  .app-shell { height:100dvh; min-height:100dvh; padding-bottom:0; overflow:hidden; }
-  .ios-content { min-height:0; }
-  .ios-tabbar { position:relative; inset:auto; width:100%; flex:0 0 auto; }
+.cms-subnav .chip-btn {
+  flex: 0 0 auto;
+}
+
+.cms-subnav .chip-btn.active {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+
+/* Layered Jalali calendar picker */
+.jalali-date-input {
+  cursor: pointer;
+}
+
+.jalali-calendar {
+  position: fixed;
+  z-index: 10000;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-height: min(88dvh, 620px);
+  overflow: auto;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 10px;
+  margin: 8px 0;
+  width: min(100%, 340px);
+  box-sizing: border-box;
+  box-shadow: 0 12px 40px rgba(23, 43, 39, 0.18);
+}
+
+.jalali-calendar-header {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.jalali-calendar button {
+  border: 0;
+  border-radius: 8px;
+  background: var(--bg-card-elevated);
+  color: var(--text-primary);
+  font: inherit;
+  min-height: 38px;
+  cursor: pointer;
+}
+
+.jalali-calendar-grid {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.jalali-calendar-grid.days {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.jalali-calendar-grid.months,
+.jalali-calendar-grid.years {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.jalali-calendar-grid span {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.jalali-calendar button.selected {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.jalali-calendar button:hover,
+.jalali-calendar button:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+/* Patch notes */
+.patch-notes-card summary {
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 15px;
+}
+
+.patch-version {
+  padding-top: 10px;
+}
+
+.patch-version ul {
+  margin: 8px 0 0;
+  padding-inline-start: 22px;
+}
+
+/* Copy icon in bank-card details */
+.copy-icon-img {
+  display: block;
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+}
+
+[data-theme="dark"] .copy-icon-img {
+  filter: invert(1);
+}
+
+[data-theme="light"] .copy-icon-img {
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

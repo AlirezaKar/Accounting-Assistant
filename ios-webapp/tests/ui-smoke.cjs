@@ -11,9 +11,23 @@ async function main(){
  w.setInterval=()=>0;
  for(const file of ['i18n','secure-storage','store','jalali-picker','app'])w.eval(fs.readFileSync(root+'js/'+file+'.js','utf8'));
  await w.AppStore.ready;await new Promise(resolve=>setTimeout(resolve,20));
+ // UI v2: fresh installs default to the light theme; dock is Home/Transactions/Add/Goals/More.
+ assert.equal(d.documentElement.getAttribute('data-theme'),'light');
+ assert.deepEqual([...d.querySelectorAll('.tab-item[data-tab]')].map(b=>b.dataset.tab),['dashboard','transactions','goals','more']);
  assert(!d.getElementById('btnCustomizeDash'));assert(!d.querySelector('[data-edit-id]'));assert(!d.querySelector('[data-del-id]'));
- d.querySelector('[data-tab="analytics"]').click();assert(d.getElementById('btnCustomizeDash'));
+ // Mask-amounts eye toggle is display-only and persisted as a setting.
+ d.getElementById('btnMaskToggle').click();assert.equal(w.AppStore.getSettings().mask_amounts,true);assert(d.getElementById('iosContent').textContent.includes('••••••'));
+ d.getElementById('btnMaskToggle').click();assert.equal(w.AppStore.getSettings().mask_amounts,false);
+ // Transactions: summary strip + day-grouped list.
+ d.querySelector('[data-tab="transactions"]').click();assert(d.getElementById('txSumIncome'));assert(d.getElementById('txSumExpense'));assert(d.querySelector('.day-label'));assert(d.querySelector('#txListContainer .tx-item'));
+ // Goals dock tab hosts the goal manager.
+ d.querySelector('[data-tab="goals"]').click();assert(d.getElementById('btnCreateNewGoal'));
+ // More hub links to the six sub-pages; dashboard customization lives under More -> Settings.
+ d.querySelector('[data-tab="more"]').click();assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,6);
+ d.querySelector('#iosContent [data-go-tab="settings"]').click();assert(d.getElementById('btnCustomizeDash'));
  d.getElementById('btnCustomizeDash').click();assert(d.getElementById('custGoalSelect'));d.getElementById('btnCancelDashCust').click();
+ // Bank cards live under More -> Cards.
+ d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="cards"]').click();assert(d.getElementById('btnAddBankCard'));
  d.getElementById('btnAddBankCard').click();d.getElementById('bank_name_fa').value='Private Card';d.getElementById('bank_card_number').value='1234567890123456';d.getElementById('btnSaveBankCard').click();await w.AppStore.flush();await Promise.resolve();
  d.getElementById('btnFabAdd').click();const date=d.getElementById('fDate');assert(date.readOnly);date.value='1405/07/23';date.click();
  assert.equal(d.querySelectorAll('.jalali-calendar-grid.days [data-value]').length,30);
@@ -25,7 +39,7 @@ async function main(){
  d.querySelector('.jalali-calendar-grid.days [data-value="10"]').click();assert(date.value.endsWith('/12/10'));assert(!d.querySelector('.jalali-calendar'));
  d.getElementById('btnSetToday').click();assert.equal(date.value,w.AppI18n.todayJalaliStr());d.getElementById('btnCancelTx').click();
  w.AppStore.updateSetting('api_rates_verified',true);w.AppStore.updateCurrencyRates({USD:100000});
- d.querySelector('[data-tab="converter"]').click();assert.equal(d.querySelectorAll('#iosContent input').length,1);assert(!d.getElementById('btnRecordConvertedTx'));
+ d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="converter"]').click();assert.equal(d.querySelectorAll('#iosContent input').length,1);assert(!d.getElementById('btnRecordConvertedTx'));
  d.getElementById('convFxAmountInput').value='2';d.getElementById('convFxAmountInput').dispatchEvent(new w.Event('input'));assert(d.getElementById('convFxToTomanVal').textContent.includes('۲۰۰'));
  await w.AppStore.flush();const raw=w.localStorage.getItem('accounting_assistant_ios_v1');assert(!raw.includes('1234567890123456'));assert(!raw.includes('Private Card'));
  const data=await w.SecureStorage.decryptState(raw);assert(data.cms_items.some(c=>c.card_number==='1234567890123456'));
@@ -36,6 +50,6 @@ async function main(){
  w.eval(fs.readFileSync(root+'js/secure-storage.js','utf8'));
  const reopened=await w.SecureStorage.decryptState(raw);
  assert(reopened.cms_items.some(c=>c.card_number==='1234567890123456'));
- assert.deepEqual(errors,[]);console.log('PASS: encrypted storage and backups; layered calendar; Today; Settings customization; single converter.');w.close();
+ assert.deepEqual(errors,[]);console.log('PASS: encrypted storage and backups; layered calendar; Today; v2 dock, More hub, mask, day groups; single converter.');w.close();
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,0 +1,58 @@
+const {JSDOM}=require('jsdom');
+const {indexedDB}=require('fake-indexeddb');
+const {webcrypto}=require('node:crypto');
+const fs=require('fs');const assert=require('node:assert/strict');
+const root=require('node:path').join(__dirname,'..')+'/';
+async function main(){
+ const dom=new JSDOM(fs.readFileSync(root+'index.html','utf8'),{url:'https://test.local',runScripts:'outside-only',pretendToBeVisual:true});
+ const w=dom.window,d=w.document,errors=[];
+ w.addEventListener('error',e=>errors.push(String(e.error&&e.error.message||e.message)));
+ w.alert=()=>{};w.confirm=()=>true;
+ Object.defineProperty(w,'crypto',{value:webcrypto});w.indexedDB=indexedDB;w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;
+ w.setInterval=()=>0;
+ for(const file of ['i18n','secure-storage','store','jalali-picker','app'])w.eval(fs.readFileSync(root+'js/'+file+'.js','utf8'));
+ await w.AppStore.ready;await new Promise(r=>setTimeout(r,20));
+ const KEY_RE=/\b(home_greeting|quick_income|quick_expense|more_title|more_subtitle|more_cms_sub|more_converter_sub|more_cards_sub|more_reports_sub|more_backup_sub|more_settings_sub|reports_title|reports_subtitle|backup_title|backup_subtitle|data_danger_title|cards_page_sub|goals_page_sub|tx_page_sub|shown_income|shown_expense|mask_amounts|appearance_title|dark_theme|privacy_local_title|privacy_local_desc|tab_more|page_settings_title|btn_back)\b/;
+ function scan(label){
+   const txt=d.getElementById('iosContent').textContent+' '+d.body.textContent;
+   assert(!txt.includes('undefined'), label+': contains "undefined"');
+   assert(!txt.includes('NaN'), label+': contains NaN');
+   const m=txt.match(KEY_RE); assert(!m, label+': raw i18n key leaked: '+(m&&m[0]));
+ }
+ function visitAll(label){
+   for(const tab of ['dashboard','transactions','goals','more']){
+     d.querySelector(`[data-tab="${tab}"]`).click(); scan(label+':'+tab);
+   }
+   for(const sub of ['cms','converter','cards','reports','backup','settings']){
+     d.querySelector('[data-tab="more"]').click();
+     const row=d.querySelector(`#iosContent [data-go-tab="${sub}"]`); assert(row, label+': missing more row '+sub);
+     row.click(); scan(label+':'+sub);
+     // back button returns to More
+     const back=d.querySelector('#iosContent [data-go-tab="more"]'); assert(back, label+': no back btn on '+sub); back.click();
+   }
+   // Transaction sheet in both quick-action flavors + type switching
+   d.querySelector('[data-tab="dashboard"]').click();
+   d.getElementById('btnQuickIncome').click(); assert(d.getElementById('fAmount')); scan(label+':sheet-income');
+   d.getElementById('segMicro').click(); scan(label+':sheet-micro');
+   d.getElementById('segExpense').click(); d.getElementById('btnCancelTx').click();
+   // Goal modal + customize modal
+   d.querySelector('[data-tab="goals"]').click(); d.getElementById('btnCreateNewGoal').click(); scan(label+':goal-modal'); d.getElementById('btnCancelGoal').click();
+   d.querySelector('[data-tab="more"]').click(); d.querySelector('#iosContent [data-go-tab="settings"]').click();
+   d.getElementById('btnCustomizeDash').click(); scan(label+':customize'); d.getElementById('btnCancelDashCust').click();
+ }
+ visitAll('fa-light');
+ // Switch to English (LTR) + dark via header toggles, then sweep again.
+ d.getElementById('btnLangToggle').click(); d.getElementById('btnThemeToggle').click();
+ assert.equal(d.documentElement.dir,'ltr'); assert.equal(d.documentElement.getAttribute('data-theme'),'dark');
+ visitAll('en-dark');
+ // Mask on: no formatted demo amounts should leak in Home hero.
+ d.querySelector('[data-tab="dashboard"]').click(); d.getElementById('btnMaskToggle').click();
+ assert.equal(w.AppStore.getSettings().mask_amounts,true);
+ assert(d.querySelector('.hero-balance-value').textContent.includes('•••'));
+ assert.equal(d.querySelector('.hero-balance-words').textContent.trim(),'');
+ assert.deepEqual(errors,[]);
+ await w.AppStore.flush();
+ console.log('SWEEP PASS: all pages render in fa/light + en/dark with no undefined/NaN/raw keys or window errors.');
+ w.close();
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,84 +1,73 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl" data-theme="dark">
+<html lang="fa" dir="rtl" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="حسابداری" />
-  <meta name="theme-color" content="#0B1120" />
+  <meta name="theme-color" content="#f7f6f2" />
   <title>دستیار حسابداری شخصی • iOS / iPhone</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./assets/icon.svg" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=1.3" />
+  <link rel="stylesheet" href="./css/styles.css?v=2.0" />
 </head>
 <body class="iphone-frame-mode">
   <!-- Desktop Preview Toolbar (automatically hidden on iPhone screens) -->
   <div class="desktop-preview-bar">
     <div class="preview-badge">
-      <span>🍏</span>
       <span>Accounting Assistant — iOS / iPhone Web App</span>
     </div>
-    <button class="icon-pill-btn" id="btnFrameToggle">🖥️ تمام‌صفحه</button>
+    <button class="icon-pill-btn" id="btnFrameToggle">تمام‌صفحه</button>
   </div>
 
   <!-- Main iOS App Shell -->
   <div class="app-shell">
     <div class="dynamic-island"></div>
 
-    <!-- Sticky iOS Glass Header -->
+    <!-- Top Bar -->
     <header class="ios-header">
       <div class="header-brand">
-        <div class="brand-logo">💎</div>
+        <div class="brand-logo" id="brandMark">ح</div>
         <div class="brand-titles">
           <h1 id="appTitle">دستیار حسابداری</h1>
           <p id="appSubtitle">نسخه آیفون (iOS) • واحد پول: تومان</p>
         </div>
       </div>
       <div class="header-actions">
-        <button class="icon-pill-btn" id="btnLockNow" title="Lock App" style="display:none;">🔒</button>
-        <button class="icon-pill-btn" id="btnThemeToggle" title="Dark / Light Mode">☀️</button>
-        <button class="icon-pill-btn" id="btnLangToggle" title="Language">EN</button>
+        <button class="icon-btn" id="btnMaskToggle" title="Hide amounts" aria-pressed="false">◉</button>
+        <button class="icon-btn" id="btnLockNow" title="Lock App" style="display:none;" aria-label="Lock App"><svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3H9zm3 3a1.8 1.8 0 0 1 1 3.3V19h-2v-2.7A1.8 1.8 0 0 1 12 13z"/></svg></button>
+        <button class="icon-btn" id="btnThemeToggle" title="Dark / Light Mode">☾</button>
+        <button class="icon-btn lang-btn" id="btnLangToggle" title="Language">EN</button>
       </div>
     </header>
 
     <!-- Main Scrollable Content Area -->
     <main class="ios-content" id="iosContent"></main>
 
-    <!-- Bottom iOS Glass Tab Bar -->
-    <nav class="ios-tabbar">
-      <div class="tab-group">
-        <button class="tab-item active" data-tab="dashboard">
-          <span class="tab-icon">📊</span>
-          <span id="lblTabDashboard">داشبورد</span>
-        </button>
-        <button class="tab-item" data-tab="transactions">
-          <span class="tab-icon">🧾</span>
-          <span id="lblTabTransactions">تراکنش‌ها</span>
-        </button>
-        <button class="tab-item" data-tab="analytics">
-          <span class="tab-icon">🎯</span>
-          <span id="lblTabAnalytics">اهداف</span>
-        </button>
-      </div>
-      <div class="tab-add">
-        <button class="tab-fab" id="btnFabAdd" aria-label="Add Transaction">+</button>
-      </div>
-      <div class="tab-group">
-        <button class="tab-item" data-tab="cms">
-          <span class="tab-icon">🗂️</span>
-          <span id="lblTabCms">مدیریت داده</span>
-        </button>
-        <button class="tab-item" data-tab="converter">
-          <span class="tab-icon">💱</span>
-          <span id="lblTabConverter">مبدل ارز</span>
-        </button>
-        <button class="tab-item" data-tab="settings">
-          <span class="tab-icon">⚙️</span>
-          <span id="lblTabSettings">تنظیمات</span>
-        </button>
-      </div>
+    <!-- Bottom Dock: Home | Transactions | + Add | Goals | More -->
+    <nav class="ios-tabbar" aria-label="Main navigation">
+      <button class="tab-item active" data-tab="dashboard">
+        <span class="tab-icon">⌂</span>
+        <span id="lblTabDashboard">خانه</span>
+      </button>
+      <button class="tab-item" data-tab="transactions">
+        <span class="tab-icon">▤</span>
+        <span id="lblTabTransactions">تراکنش‌ها</span>
+      </button>
+      <button class="tab-fab" id="btnFabAdd" aria-label="Add Transaction">
+        <span class="fab-icon">＋</span>
+        <span id="lblTabAdd">ثبت جدید</span>
+      </button>
+      <button class="tab-item" data-tab="goals">
+        <span class="tab-icon">◎</span>
+        <span id="lblTabGoals">اهداف</span>
+      </button>
+      <button class="tab-item" data-tab="more">
+        <span class="tab-icon">☰</span>
+        <span id="lblTabMore">بیشتر</span>
+      </button>
     </nav>
   </div>
 
@@ -88,12 +77,12 @@
   </div>
 
   <!-- Toast Notification -->
-  <div class="ios-toast" id="iosToast"></div>
+  <div class="ios-toast" id="iosToast" role="status" aria-live="polite"></div>
 
   <!-- Fullscreen PIN Lock Overlay -->
   <div class="lock-overlay" id="lockOverlay">
     <div class="lock-card">
-      <div class="lock-icon-circle">🔒</div>
+      <div class="lock-icon-circle"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3H9zm3 3a1.8 1.8 0 0 1 1 3.3V19h-2v-2.7A1.8 1.8 0 0 1 12 13z"/></svg></div>
       <h2 id="lblLockTitle" style="margin:0 0 6px;font-size:18px;">برنامه قفل است</h2>
       <p id="lblLockSub" style="margin:0 0 16px;font-size:12.5px;color:var(--text-secondary);">لطفاً رمز عبور خود را وارد کنید</p>
       <input
@@ -109,10 +98,10 @@
   </div>
 
   <!-- Application Scripts -->
-  <script src="./js/i18n.js?v=1.3"></script>
-  <script src="./js/secure-storage.js?v=1.3"></script>
-  <script src="./js/store.js?v=1.3"></script>
-  <script src="./js/jalali-picker.js?v=1.3"></script>
-  <script src="./js/app.js?v=1.3"></script>
+  <script src="./js/i18n.js?v=2.0"></script>
+  <script src="./js/secure-storage.js?v=2.0"></script>
+  <script src="./js/store.js?v=2.0"></script>
+  <script src="./js/jalali-picker.js?v=2.0"></script>
+  <script src="./js/app.js?v=2.0"></script>
 </body>
 </html>
