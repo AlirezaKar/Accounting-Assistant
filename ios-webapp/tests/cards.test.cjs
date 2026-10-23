@@ -46,6 +46,10 @@ test('invalid optional identifiers are rejected; empty identifiers are allowed',
 });
 test('card balances validate/update and undo helpers restore exact snapshots', () => {
   assert.equal(store.getSettings().draft_ttl_minutes, 5);
+  assert.equal(store.getSettings().ui_palette, 'classic');
+  assert.equal(store.getSettings().ui_accent_color, '');
+  assert.equal(store.getSettings().ui_background, 'auto');
+  assert.equal(store.getSettings().ui_background_color, '');
   const card = store.saveBankCard({name_fa:'Undo Card', card_number:'1111222233334444', balance_rial:'12,500'});
   assert.equal(card.balance_rial, 12500);
   store.saveBankCard({...card, balance_rial: 0});

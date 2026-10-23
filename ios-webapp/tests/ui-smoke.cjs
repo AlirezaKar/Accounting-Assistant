@@ -26,7 +26,17 @@ async function main(){
  d.querySelector('[data-tab="more"]').click();assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,7);
  d.querySelector('#iosContent [data-go-tab="terms"]').click();const termsText=d.getElementById('iosContent').textContent;assert(termsText.includes('AES-256-GCM'));assert(termsText.includes('PBKDF2-SHA256'));assert(termsText.includes('Nobitex'));
  d.querySelector('#iosContent [data-go-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="settings"]').click();assert(d.getElementById('btnCustomizeDash'));const draftTtl=d.getElementById('draftTtlSelect');assert(draftTtl);assert.equal(draftTtl.value,'5');draftTtl.value='10';draftTtl.dispatchEvent(new w.Event('change'));assert.equal(w.AppStore.getSettings().draft_ttl_minutes,10);draftTtl.value='5';draftTtl.dispatchEvent(new w.Event('change'));assert.equal(w.AppStore.getSettings().draft_ttl_minutes,5);
- d.getElementById('btnCustomizeDash').click();assert(d.getElementById('custGoalSelect'));d.getElementById('btnCancelDashCust').click();
+ const cssVar=name=>d.documentElement.style.getPropertyValue(name).trim();assert.equal(w.AppStore.getSettings().ui_palette,'classic');assert.equal(w.AppStore.getSettings().ui_background,'auto');assert.equal(d.documentElement.dataset.uiPalette,'classic');assert.equal(cssVar('--accent'),'#27765b');assert.equal(cssVar('--bg-app'),'#f7f6f2');
+ d.querySelector('[data-theme-mode="dark"]').click();assert.equal(w.AppStore.getSettings().theme,'dark');assert.equal(d.documentElement.getAttribute('data-theme'),'dark');assert.equal(cssVar('--accent'),'#7bc6a1');assert.equal(cssVar('--bg-app'),'#101715');
+ d.querySelector('[data-ui-palette="ocean"]').click();assert.equal(w.AppStore.getSettings().ui_palette,'ocean');assert.equal(cssVar('--accent'),'#8ec5ea');assert.equal(cssVar('--bg-app'),'#0d151d');
+ const accentInput=d.getElementById('customAccentColor');accentInput.value='#123456';accentInput.dispatchEvent(new w.Event('input'));assert.equal(w.AppStore.getSettings().ui_accent_color,'#123456');assert.equal(cssVar('--accent'),'#123456');assert.equal(cssVar('--on-accent'),'#ffffff');assert.equal(cssVar('--hero-bg'),'#0c2238');
+ d.getElementById('btnResetAccent').click();assert.equal(w.AppStore.getSettings().ui_accent_color,'');assert.equal(cssVar('--accent'),'#8ec5ea');
+ d.querySelector('[data-ui-background="mist"]').click();assert.equal(w.AppStore.getSettings().ui_background,'mist');assert.equal(cssVar('--bg-app'),'#0e151b');
+ const backgroundInput=d.getElementById('customBackgroundColor');backgroundInput.value='#20242a';backgroundInput.dispatchEvent(new w.Event('input'));assert.equal(w.AppStore.getSettings().ui_background,'custom');assert.equal(w.AppStore.getSettings().ui_background_color,'#20242a');assert.equal(cssVar('--bg-app'),'#20242a');assert.equal(d.documentElement.getAttribute('data-theme'),'dark');
+ d.getElementById('btnResetAppearance').click();assert.equal(w.AppStore.getSettings().ui_palette,'classic');assert.equal(w.AppStore.getSettings().ui_background,'auto');assert.equal(cssVar('--accent'),'#7bc6a1');assert.equal(cssVar('--bg-app'),'#101715');
+ d.querySelector('[data-theme-mode="light"]').click();assert.equal(w.AppStore.getSettings().theme,'light');assert.equal(cssVar('--accent'),'#27765b');assert.equal(cssVar('--bg-app'),'#f7f6f2');
+ d.getElementById('btnCustomizeDash').click();assert(d.getElementById('custGoalSelect'));
+d.getElementById('btnCancelDashCust').click();
  // Bank cards live under More -> Cards.
  d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="cards"]').click();assert(d.getElementById('btnAddBankCard'));
  d.getElementById('btnAddBankCard').click();d.getElementById('bank_name_fa').value='Private Card';d.getElementById('bank_card_number').value='1234567890123456';const cardBalance=d.getElementById('bank_balance_rial');assert(cardBalance);cardBalance.value='12500000';cardBalance.dispatchEvent(new w.Event('input'));assert.equal(cardBalance.value,'12,500,000');d.getElementById('btnSaveBankCard').click();await w.AppStore.flush();await Promise.resolve();assert.equal(w.AppStore.listCmsItems('account').find(c=>c.card_number==='1234567890123456').balance_rial,12500000);
@@ -64,6 +74,6 @@ async function main(){
  w.eval(fs.readFileSync(root+'js/secure-storage.js','utf8'));
  const reopened=await w.SecureStorage.decryptState(raw);
  assert(reopened.cms_items.some(c=>c.card_number==='1234567890123456'));
- assert.deepEqual(errors,[]);console.log('PASS: encrypted storage and backups; layered calendar; Today; v2 dock, More hub, mask, day groups; single converter; card balance; amount keypad; undo; post-save navigation; drafts.');w.close();
+ assert.deepEqual(errors,[]);console.log('PASS: encrypted storage and backups; layered calendar; Today; v2 dock, More hub, mask, day groups; single converter; card balance; amount keypad; undo; post-save navigation; drafts; theme palettes, custom accent/background and design tokens.');w.close();
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

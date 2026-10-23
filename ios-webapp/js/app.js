@@ -51,6 +51,151 @@
   };
 
   const DRAFT_TTL_OPTIONS = [0, 1, 5, 10, 15, 30, 60];
+
+  // Personalization palettes: one primary accent per palette. Semantic
+  // income/expense/warning colors stay separate so meaning does not change
+  // when a user picks a blue/violet/etc. accent.
+  const UI_PALETTES = {
+    classic: {
+      light: { accent: "#27765b", hover: "#1f6249", soft: "#dcefe4", hero: "#172b27", bg: "#f7f6f2" },
+      dark: { accent: "#7bc6a1", hover: "#93d4b6", soft: "#203c30", hero: "#22362d", bg: "#101715" }
+    },
+    ocean: {
+      light: { accent: "#29628c", hover: "#214f73", soft: "#e5eff6", hero: "#122a3d", bg: "#f4f7f9" },
+      dark: { accent: "#8ec5ea", hover: "#aad4f2", soft: "#19334a", hero: "#18374f", bg: "#0d151d" }
+    },
+    violet: {
+      light: { accent: "#6050b7", hover: "#4e4198", soft: "#ece8fb", hero: "#241d4d", bg: "#f7f5fc" },
+      dark: { accent: "#b7a8ff", hover: "#c9beff", soft: "#332a5e", hero: "#2e2560", bg: "#131020" }
+    },
+    sunset: {
+      light: { accent: "#ac4f30", hover: "#8f4128", soft: "#fae9df", hero: "#3a1e14", bg: "#fbf5ef" },
+      dark: { accent: "#f0a184", hover: "#f7b59d", soft: "#4a2c20", hero: "#4a281b", bg: "#1a120d" }
+    },
+    amber: {
+      light: { accent: "#885d10", hover: "#6f4c0d", soft: "#f5eacd", hero: "#342305", bg: "#faf6ea" },
+      dark: { accent: "#e8bd63", hover: "#f2cd80", soft: "#453211", hero: "#3d2c0e", bg: "#171207" }
+    },
+    rose: {
+      light: { accent: "#a2415e", hover: "#87364f", soft: "#f9e7ed", hero: "#381522", bg: "#fbf5f7" },
+      dark: { accent: "#f0a6bb", hover: "#f7bfd0", soft: "#4a2433", hero: "#492130", bg: "#190e13" }
+    },
+    slate: {
+      light: { accent: "#4b6472", hover: "#3d5361", soft: "#dfe7eb", hero: "#1a2a33", bg: "#f4f6f7" },
+      dark: { accent: "#a9c2cf", hover: "#c0d5df", soft: "#263a44", hero: "#233844", bg: "#0f1518" }
+    }
+  };
+  const UI_PALETTE_IDS = Object.keys(UI_PALETTES);
+  const UI_BACKGROUNDS = {
+    paper: { light: "#faf8f3", dark: "#171410" },
+    mist: { light: "#eef3f6", dark: "#0e151b" },
+    sand: { light: "#f6efe3", dark: "#1a140d" },
+    graphite: { light: "#f0f0f0", dark: "#111111" }
+  };
+  const UI_BACKGROUND_IDS = ["auto", ...Object.keys(UI_BACKGROUNDS), "custom"];
+
+  function normalizeHexColor(value, fallback = "") {
+    const raw = String(value || "").trim().toLowerCase();
+    if (/^#[0-9a-f]{6}$/.test(raw)) return raw;
+    if (/^#[0-9a-f]{3}$/.test(raw)) return `#${raw[1]}${raw[1]}${raw[2]}${raw[2]}${raw[3]}${raw[3]}`;
+    return fallback;
+  }
+
+  function hexToRgb(hex) {
+    const normalized = normalizeHexColor(hex, "#000000");
+    return {
+      r: parseInt(normalized.slice(1, 3), 16),
+      g: parseInt(normalized.slice(3, 5), 16),
+      b: parseInt(normalized.slice(5, 7), 16)
+    };
+  }
+
+  function rgbToHex({ r, g, b }) {
+    const channel = (value) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, "0");
+    return `#${channel(r)}${channel(g)}${channel(b)}`;
+  }
+
+  function mixHexColors(first, second, secondAmount) {
+    const a = hexToRgb(first);
+    const b = hexToRgb(second);
+    const amount = Math.max(0, Math.min(1, Number(secondAmount) || 0));
+    return rgbToHex({
+      r: a.r + (b.r - a.r) * amount,
+      g: a.g + (b.g - a.g) * amount,
+      b: a.b + (b.b - a.b) * amount
+    });
+  }
+
+  function relativeLuminance(hex) {
+    const { r, g, b } = hexToRgb(hex);
+    const linear = (value) => {
+      const channel = value / 255;
+      return channel <= 0.03928 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  }
+
+  function isLightHex(hex) {
+    // 0.179 relative luminance is the point where black and white text
+    // have equal WCAG contrast; above it, dark text is more readable.
+    return relativeLuminance(hex) > 0.179;
+  }
+
+  function contrastTextFor(hex) {
+    return isLightHex(hex) ? "#17201c" : "#ffffff";
+  }
+
+  function hexToRgba(hex, alpha) {
+    const { r, g, b } = hexToRgb(hex);
+    return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, Number(alpha) || 0))})`;
+  }
+
+  function getThemeMode() {
+    const mode = Store.getSettings().theme;
+    return ["light", "dark", "system"].includes(mode) ? mode : "light";
+  }
+
+  function getResolvedTheme() {
+    const mode = getThemeMode();
+    if (mode !== "system") return mode;
+    try {
+      return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    } catch (_) {
+      return "light";
+    }
+  }
+
+  function getUiPaletteId() {
+    const id = Store.getSettings().ui_palette;
+    return UI_PALETTES[id] ? id : "classic";
+  }
+
+  function getCustomAccentColor() {
+    return normalizeHexColor(Store.getSettings().ui_accent_color, "");
+  }
+
+  function getUiBackgroundId() {
+    const id = Store.getSettings().ui_background;
+    return UI_BACKGROUND_IDS.includes(id) ? id : "auto";
+  }
+
+  function getCustomBackgroundColor() {
+    return normalizeHexColor(Store.getSettings().ui_background_color, "");
+  }
+
+  function resolveUiBackground(palette, mode) {
+    const backgroundId = getUiBackgroundId();
+    if (backgroundId === "custom") return getCustomBackgroundColor() || palette[mode].bg;
+    if (backgroundId !== "auto" && UI_BACKGROUNDS[backgroundId]) return UI_BACKGROUNDS[backgroundId][mode];
+    return palette[mode].bg;
+  }
+
+  function getAppliedAccentColor() {
+    const palette = UI_PALETTES[getUiPaletteId()];
+    const background = resolveUiBackground(palette, getResolvedTheme());
+    const surfaceTheme = isLightHex(background) ? "light" : "dark";
+    return getCustomAccentColor() || palette[surfaceTheme].accent;
+  }
   let txDraft = null;
   let suppressTxDraftCapture = false;
   let pendingUndoDelete = null;
@@ -128,7 +273,7 @@
   }
 
   function getTheme() {
-    return Store.getSettings().theme || "light";
+    return getResolvedTheme();
   }
 
   // Privacy mask: when on, amounts render as bullets. Display-only —
@@ -234,6 +379,22 @@
     undoDeleteTimer = setTimeout(hideUndoDelete, 3000);
   }
 
+  function setButtonLoading(button, loading) {
+    if (!button) return;
+    button.disabled = Boolean(loading);
+    button.classList.toggle("is-loading", Boolean(loading));
+    if (loading) button.setAttribute("aria-busy", "true");
+    else button.removeAttribute("aria-busy");
+  }
+
+  function markFieldError(element) {
+    if (!element) return;
+    element.setAttribute("aria-invalid", "true");
+    const clear = () => element.removeAttribute("aria-invalid");
+    element.addEventListener("input", clear, { once: true });
+    element.addEventListener("change", clear, { once: true });
+  }
+
   function editIconSvg() {
     return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.5V20h3.5L19.8 7.7l-3.5-3.5L4 16.5zM21 6.5a1 1 0 0 0 0-1.4l-2.1-2.1a1 1 0 0 0-1.4 0l-1.7 1.7 3.5 3.5L21 6.5z"/></svg>';
   }
@@ -317,18 +478,79 @@
   function applyAppearance() {
     const settings = Store.getSettings();
     const lang = settings.language || "fa";
-    const theme = settings.theme || "light";
+    const themeMode = getThemeMode();
+    const resolvedTheme = getResolvedTheme();
+    const paletteId = getUiPaletteId();
+    const palette = UI_PALETTES[paletteId];
+    const backgroundId = getUiBackgroundId();
+    const background = resolveUiBackground(palette, resolvedTheme);
+    const theme = isLightHex(background) ? "light" : "dark";
+    const lightSurface = theme === "light";
+    const variant = palette[theme];
+    const customAccent = getCustomAccentColor();
+    const accent = customAccent || variant.accent;
+    const accentHover = customAccent ? mixHexColors(accent, lightSurface ? "#000000" : "#ffffff", 0.16) : variant.hover;
+    const accentSoft = customAccent ? mixHexColors(accent, background, 0.84) : variant.soft;
+    const hero = customAccent ? mixHexColors(accent, "#000000", lightSurface ? 0.45 : 0.35) : variant.hero;
+    const inkTarget = lightSurface ? "#000000" : "#ffffff";
+    const card = mixHexColors(background, "#ffffff", lightSurface ? 0.72 : 0.07);
+    const elevated = mixHexColors(background, inkTarget, lightSurface ? 0.045 : 0.11);
+    const border = mixHexColors(background, inkTarget, lightSurface ? 0.13 : 0.16);
+    const textPrimary = mixHexColors(background, inkTarget, lightSurface ? 0.88 : 0.92);
+    const textSecondary = mixHexColors(background, inkTarget, lightSurface ? 0.68 : 0.68);
+    const textMuted = mixHexColors(background, inkTarget, lightSurface ? 0.56 : 0.56);
+    const semantic = lightSurface
+      ? { income: "#27765b", expense: "#a94f43", warning: "#885d10", blue: "#506a8a" }
+      : { income: "#7bc6a1", expense: "#f09c90", warning: "#e5b16d", blue: "#a0b7dc" };
+    const rootStyle = document.documentElement.style;
+    const setVar = (name, value) => rootStyle.setProperty(name, value);
+    setVar("--bg-page", mixHexColors(background, "#000000", 0.05));
+    setVar("--bg-page-top", background);
+    setVar("--bg-app", background);
+    setVar("--bg-card", card);
+    setVar("--bg-card-elevated", elevated);
+    setVar("--bg-banner", elevated);
+    setVar("--bg-input", card);
+    setVar("--bg-glass", hexToRgba(card, 0.92));
+    setVar("--border-color", border);
+    setVar("--text-primary", textPrimary);
+    setVar("--text-secondary", textSecondary);
+    setVar("--text-muted", textMuted);
+    setVar("--accent", accent);
+    setVar("--accent-hover", accentHover);
+    setVar("--accent-soft", accentSoft);
+    setVar("--on-accent", contrastTextFor(accent));
+    setVar("--focus-ring", hexToRgba(accent, lightSurface ? 0.42 : 0.52));
+    setVar("--income", semantic.income);
+    setVar("--income-soft", mixHexColors(semantic.income, background, 0.88));
+    setVar("--expense", semantic.expense);
+    setVar("--expense-soft", mixHexColors(semantic.expense, background, 0.88));
+    setVar("--warning", semantic.warning);
+    setVar("--warning-soft", mixHexColors(semantic.warning, background, 0.88));
+    setVar("--blue", semantic.blue);
+    setVar("--hero-bg", hero);
+    setVar("--hero-text", "#ffffff");
+    setVar("--hero-sub", "rgba(255, 255, 255, 0.74)");
+    setVar("--hero-line", "rgba(255, 255, 255, 0.18)");
+    setVar("--hero-inc", "#b5e8c7");
+    setVar("--hero-exp", "#ffc0b5");
+    setVar("--device-frame", textPrimary);
+    setVar("--shadow-card", `0 8px 30px ${hexToRgba(textPrimary, lightSurface ? 0.07 : 0.2)}`);
+    document.documentElement.style.colorScheme = theme;
     const fontChoice = settings.font_choice || "vazir_nazanin";
     const isFrame = settings.iphone_frame !== false;
 
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
     document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.setAttribute("data-theme-mode", themeMode);
+    document.documentElement.setAttribute("data-ui-palette", paletteId);
+    document.documentElement.setAttribute("data-ui-background", backgroundId);
     document.body.setAttribute("data-font", fontChoice);
 
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
-      themeMeta.setAttribute("content", theme === "dark" ? "#101715" : "#f7f6f2");
+      themeMeta.setAttribute("content", background);
     }
 
     if (isFrame) {
@@ -822,8 +1044,8 @@
       Store.updateSetting("dash_show_charts", document.getElementById("chkShowCharts").checked);
       Store.updateSetting("dash_show_recent", document.getElementById("chkShowRecent").checked);
       const saveButton = document.getElementById("btnSaveDashCust");
-      saveButton.disabled = true;
-      try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
+      setButtonLoading(saveButton, true);
+      try { await Store.flush(); } catch (_) { setButtonLoading(saveButton, false); return; }
       closeTransactionModal();
       showToast(tr("toast_saved", lang));
       renderCurrentTab();
@@ -988,7 +1210,9 @@
       const fa = document.getElementById("cmsNameFa").value.trim();
       const en = document.getElementById("cmsNameEn").value.trim();
       if (!fa && !en) {
+        markFieldError(document.getElementById("cmsNameFa"));
         alert(tr("err_title", lang));
+        document.getElementById("cmsNameFa").focus();
         return;
       }
       Store.saveCmsItem({
@@ -1001,8 +1225,8 @@
         color: document.getElementById("cmsColorSelect").value
       });
       const saveButton = document.getElementById("btnSaveCmsItem");
-      saveButton.disabled = true;
-      try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
+      setButtonLoading(saveButton, true);
+      try { await Store.flush(); } catch (_) { setButtonLoading(saveButton, false); return; }
       cmsEditingId = null;
       showToast(tr("toast_saved", lang));
       renderCms(container);
@@ -1235,7 +1459,7 @@
     document.getElementById("convFxAmountInput").addEventListener("input", recalculate);
     document.getElementById("convFxSelect").addEventListener("change", recalculate);
     document.getElementById("btnFetchLiveRates").addEventListener("click", async () => {
-      document.getElementById("btnFetchLiveRates").disabled = true;
+      setButtonLoading(document.getElementById("btnFetchLiveRates"), true);
       document.getElementById("liveRateStatus").textContent = tr("conv_live_fetching", lang);
       try {
         const result = await Store.fetchLiveExchangeRates();
@@ -1352,18 +1576,18 @@
     document.getElementById("btnSaveBankCard").addEventListener("click", async () => {
       const data = Object.fromEntries(fields.map(([key]) => [key, document.getElementById(`bank_${key}`).value.trim()]));
       const rawBalance = toEnglishDigits(balanceInput.value).replace(/,/g, "").trim();
-      if (!card.id && rawBalance === "") { alert(tr("card_balance_required", lang)); balanceInput.focus(); return; }
+      if (!card.id && rawBalance === "") { markFieldError(balanceInput); alert(tr("card_balance_required", lang)); balanceInput.focus(); return; }
       let balance_rial;
       if (rawBalance !== "") {
         const parsedBalance = Number(rawBalance);
-        if (!Number.isFinite(parsedBalance) || parsedBalance < 0) { alert(tr("card_balance_invalid", lang)); balanceInput.focus(); return; }
+        if (!Number.isFinite(parsedBalance) || parsedBalance < 0) { markFieldError(balanceInput); alert(tr("card_balance_invalid", lang)); balanceInput.focus(); return; }
         balance_rial = Math.round(parsedBalance);
       }
       try { Store.saveBankCard({ ...data, ...(balance_rial !== undefined ? { balance_rial } : {}), id: card.id, code: card.code, name_en: data.name_fa }); }
       catch (error) { alert(tr(error.message, lang)); return; }
       const saveButton = document.getElementById("btnSaveBankCard");
-      saveButton.disabled = true;
-      try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
+      setButtonLoading(saveButton, true);
+      try { await Store.flush(); } catch (_) { setButtonLoading(saveButton, false); return; }
       closeTransactionModal();
       renderCurrentTab();
       showToast(tr("toast_saved", lang));
@@ -1719,7 +1943,24 @@
     const lang = getLang();
     const settings = Store.getSettings();
     const currentFont = settings.font_choice || "vazir_nazanin";
-    const isDark = (settings.theme || "light") === "dark";
+    const themeMode = getThemeMode();
+    const resolvedTheme = getResolvedTheme();
+    const paletteId = getUiPaletteId();
+    const palette = UI_PALETTES[paletteId];
+    const customAccent = getCustomAccentColor();
+    const currentAccent = getAppliedAccentColor();
+    const backgroundId = getUiBackgroundId();
+    const customBackground = getCustomBackgroundColor();
+    const currentBackground = resolveUiBackground(palette, resolvedTheme);
+    const settingsSurfaceTheme = isLightHex(currentBackground) ? "light" : "dark";
+    const paletteOptionsHtml = UI_PALETTE_IDS.map((id) => {
+      const swatch = UI_PALETTES[id][settingsSurfaceTheme];
+      return `<button type="button" class="theme-swatch" data-ui-palette="${id}" aria-pressed="${id === paletteId}" style="--swatch-accent:${swatch.accent};--swatch-bg:${swatch.bg}"><span class="theme-swatch-dot" aria-hidden="true"></span><span>${tr(`palette_${id}`, lang)}</span></button>`;
+    }).join("");
+    const backgroundOptionsHtml = UI_BACKGROUND_IDS.map((id) => {
+      const swatch = id === "auto" ? palette[resolvedTheme].bg : id === "custom" ? (customBackground || currentBackground) : UI_BACKGROUNDS[id][resolvedTheme];
+      return `<button type="button" class="theme-swatch" data-ui-background="${id}" aria-pressed="${id === backgroundId}" style="--swatch-accent:${swatch};--swatch-bg:${swatch}"><span class="theme-swatch-dot" aria-hidden="true"></span><span>${tr(`bg_${id}`, lang)}</span></button>`;
+    }).join("");
     const masked = settings.mask_amounts === true;
     const draftTtl = getDraftTtlMinutes();
 
@@ -1728,11 +1969,41 @@
 
       <div class="ios-card">
         <div class="section-label">${tr("appearance_title", lang)}</div>
-        <div class="setting-row">
-          <span class="setting-icon">◐</span>
-          <span class="setting-info"><strong>${tr("dark_theme", lang)}</strong><small>${tr("dark_theme_sub", lang)}</small></span>
-          <button type="button" class="switch ${isDark ? "on" : ""}" id="switchTheme" role="switch" aria-checked="${isDark}" aria-label="${tr("dark_theme", lang)}"></button>
+        <div class="theme-control-block">
+          <div class="theme-control-head"><strong>${tr("theme_mode_title", lang)}</strong><small>${tr("dark_theme_sub", lang)}</small></div>
+          <div class="filter-pills theme-mode-pills" role="group" aria-label="${tr("theme_mode_title", lang)}">
+            <button type="button" class="pill-btn ${themeMode === "light" ? "active" : ""}" data-theme-mode="light" aria-pressed="${themeMode === "light"}">${tr("theme_light", lang)}</button>
+            <button type="button" class="pill-btn ${themeMode === "dark" ? "active" : ""}" data-theme-mode="dark" aria-pressed="${themeMode === "dark"}">${tr("theme_dark", lang)}</button>
+            <button type="button" class="pill-btn ${themeMode === "system" ? "active" : ""}" data-theme-mode="system" aria-pressed="${themeMode === "system"}">${tr("theme_system", lang)}</button>
+          </div>
         </div>
+
+        <div class="theme-control-block">
+          <div class="theme-control-head"><strong>${tr("theme_palette_title", lang)}</strong><small>${tr("theme_palette_sub", lang)}</small></div>
+          <div class="theme-swatch-grid">${paletteOptionsHtml}</div>
+        </div>
+
+        <div class="theme-control-block">
+          <div class="theme-control-head"><strong>${tr("theme_background_title", lang)}</strong><small>${tr("theme_background_sub", lang)}</small></div>
+          <div class="theme-swatch-grid">${backgroundOptionsHtml}</div>
+        </div>
+
+        <div class="custom-color-row">
+          <label for="customAccentColor"><strong>${tr("theme_accent_custom", lang)}</strong><small>${tr("theme_accent_custom_sub", lang)}</small></label>
+          <span class="custom-color-actions"><input class="color-input" type="color" id="customAccentColor" value="${currentAccent}" aria-label="${tr("theme_accent_custom", lang)}" /><button type="button" class="btn-secondary btn-compact" id="btnResetAccent" ${customAccent ? "" : "disabled"}>${tr("theme_accent_reset", lang)}</button></span>
+        </div>
+
+        <div class="custom-color-row">
+          <label for="customBackgroundColor"><strong>${tr("theme_background_custom", lang)}</strong><small>${tr("theme_background_sub", lang)}</small></label>
+          <span class="custom-color-actions"><input class="color-input" type="color" id="customBackgroundColor" value="${customBackground || currentBackground}" aria-label="${tr("theme_background_custom", lang)}" /><button type="button" class="btn-secondary btn-compact" id="btnResetBackground" ${backgroundId === "auto" && !customBackground ? "disabled" : ""}>${tr("theme_background_reset", lang)}</button></span>
+        </div>
+
+        <div class="theme-preview" aria-label="${tr("theme_preview_title", lang)}">
+          <strong>${tr("theme_preview_title", lang)}</strong>
+          <small>${tr("theme_preview_muted", lang)}</small>
+          <div class="theme-preview-actions"><span class="btn-primary">${tr("theme_preview_primary", lang)}</span><span class="btn-secondary">${tr("theme_preview_secondary", lang)}</span></div>
+        </div>
+        <button type="button" class="btn-secondary theme-reset-btn" id="btnResetAppearance">${tr("theme_reset_appearance", lang)}</button>
         <div class="setting-row">
           <span class="setting-icon">◉</span>
           <span class="setting-info"><strong>${tr("mask_amounts", lang)}</strong><small>${tr("mask_amounts_sub", lang)}</small></span>
@@ -1810,11 +2081,93 @@
     bindGoTabs(container);
     document.getElementById("btnCustomizeDash").addEventListener("click", openDashboardCustomizeModal);
 
-    document.getElementById("switchTheme").addEventListener("click", () => {
-      Store.updateSetting("theme", getTheme() === "dark" ? "light" : "dark");
-      applyAppearance();
-      renderSettings(container);
+    container.querySelectorAll("[data-theme-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        Store.updateSetting("theme", btn.getAttribute("data-theme-mode"));
+        applyAppearance();
+        renderSettings(container);
+      });
     });
+
+    container.querySelectorAll("[data-ui-palette]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        Store.updateSetting("ui_palette", btn.getAttribute("data-ui-palette"));
+        Store.updateSetting("ui_accent_color", "");
+        applyAppearance();
+        renderSettings(container);
+      });
+    });
+
+    container.querySelectorAll("[data-ui-background]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextBackground = btn.getAttribute("data-ui-background");
+        if (nextBackground === "custom" && !getCustomBackgroundColor()) Store.updateSetting("ui_background_color", currentBackground);
+        Store.updateSetting("ui_background", nextBackground);
+        applyAppearance();
+        renderSettings(container);
+      });
+    });
+
+    const customAccentInput = document.getElementById("customAccentColor");
+    if (customAccentInput) {
+      customAccentInput.addEventListener("input", () => {
+        Store.updateSetting("ui_accent_color", customAccentInput.value);
+        applyAppearance();
+        const resetAccentButton = document.getElementById("btnResetAccent");
+        if (resetAccentButton) resetAccentButton.disabled = false;
+      });
+      customAccentInput.addEventListener("change", () => {
+        showToast(tr("toast_saved", lang));
+        renderSettings(container);
+      });
+    }
+
+    const btnResetAccent = document.getElementById("btnResetAccent");
+    if (btnResetAccent) {
+      btnResetAccent.addEventListener("click", () => {
+        Store.updateSetting("ui_accent_color", "");
+        applyAppearance();
+        renderSettings(container);
+      });
+    }
+
+    const customBackgroundInput = document.getElementById("customBackgroundColor");
+    if (customBackgroundInput) {
+      customBackgroundInput.addEventListener("input", () => {
+        Store.updateSetting("ui_background_color", customBackgroundInput.value);
+        Store.updateSetting("ui_background", "custom");
+        applyAppearance();
+        const resetBackgroundButton = document.getElementById("btnResetBackground");
+        if (resetBackgroundButton) resetBackgroundButton.disabled = false;
+      });
+      customBackgroundInput.addEventListener("change", () => {
+        showToast(tr("toast_saved", lang));
+        renderSettings(container);
+      });
+    }
+
+    const btnResetBackground = document.getElementById("btnResetBackground");
+    if (btnResetBackground) {
+      btnResetBackground.addEventListener("click", () => {
+        Store.updateSetting("ui_background", "auto");
+        Store.updateSetting("ui_background_color", "");
+        applyAppearance();
+        renderSettings(container);
+      });
+    }
+
+    const btnResetAppearance = document.getElementById("btnResetAppearance");
+    if (btnResetAppearance) {
+      btnResetAppearance.addEventListener("click", () => {
+        Store.updateSetting("ui_palette", "classic");
+        Store.updateSetting("ui_accent_color", "");
+        Store.updateSetting("ui_background", "auto");
+        Store.updateSetting("ui_background_color", "");
+        applyAppearance();
+        renderSettings(container);
+        showToast(tr("toast_saved", lang));
+      });
+    }
 
     document.getElementById("switchMask").addEventListener("click", () => {
       Store.updateSetting("mask_amounts", !getMasked());
@@ -1843,9 +2196,12 @@
     const btnSavePin = document.getElementById("btnSavePin");
     if (btnSavePin) {
       btnSavePin.addEventListener("click", () => {
-        const rawPin = toEnglishDigits(document.getElementById("pinSetupInput").value.trim());
+        const pinInput = document.getElementById("pinSetupInput");
+        const rawPin = toEnglishDigits(pinInput.value.trim());
         if (rawPin.length < 4) {
+          markFieldError(pinInput);
           alert(tr("err_pin_invalid", lang));
+          pinInput.focus();
           return;
         }
         Store.updateSetting("app_pin", rawPin);
@@ -1927,7 +2283,7 @@
             "تراکنش‌ها: مبلغ، عنوان، نوع، دسته‌بندی، حساب یا کارت، طرف حساب، تاریخ، اولویت، برچسب و یادداشت.",
             "هدف‌ها و مبالغ ثبت‌شده برای هر هدف، به‌همراه فهرست‌های سفارشی مانند دسته‌بندی‌ها، حساب‌ها، طرف حساب‌ها، برچسب‌ها و عنوان‌های آماده.",
             "مشخصات اختیاری کارت بانکی که خودتان وارد می‌کنید؛ مانند نام کارت، بانک، صاحب حساب، شماره کارت یا حساب، شبا و مانده‌ای که خودتان وارد می‌کنید یا از پیامک واردشده خوانده می‌شود.",
-            "تنظیماتی مانند زبان، پوسته، فونت، چیدمان خانه، پنهان‌سازی مبالغ، نرخ‌های ارز ذخیره‌شده و PIN اختیاری برنامه.",
+            "تنظیماتی مانند زبان، حالت روشنایی، پالت و پس‌زمینه، فونت، چیدمان خانه، پنهان‌سازی مبالغ، نرخ‌های ارز ذخیره‌شده و PIN اختیاری برنامه.",
             "هرگز رمز اینترنت‌بانک، رمز کارت، CVV2 یا تاریخ انقضای کارت را وارد نکنید؛ برنامه به آن‌ها نیاز ندارد."
           ]
         },
@@ -2026,7 +2382,7 @@
             "Transactions: amount, title, type, category, account/card, merchant or payee, date, priority, tags and notes.",
             "Goals and goal entries, plus custom lists such as categories, accounts, merchants, tags and quick titles.",
             "Optional bank-card details you type, such as card name, bank, holder, card/account number, Sheba/IBAN and a balance you enter or one read from an SMS you import.",
-            "Preferences such as language, theme, font, Home layout, amount masking, saved exchange rates and your optional app PIN.",
+            "Preferences such as language, light/dark mode, palette and background, font, Home layout, amount masking, saved exchange rates and your optional app PIN.",
             "Never enter internet-bank passwords, card PINs, CVV2 values or card expiry dates. The app does not need them."
           ]
         },
@@ -2300,12 +2656,16 @@
     document.getElementById("btnSaveGoal").addEventListener("click", async () => {
       const title = document.getElementById("gTitle").value.trim();
       if (!title) {
+        markFieldError(document.getElementById("gTitle"));
         alert(tr("err_title", lang));
+        document.getElementById("gTitle").focus();
         return;
       }
       const target = parseGoalAmt();
       if (target <= 0) {
+        markFieldError(targetEl);
         alert(tr("err_amount", lang));
+        targetEl.focus();
         return;
       }
       Store.saveGoal({
@@ -2317,8 +2677,8 @@
         notes: document.getElementById("gNotes").value.trim()
       });
       const saveButton = document.getElementById("btnSaveGoal");
-      saveButton.disabled = true;
-      try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
+      setButtonLoading(saveButton, true);
+      try { await Store.flush(); } catch (_) { setButtonLoading(saveButton, false); return; }
       closeTransactionModal();
       showToast(tr("toast_saved", lang));
       renderCurrentTab();
@@ -2423,12 +2783,16 @@
     document.getElementById("btnSaveGoalEntry").addEventListener("click", async () => {
       const title = document.getElementById("geTitle").value.trim();
       if (!title) {
+        markFieldError(document.getElementById("geTitle"));
         alert(tr("err_title", lang));
+        document.getElementById("geTitle").focus();
         return;
       }
       const amt = parseEntryAmt();
       if (amt <= 0) {
+        markFieldError(amtEl);
         alert(tr("err_amount", lang));
+        amtEl.focus();
         return;
       }
       Store.addGoalEntry(goalId, {
@@ -2438,8 +2802,8 @@
         notes: document.getElementById("geNotes").value.trim()
       });
       const saveButton = document.getElementById("btnSaveGoalEntry");
-      saveButton.disabled = true;
-      try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
+      setButtonLoading(saveButton, true);
+      try { await Store.flush(); } catch (_) { setButtonLoading(saveButton, false); return; }
       closeTransactionModal();
       showToast(tr("toast_saved", lang));
       renderCurrentTab();
@@ -2805,12 +3169,16 @@
     document.getElementById("btnSubmitTx").addEventListener("click", async () => {
       const title = document.getElementById("fTitle").value.trim();
       if (!title) {
+        markFieldError(document.getElementById("fTitle"));
         alert(tr("err_title", lang));
+        document.getElementById("fTitle").focus();
         return;
       }
       const amt = parseModalAmount();
       if (amt <= 0) {
+        markFieldError(amountEl);
         alert(tr("err_amount", lang));
+        amountEl.focus();
         return;
       }
 
@@ -2829,8 +3197,8 @@
       });
 
       const saveButton = document.getElementById("btnSubmitTx");
-      saveButton.disabled = true;
-      try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
+      setButtonLoading(saveButton, true);
+      try { await Store.flush(); } catch (_) { setButtonLoading(saveButton, false); return; }
       suppressTxDraftCapture = true;
       clearTxDraft();
       closeTransactionModal();
@@ -2867,6 +3235,18 @@
       applyAppearance();
       renderCurrentTab();
     });
+
+    if (typeof window.matchMedia === "function") {
+      const colorSchemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
+      const onColorSchemeChange = () => {
+        if (getThemeMode() === "system") {
+          applyAppearance();
+          renderCurrentTab();
+        }
+      };
+      if (typeof colorSchemeQuery.addEventListener === "function") colorSchemeQuery.addEventListener("change", onColorSchemeChange);
+      else if (typeof colorSchemeQuery.addListener === "function") colorSchemeQuery.addListener(onColorSchemeChange);
+    }
 
     const btnMaskToggle = document.getElementById("btnMaskToggle");
     if (btnMaskToggle) {
@@ -2959,6 +3339,8 @@
   function boot() {
     Store.ready.then(initApp).catch((error) => {
       const message = document.createElement("p");
+      message.className = "app-error";
+      message.setAttribute("role", "alert");
       message.textContent = "Could not unlock encrypted storage. Your data was not reset. " + error.message;
       document.getElementById("iosContent").replaceChildren(message);
     });

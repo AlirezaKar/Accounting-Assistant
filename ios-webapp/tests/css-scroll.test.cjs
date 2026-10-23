@@ -46,3 +46,21 @@ test("amount keypad and top undo banner have phone-friendly layout rules", () =>
   assert.match(blockAfter(".undo-progress span"), /width:\s*100%/);
   assert.match(blockAfter(".draft-banner"), /display:\s*flex/);
 });
+test("design tokens define one spacing, radius, icon and control system", () => {
+  for (const token of ["--space-1:", "--space-2:", "--space-3:", "--space-4:", "--space-5:", "--space-6:", "--radius-sm:", "--radius-md:", "--radius-lg:", "--icon-size-md:", "--control-height:"]) {
+    assert.ok(css.includes(token), `missing token ${token}`);
+  }
+  assert.match(blockAfter("\n.ios-content {"), /gap:\s*var\(--space-4\)/);
+  assert.match(blockAfter(".ios-card"), /padding:\s*var\(--space-4\)/);
+  assert.match(blockAfter("\n.btn-primary {"), /min-height:\s*var\(--control-height\)/);
+  assert.match(blockAfter(".icon-action-btn svg"), /width:\s*var\(--icon-size-sm\)/);
+});
+
+test("interactive states cover focus, disabled, loading, error and selected themes", () => {
+  assert.match(css, /:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--focus-ring\)/s);
+  assert.match(blockAfter("button:disabled"), /cursor:\s*not-allowed/);
+  assert.match(blockAfter(".is-loading::after"), /animation:\s*loading-spin/);
+  assert.match(css, /\[aria-invalid="true"\]/);
+  assert.match(blockAfter('.theme-swatch[aria-pressed="true"]'), /border-color:\s*var\(--accent\)/);
+  assert.match(blockAfter("\n.theme-swatch {"), /min-height:\s*var\(--control-height\)/);
+});

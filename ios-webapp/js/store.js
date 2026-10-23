@@ -324,6 +324,10 @@ window.AppStore = (() => {
         iphone_frame: true,
         mask_amounts: false,
         draft_ttl_minutes: 5,
+        ui_palette: "classic",
+        ui_accent_color: "",
+        ui_background: "auto",
+        ui_background_color: "",
         last_rate_update: ""
       },
       cms_items: getDefaultCmsItems(),
@@ -376,6 +380,10 @@ window.AppStore = (() => {
                 iphone_frame: true,
                 mask_amounts: false,
                 draft_ttl_minutes: 5,
+                ui_palette: "classic",
+                ui_accent_color: "",
+                ui_background: "auto",
+                ui_background_color: "",
                 last_rate_update: ""
               },
               parsed.settings || {}
