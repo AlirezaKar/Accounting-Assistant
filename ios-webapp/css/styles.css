@@ -2042,6 +2042,37 @@ html[dir="ltr"] .switch.on::after {
   outline: 2px solid var(--accent);
 }
 
+/* Terms & Privacy page */
+.terms-section {
+  line-height: 1.75;
+}
+
+.terms-section .card-title {
+  margin-bottom: 10px;
+}
+
+.terms-section p {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+
+.terms-list {
+  margin: 0;
+  padding-inline-start: 20px;
+  font-size: 13px;
+}
+
+.terms-list li {
+  margin: 5px 0;
+}
+
+.terms-updated {
+  color: var(--text-secondary);
+  font-size: 11.5px !important;
+  margin-top: 12px !important;
+  margin-bottom: 0 !important;
+}
+
 /* Patch notes */
 .patch-notes-card summary {
   cursor: pointer;

@@ -22,9 +22,10 @@ async function main(){
  d.querySelector('[data-tab="transactions"]').click();assert(d.getElementById('txSumIncome'));assert(d.getElementById('txSumExpense'));assert(d.querySelector('.day-label'));assert(d.querySelector('#txListContainer .tx-item'));
  // Goals dock tab hosts the goal manager.
  d.querySelector('[data-tab="goals"]').click();assert(d.getElementById('btnCreateNewGoal'));
- // More hub links to the six sub-pages; dashboard customization lives under More -> Settings.
- d.querySelector('[data-tab="more"]').click();assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,6);
- d.querySelector('#iosContent [data-go-tab="settings"]').click();assert(d.getElementById('btnCustomizeDash'));
+ // More hub links to the seven sub-pages; Terms explains storage/backups; customization lives under Settings.
+ d.querySelector('[data-tab="more"]').click();assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,7);
+ d.querySelector('#iosContent [data-go-tab="terms"]').click();const termsText=d.getElementById('iosContent').textContent;assert(termsText.includes('AES-256-GCM'));assert(termsText.includes('PBKDF2-SHA256'));assert(termsText.includes('Nobitex'));
+ d.querySelector('#iosContent [data-go-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="settings"]').click();assert(d.getElementById('btnCustomizeDash'));
  d.getElementById('btnCustomizeDash').click();assert(d.getElementById('custGoalSelect'));d.getElementById('btnCancelDashCust').click();
  // Bank cards live under More -> Cards.
  d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="cards"]').click();assert(d.getElementById('btnAddBankCard'));
