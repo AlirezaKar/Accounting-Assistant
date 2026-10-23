@@ -328,6 +328,7 @@ window.AppStore = (() => {
         ui_accent_color: "",
         ui_background: "auto",
         ui_background_color: "",
+        app_biometric: null,
         last_rate_update: ""
       },
       cms_items: getDefaultCmsItems(),
@@ -384,6 +385,7 @@ window.AppStore = (() => {
                 ui_accent_color: "",
                 ui_background: "auto",
                 ui_background_color: "",
+                app_biometric: null,
                 last_rate_update: ""
               },
               parsed.settings || {}
