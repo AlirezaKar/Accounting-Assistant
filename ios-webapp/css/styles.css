@@ -314,6 +314,8 @@ textarea:disabled {
     overflow: hidden;
   }
   .ios-content {
+    flex: 1 1 0;
+    height: 0;
     min-height: 0;
   }
   .ios-tabbar {
@@ -500,6 +502,7 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior-y: contain;
   padding: var(--space-1) var(--space-4) var(--space-4);
   -webkit-overflow-scrolling: touch;
   display: flex;
@@ -516,6 +519,11 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 /* Where the dock overlays the content (desktop frame: absolute dock),
    reserve space so the last items can scroll fully above it. */
 @media (min-width: 600px) {
+  body.iphone-frame-mode .ios-content {
+    flex-basis: 0;
+    height: 0;
+  }
+
   body.iphone-frame-mode .ios-content::after {
     height: 84px;
   }
@@ -2154,37 +2162,6 @@ html[dir="ltr"] .switch.on::after {
   margin-top: var(--space-1);
 }
 
-.amount-keypad {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-  direction: ltr;
-}
-
-.amount-key {
-  min-height: var(--control-height);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: var(--bg-card);
-  color: var(--text-primary);
-  font-family: inherit;
-  font-size: 19px;
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-
-.amount-key:active {
-  background: var(--accent-soft);
-  transform: scale(0.98);
-}
-
-.amount-key.utility {
-  color: var(--text-secondary);
-  font-size: 16px;
-}
-
 .draft-banner {
   display: flex;
   align-items: center;
@@ -2416,6 +2393,37 @@ html[dir="ltr"] .switch.on::after {
   padding: var(--space-6) var(--space-5);
   text-align: center;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+.biometric-setting {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.biometric-setting p,
+.biometric-help {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.biometric-setting .btn-secondary,
+.biometric-unlock-btn {
+  width: 100%;
+  min-height: var(--control-height);
+}
+
+.lock-status {
+  margin: 0 0 var(--space-3);
+  color: var(--expense);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lock-status[hidden] {
+  display: none;
 }
 
 .lock-icon-circle {

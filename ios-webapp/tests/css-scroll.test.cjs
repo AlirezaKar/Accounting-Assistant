@@ -40,8 +40,19 @@ test("phone layout keeps the dock in flow (no overlay clearance needed)", () => 
   assert.match(mobile, /\.ios-tabbar\s*\{[^}]*position:\s*relative/);
   assert.match(mobile, /\.ios-content\s*\{[^}]*min-height:\s*0/);
 });
-test("amount keypad and top undo banner have phone-friendly layout rules", () => {
-  assert.match(blockAfter(".amount-keypad"), /grid-template-columns:\s*repeat\(3, 1fr\)/);
+test("mobile and frame shells bound the flex scroller without clipping its full page", () => {
+  const mobileStart = css.indexOf("@media (max-width: 599px)");
+  assert.notEqual(mobileStart, -1);
+  const mobile = css.slice(mobileStart, mobileStart + 900);
+  assert.match(mobile, /\.ios-content\s*\{[^}]*flex:\s*1 1 0;[^}]*height:\s*0;[^}]*min-height:\s*0;/s);
+  const frame = blockAfter("body.iphone-frame-mode .ios-content {");
+  assert.match(frame, /flex-basis:\s*0/);
+  assert.match(frame, /height:\s*0/);
+  assert.match(blockAfter("\n.ios-content {"), /overscroll-behavior-y:\s*contain/);
+});
+
+test("native amount entry removes the in-sheet keypad; undo and draft banners stay phone-friendly", () => {
+  assert.doesNotMatch(css, /\.amount-keypad|\.amount-key\s*\{/);
   assert.match(blockAfter(".undo-banner"), /position:\s*fixed/);
   assert.match(blockAfter(".undo-progress span"), /width:\s*100%/);
   assert.match(blockAfter(".draft-banner"), /display:\s*flex/);

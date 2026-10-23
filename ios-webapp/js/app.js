@@ -51,6 +51,7 @@
   };
 
   const DRAFT_TTL_OPTIONS = [0, 1, 5, 10, 15, 30, 60];
+  const MORE_SUBPAGES = new Set(["cms", "converter", "cards", "reports", "backup", "settings", "terms"]);
 
   // Personalization palettes: one primary accent per palette. Semantic
   // income/expense/warning colors stay separate so meaning does not change
@@ -181,6 +182,12 @@
 
   function getCustomBackgroundColor() {
     return normalizeHexColor(Store.getSettings().ui_background_color, "");
+  }
+
+  function getBiometricCredential() {
+    const credential = Store.getSettings().app_biometric;
+    if (!credential || typeof credential !== "object" || credential.version !== 1 || !credential.id || !credential.publicKey) return null;
+    return credential;
   }
 
   function resolveUiBackground(palette, mode) {
@@ -316,7 +323,7 @@
   function bindGoTabs(scope) {
     scope.querySelectorAll("[data-go-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        switchTab(btn.getAttribute("data-go-tab"));
+        navigateToTab(btn.getAttribute("data-go-tab"));
       });
     });
   }
@@ -586,11 +593,17 @@
       btnLock.style.display = settings.app_pin ? "grid" : "none";
     }
 
+    const biometricCredential = getBiometricCredential();
     const lblLockTitle = document.getElementById("lblLockTitle");
     if (lblLockTitle) {
       lblLockTitle.textContent = tr("lock_screen_title", lang);
-      document.getElementById("lblLockSub").textContent = tr("lock_screen_sub", lang);
+      document.getElementById("lblLockSub").textContent = tr(biometricCredential ? "lock_screen_biometric_sub" : "lock_screen_sub", lang);
       document.getElementById("btnUnlockSubmit").textContent = tr("btn_unlock", lang);
+      const btnUnlockBiometric = document.getElementById("btnUnlockBiometric");
+      if (btnUnlockBiometric) {
+        btnUnlockBiometric.textContent = tr("biometric_unlock", lang);
+        btnUnlockBiometric.style.display = settings.app_pin && biometricCredential ? "block" : "none";
+      }
     }
 
     document.getElementById("lblTabDashboard").textContent = tr("tab_dashboard", lang);
@@ -605,12 +618,104 @@
     });
   }
 
-  function switchTab(tabName) {
+  function replaceAppHistory(tabName) {
+    try {
+      if (!window.history || typeof window.history.replaceState !== "function") return;
+      const previous = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
+      window.history.replaceState({ ...previous, accountingAssistantApp: true, tab: tabName, parent: null }, "", window.location.href);
+    } catch (_) {}
+  }
+
+  function switchTab(tabName, options = {}) {
     currentTab = tabName;
+    if (!options.fromHistory && !options.keepHistory) replaceAppHistory(tabName);
     applyAppearance();
     renderCurrentTab();
     const container = document.getElementById("iosContent");
     if (container) container.scrollTop = 0;
+  }
+
+  function goBackToMore() {
+    if (!MORE_SUBPAGES.has(currentTab)) return;
+    const state = window.history && window.history.state;
+    if (state && state.accountingAssistantApp && state.tab === currentTab && state.parent === "more" && window.history.length > 1) {
+      const fromTab = currentTab;
+      window.history.back();
+      // Fall back if a browser exposes History but does not dispatch popstate.
+      setTimeout(() => {
+        if (currentTab === fromTab) {
+          replaceAppHistory("more");
+          switchTab("more", { fromHistory: true });
+        }
+      }, 350);
+      return;
+    }
+    replaceAppHistory("more");
+    switchTab("more", { fromHistory: true });
+  }
+
+  function navigateToTab(tabName) {
+    if (tabName === "more" && MORE_SUBPAGES.has(currentTab)) {
+      goBackToMore();
+      return;
+    }
+    if (currentTab === "more" && MORE_SUBPAGES.has(tabName)) {
+      try {
+        const previous = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
+        window.history.pushState({ ...previous, accountingAssistantApp: true, tab: tabName, parent: "more" }, "", window.location.href);
+      } catch (_) {}
+      switchTab(tabName, { keepHistory: true });
+      return;
+    }
+    switchTab(tabName);
+  }
+
+  function initAppNavigation() {
+    replaceAppHistory(currentTab);
+    window.addEventListener("popstate", (event) => {
+      const state = event.state;
+      if (state && state.accountingAssistantApp && typeof state.tab === "string") {
+        switchTab(state.tab, { fromHistory: true });
+      } else if (MORE_SUBPAGES.has(currentTab)) {
+        switchTab("more", { fromHistory: true });
+      }
+    });
+  }
+
+  function installSwipeBack() {
+    let start = null;
+    document.addEventListener("touchstart", (event) => {
+      start = null;
+      if (!MORE_SUBPAGES.has(currentTab) || event.touches.length !== 1) return;
+      if (document.getElementById("txModalBackdrop")?.classList.contains("open")) return;
+      if (document.getElementById("lockOverlay")?.classList.contains("locked")) return;
+      const target = event.target && typeof event.target.closest === "function" ? event.target : null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"], .jalali-calendar')) return;
+      const touch = event.touches[0];
+      const width = window.innerWidth || document.documentElement.clientWidth || 0;
+      const edge = Math.max(24, Math.min(40, width * 0.05));
+      const side = touch.clientX <= edge ? "left" : touch.clientX >= width - edge ? "right" : "";
+      if (!side) return;
+      start = { x: touch.clientX, y: touch.clientY, side, at: Date.now() };
+    }, { passive: true });
+
+    document.addEventListener("touchend", (event) => {
+      if (!start || !event.changedTouches.length) return;
+      const initial = start;
+      start = null;
+      const touch = event.changedTouches[0];
+      const dx = touch.clientX - initial.x;
+      const dy = touch.clientY - initial.y;
+      const movedInward = initial.side === "left" ? dx >= 76 : dx <= -76;
+      if (movedInward && Math.abs(dx) > Math.abs(dy) * 1.35 && Date.now() - initial.at < 1200) {
+        const fromTab = currentTab;
+        // Let Safari/Android's native history gesture win first, if it fires.
+        setTimeout(() => {
+          if (currentTab === fromTab) goBackToMore();
+        }, 160);
+      }
+    }, { passive: true });
+    document.addEventListener("touchcancel", () => { start = null; }, { passive: true });
   }
 
   function renderCurrentTab() {
@@ -1938,8 +2043,61 @@
     });
   }
 
+  function syncAppearanceControls(container) {
+    if (!container) return;
+    const mode = getThemeMode();
+    const resolvedTheme = getResolvedTheme();
+    const paletteId = getUiPaletteId();
+    const palette = UI_PALETTES[paletteId];
+    const backgroundId = getUiBackgroundId();
+    const customBackground = getCustomBackgroundColor();
+    const background = resolveUiBackground(palette, resolvedTheme);
+    const surfaceTheme = isLightHex(background) ? "light" : "dark";
+    const customAccent = getCustomAccentColor();
+
+    container.querySelectorAll("[data-theme-mode]").forEach((btn) => {
+      const selected = btn.getAttribute("data-theme-mode") === mode;
+      btn.classList.toggle("active", selected);
+      btn.setAttribute("aria-pressed", String(selected));
+    });
+    container.querySelectorAll("[data-ui-palette]").forEach((btn) => {
+      const id = btn.getAttribute("data-ui-palette");
+      const selected = id === paletteId;
+      const swatch = UI_PALETTES[id]?.[surfaceTheme];
+      btn.setAttribute("aria-pressed", String(selected));
+      if (swatch) {
+        btn.style.setProperty("--swatch-accent", swatch.accent);
+        btn.style.setProperty("--swatch-bg", swatch.bg);
+      }
+    });
+    container.querySelectorAll("[data-ui-background]").forEach((btn) => {
+      const id = btn.getAttribute("data-ui-background");
+      const selected = id === backgroundId;
+      const swatch = id === "auto"
+        ? palette[resolvedTheme].bg
+        : id === "custom"
+          ? customBackground || background
+          : UI_BACKGROUNDS[id]?.[resolvedTheme];
+      btn.setAttribute("aria-pressed", String(selected));
+      if (swatch) {
+        btn.style.setProperty("--swatch-accent", swatch);
+        btn.style.setProperty("--swatch-bg", swatch);
+      }
+    });
+
+    const accentInput = container.querySelector("#customAccentColor");
+    if (accentInput) accentInput.value = customAccent || getAppliedAccentColor();
+    const backgroundInput = container.querySelector("#customBackgroundColor");
+    if (backgroundInput) backgroundInput.value = customBackground || background;
+    const resetAccent = container.querySelector("#btnResetAccent");
+    if (resetAccent) resetAccent.disabled = !customAccent;
+    const resetBackground = container.querySelector("#btnResetBackground");
+    if (resetBackground) resetBackground.disabled = backgroundId === "auto" && !customBackground;
+  }
+
   // --- 8. Settings (More sub-page) ---
   function renderSettings(container) {
+    const scrollTop = container.scrollTop;
     const lang = getLang();
     const settings = Store.getSettings();
     const currentFont = settings.font_choice || "vazir_nazanin";
@@ -2059,6 +2217,8 @@
           <input
             type="password"
             inputmode="numeric"
+            pattern="[0-9]*"
+            autocomplete="off"
             class="ios-input"
             style="flex:1;min-width:150px;"
             id="pinSetupInput"
@@ -2073,6 +2233,9 @@
               : ""
           }
         </div>
+        ${settings.app_pin
+          ? `<div class="biometric-setting"><p>${tr("biometric_setting_desc", lang)}</p><button type="button" class="btn-secondary" id="btnBiometricToggle">${getBiometricCredential() ? tr("biometric_disable", lang) : tr("biometric_enable", lang)}</button></div>`
+          : `<p class="biometric-help">${tr("biometric_requires_pin", lang)}</p>`}
       </div>
 
       <details class="ios-card patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
@@ -2080,12 +2243,15 @@
 
     bindGoTabs(container);
     document.getElementById("btnCustomizeDash").addEventListener("click", openDashboardCustomizeModal);
+    const refreshAppearance = () => {
+      applyAppearance();
+      syncAppearanceControls(container);
+    };
 
     container.querySelectorAll("[data-theme-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         Store.updateSetting("theme", btn.getAttribute("data-theme-mode"));
-        applyAppearance();
-        renderSettings(container);
+        refreshAppearance();
       });
     });
 
@@ -2093,8 +2259,7 @@
       btn.addEventListener("click", () => {
         Store.updateSetting("ui_palette", btn.getAttribute("data-ui-palette"));
         Store.updateSetting("ui_accent_color", "");
-        applyAppearance();
-        renderSettings(container);
+        refreshAppearance();
       });
     });
 
@@ -2103,8 +2268,7 @@
         const nextBackground = btn.getAttribute("data-ui-background");
         if (nextBackground === "custom" && !getCustomBackgroundColor()) Store.updateSetting("ui_background_color", currentBackground);
         Store.updateSetting("ui_background", nextBackground);
-        applyAppearance();
-        renderSettings(container);
+        refreshAppearance();
       });
     });
 
@@ -2112,13 +2276,10 @@
     if (customAccentInput) {
       customAccentInput.addEventListener("input", () => {
         Store.updateSetting("ui_accent_color", customAccentInput.value);
-        applyAppearance();
-        const resetAccentButton = document.getElementById("btnResetAccent");
-        if (resetAccentButton) resetAccentButton.disabled = false;
+        refreshAppearance();
       });
       customAccentInput.addEventListener("change", () => {
         showToast(tr("toast_saved", lang));
-        renderSettings(container);
       });
     }
 
@@ -2126,8 +2287,7 @@
     if (btnResetAccent) {
       btnResetAccent.addEventListener("click", () => {
         Store.updateSetting("ui_accent_color", "");
-        applyAppearance();
-        renderSettings(container);
+        refreshAppearance();
       });
     }
 
@@ -2136,13 +2296,10 @@
       customBackgroundInput.addEventListener("input", () => {
         Store.updateSetting("ui_background_color", customBackgroundInput.value);
         Store.updateSetting("ui_background", "custom");
-        applyAppearance();
-        const resetBackgroundButton = document.getElementById("btnResetBackground");
-        if (resetBackgroundButton) resetBackgroundButton.disabled = false;
+        refreshAppearance();
       });
       customBackgroundInput.addEventListener("change", () => {
         showToast(tr("toast_saved", lang));
-        renderSettings(container);
       });
     }
 
@@ -2151,8 +2308,7 @@
       btnResetBackground.addEventListener("click", () => {
         Store.updateSetting("ui_background", "auto");
         Store.updateSetting("ui_background_color", "");
-        applyAppearance();
-        renderSettings(container);
+        refreshAppearance();
       });
     }
 
@@ -2163,8 +2319,7 @@
         Store.updateSetting("ui_accent_color", "");
         Store.updateSetting("ui_background", "auto");
         Store.updateSetting("ui_background_color", "");
-        applyAppearance();
-        renderSettings(container);
+        refreshAppearance();
         showToast(tr("toast_saved", lang));
       });
     }
@@ -2215,11 +2370,48 @@
     if (btnRemovePin) {
       btnRemovePin.addEventListener("click", () => {
         Store.updateSetting("app_pin", "");
+        Store.updateSetting("app_biometric", null);
         showToast(tr("toast_saved", lang));
         applyAppearance();
         renderSettings(container);
       });
     }
+
+    const btnBiometricToggle = document.getElementById("btnBiometricToggle");
+    if (btnBiometricToggle) {
+      btnBiometricToggle.addEventListener("click", async () => {
+        const disabling = Boolean(getBiometricCredential());
+        setButtonLoading(btnBiometricToggle, true);
+        try {
+          if (disabling) {
+            Store.updateSetting("app_biometric", null);
+            await Store.flush();
+            showToast(tr("biometric_disabled_toast", lang));
+          } else {
+            if (!window.AppBiometric) {
+              showToast(tr("biometric_unsupported", lang));
+              return;
+            }
+            const credential = await window.AppBiometric.createCredential(window.location.hostname);
+            Store.updateSetting("app_biometric", credential);
+            await Store.flush();
+            showToast(tr("biometric_enabled_toast", lang));
+          }
+          applyAppearance();
+          renderSettings(container);
+        } catch (error) {
+          const message = error && error.name === "NotAllowedError"
+            ? "biometric_setup_cancelled"
+            : error && error.code === "unsupported"
+              ? "biometric_unsupported"
+              : "biometric_setup_failed";
+          showToast(tr(message, lang));
+        } finally {
+          setButtonLoading(btnBiometricToggle, false);
+        }
+      });
+    }
+    container.scrollTop = scrollTop;
   }
 
   // --- 9. More hub (dock tab) ---
@@ -2304,7 +2496,7 @@
             "گذرواژه پشتیبان در برنامه ذخیره نمی‌شود و راهی برای بازنشانی آن وجود ندارد. اگر گذرواژه را فراموش کنید یا فایل آسیب ببیند، آن پشتیبان قابل خواندن نیست. فایل و گذرواژه را جداگانه و امن نگه دارید.",
             "فایل پشتیبان شامل تراکنش‌ها، هدف‌ها، فهرست‌ها و کارت‌های ذخیره‌شده، نرخ‌های ارز و بعضی تنظیمات نمایشی است؛ بنابراین حتی در حالت رمزنگاری‌شده هم آن را فایل حساس بدانید و فقط در جای مورداعتماد نگه دارید.",
             "هنگام بازیابی، اگر فایل رمزنگاری‌شده باشد گذرواژه خواسته می‌شود. فایل‌های JSON قدیمیِ بدون رمز هم پذیرفته می‌شوند؛ با آن‌ها مانند سند مالی خوانا رفتار کنید و نسخه‌های قدیمی بدون رمز را امن نگه دارید یا حذف کنید.",
-            "بازیابی در این نسخه «ادغام» است: رکورد هم‌شناسه به‌روز و رکورد تازه اضافه می‌شود و رکورد فعلی‌ای که در فایل نیست معمولاً باقی می‌ماند؛ فهرست هدف‌ها جایگزین می‌شود و تنظیمات و PIN این نسخه از فایل بازیابی نمی‌شوند. پیش از واردکردن هر فایل، از وضعیت فعلی پشتیبان بگیرید و نتیجه را بررسی کنید.",
+            "بازیابی در این نسخه «ادغام» است: رکورد هم‌شناسه به‌روز و رکورد تازه اضافه می‌شود و رکورد فعلی‌ای که در فایل نیست معمولاً باقی می‌ماند؛ فهرست هدف‌ها جایگزین می‌شود و تنظیمات، PIN و اطلاعات زیست‌سنجی این نسخه از فایل بازیابی نمی‌شوند. پیش از واردکردن هر فایل، از وضعیت فعلی پشتیبان بگیرید و نتیجه را بررسی کنید.",
             "خروجی CSV برای صفحه‌گسترده است، رمزنگاری نشده و پشتیبان کامل محسوب نمی‌شود. آن را فقط وقتی بسازید و نگه دارید که با خوانا بودن اطلاعات تراکنش‌ها مشکلی ندارید."
           ]
         },
@@ -2312,7 +2504,7 @@
           title: "گذرواژه پشتیبان، PIN برنامه و پنهان‌سازی مبالغ چه فرقی دارند؟",
           bullets: [
             "گذرواژه پشتیبان: فقط فایل JSON صادرشده را رمزنگاری می‌کند تا نسخه‌ای که بیرون از دستگاه نگه می‌دارید بدون گذرواژه خوانده نشود. برنامه را قفل نمی‌کند و کلید ذخیره‌سازی روی دستگاه را تغییر نمی‌دهد.",
-            "PIN برنامه: یک قفل نمایشی اختیاری با حداقل ۴ نویسه است که هنگام بازکردن برنامه یا قفل دستی خواسته می‌شود. برای ساخت کلید رمزنگاری دستگاه یا پشتیبان استفاده نمی‌شود؛ پس در برابر کسی که دستگاه یا نمایه مرورگر باز، فایل پشتیبان یا دسترسی فنی دارد، به‌تنهایی کافی نیست. در برنامه راه بازنشانی PIN وجود ندارد.",
+            "PIN برنامه: یک قفل نمایشی اختیاری با حداقل ۴ نویسه است که هنگام بازکردن برنامه یا قفل دستی خواسته می‌شود. اگر فعال کنید، Face ID یا اثر انگشت هم فقط همین قفل نمایشی را باز می‌کند؛ کلید خصوصی را احرازگر/سیستم‌عامل مدیریت می‌کند و برنامه فقط کلید عمومی را در تنظیمات رمزنگاری‌شده نگه می‌دارد. PIN و زیست‌سنجی برای ساخت کلید رمزنگاری دستگاه یا پشتیبان استفاده نمی‌شوند؛ پس در برابر دسترسی فنی به دستگاه یا نمایه مرورگر، به‌تنهایی کافی نیستند. در برنامه راه بازنشانی PIN وجود ندارد.",
             "پنهان‌سازی مبالغ: فقط عددها را روی صفحه با نقطه نشان می‌دهد تا دیگران با نگاه‌کردن به صفحه آن‌ها را نبینند. داده را رمزنگاری یا حذف نمی‌کند و عنوان‌ها، تاریخ‌ها یا جزئیات کارت را لزوماً پنهان نمی‌کند؛ مبلغ داخل فرم ویرایش ممکن است دیده شود.",
             "قفل خود گوشی، رمز دستگاه و قابلیت‌های زیست‌سنجی سیستم‌عامل جدا از برنامه‌اند و همچنان مهم‌ترین لایه محافظت از دستگاه گم‌شده یا در دست دیگران هستند."
           ]
@@ -2342,7 +2534,7 @@
             "هیچ نرم‌افزاری امنیت مطلق تضمین نمی‌کند. بدافزار، افزونه مخرب، مرورگر یا سیستم‌عامل آلوده، دستگاه باز و بدون قفل، یا نسخه جعلی برنامه می‌تواند داده نمایان‌شده را ببیند یا تغییر دهد.",
             "رمزنگاری روی دستگاه در برابر کپی‌شدن صرفِ متن localStorage بدون کلید جداگانه کمک می‌کند؛ اما اگر کسی به همان نمایه مرورگر و کلید روی دستگاه دسترسی اجرایی داشته باشد، مرورگر می‌تواند داده را برای برنامه رمزگشایی کند.",
             "برنامه را فقط از نشانی مورداعتماد باز کنید، دستگاه و مرورگر را به‌روز نگه دارید، قفل دستگاه را فعال کنید و گذرواژه پشتیبان را در اختیار دیگران یا صفحه‌های ناشناس نگذارید.",
-            "برنامه هویت شما را بررسی نمی‌کند و چون نسخه‌ای روی سرور ندارد، نمی‌تواند کلید دستگاه، PIN یا گذرواژه پشتیبان فراموش‌شده را برایتان بازیابی کند."
+            "برنامه حساب کاربری یا احراز هویتِ سروری ندارد. اگر زیست‌سنجی را فعال کنید، مرورگر و احرازگر دستگاه فقط قفل نمایشی را به‌صورت محلی تأیید می‌کنند؛ چون نسخه‌ای از داده‌ها روی سرور نیست، برنامه نمی‌تواند کلید دستگاه، PIN یا گذرواژه پشتیبان فراموش‌شده را بازیابی کند."
           ]
         },
         {
@@ -2403,7 +2595,7 @@
             "The backup passphrase is not stored by the app and cannot be reset. If you forget it, or the file is damaged, that backup cannot be read. Keep the file and passphrase separately and safely.",
             "A backup includes transactions, goals, saved lists and cards, exchange rates and some display settings. Treat even an encrypted backup as a sensitive file and store it only somewhere you trust.",
             "When restoring, an encrypted file asks for its passphrase. Older plaintext JSON backups are also accepted; treat them as readable financial documents and secure or delete old plaintext copies.",
-            "Restore in this version merges data: matching records are updated, new records are added, and existing records absent from the file usually remain. The goals list is replaced, while this app's preferences and PIN are not restored from the file. Export your current data before importing and review the result.",
+            "Restore in this version merges data: matching records are updated, new records are added, and existing records absent from the file usually remain. The goals list is replaced, while this app's preferences, PIN and biometric credential are not restored from the file. Export your current data before importing and review the result.",
             "CSV export is for spreadsheets. It is readable plain text, is not encrypted and is not a complete backup. Create or keep it only if you are comfortable with its transaction details being readable."
           ]
         },
@@ -2411,7 +2603,7 @@
           title: "Backup passphrase vs. app PIN vs. hiding amounts",
           bullets: [
             "Backup passphrase: encrypts only the exported JSON file so a copy kept outside the device cannot be read without it. It does not lock the app or change the on-device storage key.",
-            "App PIN: an optional interface lock of at least 4 characters shown when the app starts or when you lock it manually. It is not used to derive the device or backup encryption keys, so by itself it is not enough against someone with your unlocked device, browser profile, backup file or technical access. There is no PIN reset inside the app.",
+            "App PIN: an optional interface lock of at least 4 characters shown when the app starts or when you lock it manually. If enabled, Face ID or fingerprint can also unlock only this interface lock; the platform authenticator manages the private key; the app stores only its public key in encrypted settings. Neither PIN nor biometrics derives the device or backup encryption keys, so this lock alone is not enough against technical access to the device or browser profile. There is no PIN reset inside the app.",
             "Hide Amounts: only replaces amounts on screen with bullets to reduce shoulder-surfing. It does not encrypt or delete data, may not hide titles, dates or card details, and an amount may be visible inside its edit form.",
             "Your phone passcode and operating-system protections are separate from the app and remain the most important protection if the device is lost or handled by someone else."
           ]
@@ -2441,7 +2633,7 @@
             "No software can guarantee absolute security. Malware, a malicious extension, a compromised browser or operating system, an unlocked device, or a fake copy of the app could view or change data shown on the device.",
             "On-device encryption helps if the localStorage text alone is copied without its separate browser key. If an attacker can run code in the same browser profile with access to that key, the browser can decrypt data for the app.",
             "Open the app only from a trusted address, keep the device and browser updated, use a device passcode, and do not enter your backup passphrase into copies or pages you do not trust.",
-            "The app does not verify your identity and, because it holds no server copy, cannot recover a lost device key, PIN or backup passphrase for you."
+            "The app has no account or server-side identity check. If you enable biometrics, the browser and device authenticator verify only the local interface lock; because the app holds no server copy, it cannot recover a lost device key, PIN or backup passphrase for you."
           ]
         },
         {
@@ -2568,6 +2760,9 @@
         <label class="form-label">${tr("goal_lbl_target", lang)}</label>
         <input
           type="text"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          autocomplete="off"
           class="ios-input nazanin-num"
           id="gTarget"
           placeholder="${tr("ph_amount", lang)}"
@@ -2716,6 +2911,9 @@
         <label class="form-label">${tr("goal_entry_lbl_amount", lang)}</label>
         <input
           type="text"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          autocomplete="off"
           class="ios-input nazanin-num"
           id="geAmount"
           placeholder="${tr("ph_amount", lang)}"
@@ -2914,25 +3112,19 @@
           <label class="form-label" for="fAmount">${tr("lbl_amount", lang)}</label>
         <input
           type="text"
-          inputmode="none"
+          inputmode="numeric"
+          pattern="[0-9]*"
           autocomplete="off"
-          readonly
-          aria-readonly="true"
-          aria-describedby="fAmountKeypad"
+          enterkeyhint="done"
+          aria-describedby="fAmountWords"
           class="ios-input nazanin-num"
           id="fAmount"
           placeholder="${tr("ph_amount", lang)}"
           value="${initAmount !== "" ? Number(initAmount).toLocaleString("en-US") : ""}"
         />
-          <div class="words-preview" id="fAmountWords">
+        <div class="words-preview" id="fAmountWords">
           ${initAmount ? tomanToWords(initAmount, lang) : ""}
         </div>
-          <div class="amount-keypad" id="fAmountKeypad" role="group" aria-label="${tr("amount_keypad", lang)}">
-            ${["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => `<button type="button" class="amount-key" data-amount-key="${digit}">${formatNumber(Number(digit), lang)}</button>`).join("")}
-            <button type="button" class="amount-key utility" data-amount-key="clear" aria-label="${tr("keypad_clear", lang)}">C</button>
-            <button type="button" class="amount-key" data-amount-key="0">${formatNumber(0, lang)}</button>
-            <button type="button" class="amount-key utility" data-amount-key="backspace" aria-label="${tr("keypad_backspace", lang)}">⌫</button>
-          </div>
         </div>
         <div class="chip-row">
           ${
@@ -3063,37 +3255,6 @@
       document.getElementById("fAmountWords").textContent = v > 0 ? tomanToWords(v, lang) : "";
     });
 
-    const setAmountDigits = (digits) => {
-      const clean = String(digits || "").replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 15);
-      amountEl.value = clean ? Number(clean).toLocaleString("en-US") : "";
-      amountEl.dispatchEvent(new Event("input", { bubbles: true }));
-    };
-    sheet.querySelectorAll("[data-amount-key]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const key = btn.getAttribute("data-amount-key");
-        const current = toEnglishDigits(amountEl.value).replace(/\D/g, "");
-        if (key === "clear") setAmountDigits("");
-        else if (key === "backspace") setAmountDigits(current.slice(0, -1));
-        else setAmountDigits(current + key);
-        amountEl.focus();
-      });
-    });
-    amountEl.addEventListener("keydown", (event) => {
-      const current = toEnglishDigits(amountEl.value).replace(/\D/g, "");
-      const digit = toEnglishDigits(event.key);
-      if (/^\d$/.test(digit)) {
-        event.preventDefault();
-        setAmountDigits(current + digit);
-      } else if (event.key === "Backspace" || event.key === "Delete") {
-        event.preventDefault();
-        setAmountDigits(current.slice(0, -1));
-      }
-    });
-    amountEl.addEventListener("paste", (event) => {
-      event.preventDefault();
-      setAmountDigits(toEnglishDigits(event.clipboardData?.getData("text") || ""));
-    });
-
     sheet.querySelectorAll("[data-f-add]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const add = Number(btn.getAttribute("data-f-add"));
@@ -3222,6 +3383,9 @@
 
   // --- Initialization ---
   function initApp() {
+    initAppNavigation();
+    installSwipeBack();
+
     document.getElementById("btnLangToggle").addEventListener("click", () => {
       const next = getLang() === "fa" ? "en" : "fa";
       Store.updateSetting("language", next);
@@ -3233,7 +3397,7 @@
       const next = getTheme() === "dark" ? "light" : "dark";
       Store.updateSetting("theme", next);
       applyAppearance();
-      renderCurrentTab();
+      if (currentTab === "settings") syncAppearanceControls(document.getElementById("iosContent"));
     });
 
     if (typeof window.matchMedia === "function") {
@@ -3241,7 +3405,7 @@
       const onColorSchemeChange = () => {
         if (getThemeMode() === "system") {
           applyAppearance();
-          renderCurrentTab();
+          if (currentTab === "settings") syncAppearanceControls(document.getElementById("iosContent"));
         }
       };
       if (typeof colorSchemeQuery.addEventListener === "function") colorSchemeQuery.addEventListener("change", onColorSchemeChange);
@@ -3286,12 +3450,28 @@
     const unlockInput = document.getElementById("unlockPinInput");
     const btnLockNow = document.getElementById("btnLockNow");
     const btnUnlockSubmit = document.getElementById("btnUnlockSubmit");
+    const btnUnlockBiometric = document.getElementById("btnUnlockBiometric");
+    const biometricStatus = document.getElementById("biometricStatus");
+
+    function setBiometricStatus(message) {
+      if (!biometricStatus) return;
+      biometricStatus.textContent = message || "";
+      biometricStatus.hidden = !message;
+    }
+
+    function finishUnlock() {
+      lockOverlay?.classList.remove("locked");
+      if (unlockInput) unlockInput.value = "";
+      setBiometricStatus("");
+    }
 
     function lockApp() {
       if (Store.getSettings().app_pin && lockOverlay) {
         unlockInput.value = "";
+        setBiometricStatus("");
         lockOverlay.classList.add("locked");
-        setTimeout(() => unlockInput.focus(), 80);
+        const focusTarget = getBiometricCredential() ? btnUnlockBiometric : unlockInput;
+        setTimeout(() => focusTarget?.focus(), 80);
       }
     }
 
@@ -3299,11 +3479,29 @@
       const savedPin = Store.getSettings().app_pin;
       const entered = toEnglishDigits(unlockInput.value.trim());
       if (!savedPin || entered === savedPin) {
-        lockOverlay.classList.remove("locked");
-        unlockInput.value = "";
+        finishUnlock();
       } else {
         alert(tr("err_pin_wrong", getLang()));
         unlockInput.value = "";
+      }
+    }
+
+    async function tryBiometricUnlock() {
+      const credential = getBiometricCredential();
+      if (!credential || !window.AppBiometric) return;
+      setBiometricStatus("");
+      setButtonLoading(btnUnlockBiometric, true);
+      try {
+        const verified = await window.AppBiometric.authenticate(credential, window.location.hostname, window.location.origin);
+        if (!verified) {
+          setBiometricStatus(tr("biometric_unlock_failed", getLang()));
+          return;
+        }
+        finishUnlock();
+      } catch (_) {
+        setBiometricStatus(tr("biometric_unlock_failed", getLang()));
+      } finally {
+        setButtonLoading(btnUnlockBiometric, false);
       }
     }
 
@@ -3312,6 +3510,9 @@
     }
     if (btnUnlockSubmit) {
       btnUnlockSubmit.addEventListener("click", tryUnlock);
+    }
+    if (btnUnlockBiometric) {
+      btnUnlockBiometric.addEventListener("click", tryBiometricUnlock);
     }
     if (unlockInput) {
       unlockInput.addEventListener("keydown", (e) => {
