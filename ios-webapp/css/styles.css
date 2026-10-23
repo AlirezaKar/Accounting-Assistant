@@ -1973,7 +1973,7 @@ html[dir="ltr"] .switch.on::after {
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-top: 1px solid var(--border-color);
-  padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom, 6px));
+  padding: var(--space-1) var(--space-2) calc(var(--space-1) + env(safe-area-inset-bottom, 6px));
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: end;
@@ -1984,7 +1984,7 @@ html[dir="ltr"] .switch.on::after {
     position: absolute;
     border-bottom-left-radius: 36px;
     border-bottom-right-radius: 36px;
-    padding-bottom: var(--space-3);
+    padding-bottom: var(--space-2);
   }
 }
 

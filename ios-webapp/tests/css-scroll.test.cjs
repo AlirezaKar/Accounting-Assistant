@@ -51,6 +51,14 @@ test("mobile and frame shells bound the flex scroller without clipping its full 
   assert.match(blockAfter("\n.ios-content {"), /overscroll-behavior-y:\s*contain/);
 });
 
+test("compact dock reserves safe-area space without reducing touch targets", () => {
+  const dock = blockAfter("\n.ios-tabbar {");
+  assert.match(dock, /padding:\s*var\(--space-1\)\s+var\(--space-2\)\s+calc\(var\(--space-1\) \+ env\(safe-area-inset-bottom, 6px\)\)/);
+  assert.match(blockAfter(".tab-item {"), /min-height:\s*var\(--control-height\)/);
+  assert.match(blockAfter(".tab-fab {"), /min-height:\s*var\(--control-height\)/);
+  assert.match(blockAfter("body.iphone-frame-mode .ios-tabbar {"), /padding-bottom:\s*var\(--space-2\)/);
+});
+
 test("native amount entry removes the in-sheet keypad; undo and draft banners stay phone-friendly", () => {
   assert.doesNotMatch(css, /\.amount-keypad|\.amount-key\s*\{/);
   assert.match(blockAfter(".undo-banner"), /position:\s*fixed/);
