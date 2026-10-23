@@ -323,6 +323,11 @@ window.AppStore = (() => {
         dash_show_recent: true,
         iphone_frame: true,
         mask_amounts: false,
+        draft_ttl_minutes: 5,
+        ui_palette: "classic",
+        ui_accent_color: "",
+        ui_background: "auto",
+        ui_background_color: "",
         last_rate_update: ""
       },
       cms_items: getDefaultCmsItems(),
@@ -374,6 +379,11 @@ window.AppStore = (() => {
                 dash_show_recent: true,
                 iphone_frame: true,
                 mask_amounts: false,
+                draft_ttl_minutes: 5,
+                ui_palette: "classic",
+                ui_accent_color: "",
+                ui_background: "auto",
+                ui_background_color: "",
                 last_rate_update: ""
               },
               parsed.settings || {}
@@ -638,6 +648,11 @@ window.AppStore = (() => {
         (normalized.account_number && !/^\d{1,34}$/.test(normalized.account_number))) {
       throw new Error("card_invalid");
     }
+    if (data.balance_rial !== undefined) {
+      const balanceRial = Number(window.AppI18n.toEnglishDigits(String(data.balance_rial)).replace(/,/g, ""));
+      if (!Number.isFinite(balanceRial) || balanceRial < 0) throw new Error("card_balance_invalid");
+      normalized.balance_rial = Math.round(balanceRial);
+    }
     if (!String(data.name_fa || "").trim()) throw new Error("err_title");
     return saveCmsItem({ ...normalized, group_type: "account", icon: "💳",
       code: data.code || generateId("card"), color: data.color || "#6366F1" });
@@ -656,6 +671,23 @@ window.AppStore = (() => {
     state.cms_items = state.cms_items.filter((x) => x.id !== itemId);
     window.AppI18n.syncCmsLists(state.cms_items);
     saveState();
+  }
+
+  function restoreCmsItem(snapshot, index = -1, transactionAccounts = []) {
+    if (!snapshot || !snapshot.id || !Array.isArray(state.cms_items)) return null;
+    if (state.cms_items.some((item) => item.id === snapshot.id)) return null;
+    const item = JSON.parse(JSON.stringify(snapshot));
+    const at = Number.isInteger(index) && index >= 0 ? Math.min(index, state.cms_items.length) : state.cms_items.length;
+    state.cms_items.splice(at, 0, item);
+    if (Array.isArray(transactionAccounts) && transactionAccounts.length) {
+      const accountsByTxId = new Map(transactionAccounts.map((entry) => [entry.id, entry.account]));
+      state.transactions.forEach((tx) => {
+        if (accountsByTxId.has(tx.id)) tx.account = accountsByTxId.get(tx.id);
+      });
+    }
+    window.AppI18n.syncCmsLists(state.cms_items);
+    saveState();
+    return item;
   }
 
   function resetDefaultCmsItems() {
@@ -757,6 +789,28 @@ window.AppStore = (() => {
     if (!goal || !Array.isArray(goal.entries)) return;
     goal.entries = goal.entries.filter((e) => e.id !== entryId);
     saveState();
+  }
+
+  function restoreGoal(snapshot, index = -1) {
+    if (!snapshot || !snapshot.id || getGoal(snapshot.id)) return null;
+    const goal = JSON.parse(JSON.stringify(snapshot));
+    if (!Array.isArray(goal.entries)) goal.entries = [];
+    const at = Number.isInteger(index) && index >= 0 ? Math.min(index, state.goals.length) : 0;
+    state.goals.splice(at, 0, goal);
+    saveState();
+    return goal;
+  }
+
+  function restoreGoalEntry(goalId, snapshot, index = -1) {
+    const goal = getGoal(goalId);
+    if (!goal || !snapshot || !snapshot.id) return null;
+    if (!Array.isArray(goal.entries)) goal.entries = [];
+    if (goal.entries.some((entry) => entry.id === snapshot.id)) return null;
+    const entry = JSON.parse(JSON.stringify(snapshot));
+    const at = Number.isInteger(index) && index >= 0 ? Math.min(index, goal.entries.length) : 0;
+    goal.entries.splice(at, 0, entry);
+    saveState();
+    return entry;
   }
 
   // --- Transactions CRUD ---
@@ -1009,6 +1063,7 @@ window.AppStore = (() => {
     saveCmsItem,
     saveBankCard,
     deleteCmsItem,
+    restoreCmsItem,
     resetDefaultCmsItems,
     updateAndSyncAllData,
     listGoals,
@@ -1017,6 +1072,8 @@ window.AppStore = (() => {
     deleteGoal,
     addGoalEntry,
     deleteGoalEntry,
+    restoreGoal,
+    restoreGoalEntry,
     listTransactions,
     getTransaction,
     saveTransaction,

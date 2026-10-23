@@ -44,3 +44,40 @@ test('invalid optional identifiers are rejected; empty identifiers are allowed',
   }
   assert.throws(() => store.saveBankCard({name_fa:''}), /err_title/);
 });
+test('card balances validate/update and undo helpers restore exact snapshots', () => {
+  assert.equal(store.getSettings().draft_ttl_minutes, 5);
+  assert.equal(store.getSettings().ui_palette, 'classic');
+  assert.equal(store.getSettings().ui_accent_color, '');
+  assert.equal(store.getSettings().ui_background, 'auto');
+  assert.equal(store.getSettings().ui_background_color, '');
+  const card = store.saveBankCard({name_fa:'Undo Card', card_number:'1111222233334444', balance_rial:'12,500'});
+  assert.equal(card.balance_rial, 12500);
+  store.saveBankCard({...card, balance_rial: 0});
+  assert.equal(store.listCmsItems('account').find(item => item.id === card.id).balance_rial, 0);
+  assert.throws(() => store.saveBankCard({name_fa:'Bad balance', balance_rial:-1}), /card_balance_invalid/);
+
+  const tx = store.saveTransaction({title:'Undo card payment', amount_toman:500, account:card.code, tx_type:'expense'});
+  const items = store.listCmsItems('all');
+  const cardIndex = items.findIndex(item => item.id === card.id);
+  const cardSnapshot = JSON.parse(JSON.stringify(items[cardIndex]));
+  store.deleteCmsItem(card.id);
+  assert.equal(store.getTransaction(tx.id).account, 'unknown_card');
+  store.restoreCmsItem(cardSnapshot, cardIndex, [{id:tx.id, account:card.code}]);
+  assert.equal(store.listCmsItems('all')[cardIndex].id, card.id);
+  assert.equal(store.getTransaction(tx.id).account, card.code);
+
+  const goal = store.saveGoal({title:'Undo goal', target_toman:1000});
+  const entry = store.addGoalEntry(goal.id, {title:'Undo entry', amount_toman:100, date:'1405/01/01'});
+  const entrySnapshot = JSON.parse(JSON.stringify(entry));
+  store.deleteGoalEntry(goal.id, entry.id);
+  assert.equal(store.getGoal(goal.id).entries.length, 0);
+  store.restoreGoalEntry(goal.id, entrySnapshot, 0);
+  assert.equal(store.getGoal(goal.id).entries[0].id, entry.id);
+  const goalIndex = store.listGoals().findIndex(item => item.id === goal.id);
+  const goalSnapshot = JSON.parse(JSON.stringify(store.getGoal(goal.id)));
+  store.deleteGoal(goal.id);
+  assert(!store.getGoal(goal.id));
+  store.restoreGoal(goalSnapshot, goalIndex);
+  assert.equal(store.listGoals()[goalIndex].id, goal.id);
+  assert.equal(store.getGoal(goal.id).entries.length, 1);
+});

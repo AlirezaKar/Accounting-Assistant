@@ -50,12 +50,230 @@
     tx_type: "expense"
   };
 
+  const DRAFT_TTL_OPTIONS = [0, 1, 5, 10, 15, 30, 60];
+
+  // Personalization palettes: one primary accent per palette. Semantic
+  // income/expense/warning colors stay separate so meaning does not change
+  // when a user picks a blue/violet/etc. accent.
+  const UI_PALETTES = {
+    classic: {
+      light: { accent: "#27765b", hover: "#1f6249", soft: "#dcefe4", hero: "#172b27", bg: "#f7f6f2" },
+      dark: { accent: "#7bc6a1", hover: "#93d4b6", soft: "#203c30", hero: "#22362d", bg: "#101715" }
+    },
+    ocean: {
+      light: { accent: "#29628c", hover: "#214f73", soft: "#e5eff6", hero: "#122a3d", bg: "#f4f7f9" },
+      dark: { accent: "#8ec5ea", hover: "#aad4f2", soft: "#19334a", hero: "#18374f", bg: "#0d151d" }
+    },
+    violet: {
+      light: { accent: "#6050b7", hover: "#4e4198", soft: "#ece8fb", hero: "#241d4d", bg: "#f7f5fc" },
+      dark: { accent: "#b7a8ff", hover: "#c9beff", soft: "#332a5e", hero: "#2e2560", bg: "#131020" }
+    },
+    sunset: {
+      light: { accent: "#ac4f30", hover: "#8f4128", soft: "#fae9df", hero: "#3a1e14", bg: "#fbf5ef" },
+      dark: { accent: "#f0a184", hover: "#f7b59d", soft: "#4a2c20", hero: "#4a281b", bg: "#1a120d" }
+    },
+    amber: {
+      light: { accent: "#885d10", hover: "#6f4c0d", soft: "#f5eacd", hero: "#342305", bg: "#faf6ea" },
+      dark: { accent: "#e8bd63", hover: "#f2cd80", soft: "#453211", hero: "#3d2c0e", bg: "#171207" }
+    },
+    rose: {
+      light: { accent: "#a2415e", hover: "#87364f", soft: "#f9e7ed", hero: "#381522", bg: "#fbf5f7" },
+      dark: { accent: "#f0a6bb", hover: "#f7bfd0", soft: "#4a2433", hero: "#492130", bg: "#190e13" }
+    },
+    slate: {
+      light: { accent: "#4b6472", hover: "#3d5361", soft: "#dfe7eb", hero: "#1a2a33", bg: "#f4f6f7" },
+      dark: { accent: "#a9c2cf", hover: "#c0d5df", soft: "#263a44", hero: "#233844", bg: "#0f1518" }
+    }
+  };
+  const UI_PALETTE_IDS = Object.keys(UI_PALETTES);
+  const UI_BACKGROUNDS = {
+    paper: { light: "#faf8f3", dark: "#171410" },
+    mist: { light: "#eef3f6", dark: "#0e151b" },
+    sand: { light: "#f6efe3", dark: "#1a140d" },
+    graphite: { light: "#f0f0f0", dark: "#111111" }
+  };
+  const UI_BACKGROUND_IDS = ["auto", ...Object.keys(UI_BACKGROUNDS), "custom"];
+
+  function normalizeHexColor(value, fallback = "") {
+    const raw = String(value || "").trim().toLowerCase();
+    if (/^#[0-9a-f]{6}$/.test(raw)) return raw;
+    if (/^#[0-9a-f]{3}$/.test(raw)) return `#${raw[1]}${raw[1]}${raw[2]}${raw[2]}${raw[3]}${raw[3]}`;
+    return fallback;
+  }
+
+  function hexToRgb(hex) {
+    const normalized = normalizeHexColor(hex, "#000000");
+    return {
+      r: parseInt(normalized.slice(1, 3), 16),
+      g: parseInt(normalized.slice(3, 5), 16),
+      b: parseInt(normalized.slice(5, 7), 16)
+    };
+  }
+
+  function rgbToHex({ r, g, b }) {
+    const channel = (value) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, "0");
+    return `#${channel(r)}${channel(g)}${channel(b)}`;
+  }
+
+  function mixHexColors(first, second, secondAmount) {
+    const a = hexToRgb(first);
+    const b = hexToRgb(second);
+    const amount = Math.max(0, Math.min(1, Number(secondAmount) || 0));
+    return rgbToHex({
+      r: a.r + (b.r - a.r) * amount,
+      g: a.g + (b.g - a.g) * amount,
+      b: a.b + (b.b - a.b) * amount
+    });
+  }
+
+  function relativeLuminance(hex) {
+    const { r, g, b } = hexToRgb(hex);
+    const linear = (value) => {
+      const channel = value / 255;
+      return channel <= 0.03928 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  }
+
+  function isLightHex(hex) {
+    // 0.179 relative luminance is the point where black and white text
+    // have equal WCAG contrast; above it, dark text is more readable.
+    return relativeLuminance(hex) > 0.179;
+  }
+
+  function contrastTextFor(hex) {
+    return isLightHex(hex) ? "#17201c" : "#ffffff";
+  }
+
+  function hexToRgba(hex, alpha) {
+    const { r, g, b } = hexToRgb(hex);
+    return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, Number(alpha) || 0))})`;
+  }
+
+  function getThemeMode() {
+    const mode = Store.getSettings().theme;
+    return ["light", "dark", "system"].includes(mode) ? mode : "light";
+  }
+
+  function getResolvedTheme() {
+    const mode = getThemeMode();
+    if (mode !== "system") return mode;
+    try {
+      return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    } catch (_) {
+      return "light";
+    }
+  }
+
+  function getUiPaletteId() {
+    const id = Store.getSettings().ui_palette;
+    return UI_PALETTES[id] ? id : "classic";
+  }
+
+  function getCustomAccentColor() {
+    return normalizeHexColor(Store.getSettings().ui_accent_color, "");
+  }
+
+  function getUiBackgroundId() {
+    const id = Store.getSettings().ui_background;
+    return UI_BACKGROUND_IDS.includes(id) ? id : "auto";
+  }
+
+  function getCustomBackgroundColor() {
+    return normalizeHexColor(Store.getSettings().ui_background_color, "");
+  }
+
+  function resolveUiBackground(palette, mode) {
+    const backgroundId = getUiBackgroundId();
+    if (backgroundId === "custom") return getCustomBackgroundColor() || palette[mode].bg;
+    if (backgroundId !== "auto" && UI_BACKGROUNDS[backgroundId]) return UI_BACKGROUNDS[backgroundId][mode];
+    return palette[mode].bg;
+  }
+
+  function getAppliedAccentColor() {
+    const palette = UI_PALETTES[getUiPaletteId()];
+    const background = resolveUiBackground(palette, getResolvedTheme());
+    const surfaceTheme = isLightHex(background) ? "light" : "dark";
+    return getCustomAccentColor() || palette[surfaceTheme].accent;
+  }
+  let txDraft = null;
+  let suppressTxDraftCapture = false;
+  let pendingUndoDelete = null;
+  let undoDeleteTimer = null;
+
+  function getDraftTtlMinutes() {
+    const value = Number(Store.getSettings().draft_ttl_minutes);
+    return DRAFT_TTL_OPTIONS.includes(value) ? value : 5;
+  }
+
+  function readTxFormData() {
+    const amountEl = document.getElementById("fAmount");
+    const titleEl = document.getElementById("fTitle");
+    if (!amountEl || !titleEl || !document.getElementById("btnSubmitTx")) return null;
+    const rawAmount = toEnglishDigits(amountEl.value).replace(/,/g, "").trim();
+    const amount = parseFloat(rawAmount);
+    return {
+      tx_type: modalState.tx_type,
+      title: titleEl.value,
+      amount_toman: !isNaN(amount) && amount > 0 ? amount : 0,
+      category: document.getElementById("fCategory")?.value || "",
+      account: document.getElementById("fAccount")?.value || "",
+      merchant: document.getElementById("fMerchant")?.value || "",
+      date: document.getElementById("fDate")?.value || "",
+      necessity: document.getElementById("fNecessity")?.value || "essential",
+      tags: document.getElementById("fTags")?.value || "",
+      notes: document.getElementById("fNotes")?.value || ""
+    };
+  }
+
+  function hasTxDraftContent(data) {
+    return Boolean(
+      data &&
+      (Number(data.amount_toman) > 0 ||
+        [data.title, data.merchant, data.tags, data.notes].some((value) => String(value || "").trim()))
+    );
+  }
+
+  function storeTxDraft(data) {
+    if (!data || modalState.editingId) return null;
+    if (getDraftTtlMinutes() === 0 || !hasTxDraftContent(data)) {
+      txDraft = null;
+      return null;
+    }
+    txDraft = { savedAt: Date.now(), data: { ...data, tx_type: modalState.tx_type } };
+    return txDraft;
+  }
+
+  function captureTxDraftFromForm() {
+    if (suppressTxDraftCapture || modalState.editingId) return null;
+    const data = readTxFormData();
+    return data ? storeTxDraft(data) : null;
+  }
+
+  function getValidTxDraft() {
+    if (!txDraft) return null;
+    const ttlMs = getDraftTtlMinutes() * 60000;
+    if (ttlMs <= 0 || Date.now() - txDraft.savedAt >= ttlMs) {
+      txDraft = null;
+      return null;
+    }
+    return txDraft;
+  }
+
+  function clearTxDraft() {
+    txDraft = null;
+  }
+
+  function cloneUndoSnapshot(value) {
+    return value ? JSON.parse(JSON.stringify(value)) : null;
+  }
+
   function getLang() {
     return Store.getSettings().language || "fa";
   }
 
   function getTheme() {
-    return Store.getSettings().theme || "light";
+    return getResolvedTheme();
   }
 
   // Privacy mask: when on, amounts render as bullets. Display-only —
@@ -75,7 +293,8 @@
     cards: "more",
     reports: "more",
     backup: "more",
-    settings: "more"
+    settings: "more",
+    terms: "more"
   };
 
   function lockIconSvg() {
@@ -111,6 +330,71 @@
     el._timer = setTimeout(() => el.classList.remove("show"), 2600);
   }
 
+  function hideUndoDelete() {
+    if (undoDeleteTimer) clearTimeout(undoDeleteTimer);
+    undoDeleteTimer = null;
+    pendingUndoDelete = null;
+    const banner = document.getElementById("undoBanner");
+    if (banner) {
+      banner.classList.remove("show");
+      banner.hidden = true;
+    }
+    const undoBtn = document.getElementById("btnUndoDelete");
+    if (undoBtn) undoBtn.onclick = null;
+  }
+
+  function showUndoDelete(restore, lang) {
+    const banner = document.getElementById("undoBanner");
+    const text = document.getElementById("undoBannerText");
+    const undoBtn = document.getElementById("btnUndoDelete");
+    const closeBtn = document.getElementById("btnDismissUndo");
+    const bar = document.getElementById("undoProgressBar");
+    if (!banner || !text || !undoBtn || !closeBtn || !bar) {
+      showToast(tr("toast_deleted", lang));
+      return;
+    }
+    if (undoDeleteTimer) clearTimeout(undoDeleteTimer);
+    pendingUndoDelete = { restore };
+    text.textContent = tr("toast_deleted", lang);
+    undoBtn.textContent = tr("btn_undo", lang);
+    closeBtn.setAttribute("aria-label", tr("btn_close", lang));
+    banner.hidden = false;
+    banner.classList.remove("show");
+    bar.style.transition = "none";
+    bar.style.width = "100%";
+    void banner.offsetWidth;
+    banner.classList.add("show");
+    bar.style.transition = "width 3000ms linear";
+    bar.style.width = "0%";
+    undoBtn.onclick = async () => {
+      const pending = pendingUndoDelete;
+      hideUndoDelete();
+      if (!pending || typeof pending.restore !== "function") return;
+      pending.restore();
+      try { await Store.flush(); } catch (_) {}
+      showToast(tr("toast_restored", lang));
+      renderCurrentTab();
+    };
+    closeBtn.onclick = hideUndoDelete;
+    undoDeleteTimer = setTimeout(hideUndoDelete, 3000);
+  }
+
+  function setButtonLoading(button, loading) {
+    if (!button) return;
+    button.disabled = Boolean(loading);
+    button.classList.toggle("is-loading", Boolean(loading));
+    if (loading) button.setAttribute("aria-busy", "true");
+    else button.removeAttribute("aria-busy");
+  }
+
+  function markFieldError(element) {
+    if (!element) return;
+    element.setAttribute("aria-invalid", "true");
+    const clear = () => element.removeAttribute("aria-invalid");
+    element.addEventListener("input", clear, { once: true });
+    element.addEventListener("change", clear, { once: true });
+  }
+
   function editIconSvg() {
     return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.5V20h3.5L19.8 7.7l-3.5-3.5L4 16.5zM21 6.5a1 1 0 0 0 0-1.4l-2.1-2.1a1 1 0 0 0-1.4 0l-1.7 1.7 3.5 3.5L21 6.5z"/></svg>';
   }
@@ -130,6 +414,42 @@
 
   function formatCardNumber(value) {
     return String(value || "").replace(/\D/g, "").replace(/(.{4})/g, "$1-").replace(/-$/, "");
+  }
+
+  // Live thousand separators (1,234,567) while typing an amount.
+  // Reformats the field in place — normalizing Persian/Arabic digits —
+  // while keeping the caret after the same digit it was after.
+  function formatAmountTyping(input) {
+    if (!input) return;
+    const raw = toEnglishDigits(input.value);
+    const caret = input.selectionStart;
+    const keptBefore = caret === null || caret === undefined
+      ? null
+      : (raw.slice(0, caret).match(/[\d.]/g) || []).length;
+    const cleaned = raw.replace(/[^\d.]/g, "");
+    const dot = cleaned.indexOf(".");
+    let intPart = dot === -1 ? cleaned : cleaned.slice(0, dot);
+    const fracPart = dot === -1 ? null : cleaned.slice(dot + 1).replace(/\./g, "");
+    intPart = intPart.replace(/^0+(?=\d)/, "");
+    const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    const formatted = fracPart === null ? grouped : `${grouped}.${fracPart}`;
+    if (input.value === formatted) return;
+    input.value = formatted;
+    if (keptBefore !== null && document.activeElement === input) {
+      let pos = formatted.length;
+      if (keptBefore === 0) {
+        pos = 0;
+      } else {
+        let seen = 0;
+        for (let i = 0; i < formatted.length; i++) {
+          if (/[\d.]/.test(formatted[i])) {
+            seen++;
+            if (seen >= keptBefore) { pos = i + 1; break; }
+          }
+        }
+      }
+      try { input.setSelectionRange(pos, pos); } catch (_) {}
+    }
   }
 
   function parseBankSms(raw) {
@@ -158,18 +478,79 @@
   function applyAppearance() {
     const settings = Store.getSettings();
     const lang = settings.language || "fa";
-    const theme = settings.theme || "light";
+    const themeMode = getThemeMode();
+    const resolvedTheme = getResolvedTheme();
+    const paletteId = getUiPaletteId();
+    const palette = UI_PALETTES[paletteId];
+    const backgroundId = getUiBackgroundId();
+    const background = resolveUiBackground(palette, resolvedTheme);
+    const theme = isLightHex(background) ? "light" : "dark";
+    const lightSurface = theme === "light";
+    const variant = palette[theme];
+    const customAccent = getCustomAccentColor();
+    const accent = customAccent || variant.accent;
+    const accentHover = customAccent ? mixHexColors(accent, lightSurface ? "#000000" : "#ffffff", 0.16) : variant.hover;
+    const accentSoft = customAccent ? mixHexColors(accent, background, 0.84) : variant.soft;
+    const hero = customAccent ? mixHexColors(accent, "#000000", lightSurface ? 0.45 : 0.35) : variant.hero;
+    const inkTarget = lightSurface ? "#000000" : "#ffffff";
+    const card = mixHexColors(background, "#ffffff", lightSurface ? 0.72 : 0.07);
+    const elevated = mixHexColors(background, inkTarget, lightSurface ? 0.045 : 0.11);
+    const border = mixHexColors(background, inkTarget, lightSurface ? 0.13 : 0.16);
+    const textPrimary = mixHexColors(background, inkTarget, lightSurface ? 0.88 : 0.92);
+    const textSecondary = mixHexColors(background, inkTarget, lightSurface ? 0.68 : 0.68);
+    const textMuted = mixHexColors(background, inkTarget, lightSurface ? 0.56 : 0.56);
+    const semantic = lightSurface
+      ? { income: "#27765b", expense: "#a94f43", warning: "#885d10", blue: "#506a8a" }
+      : { income: "#7bc6a1", expense: "#f09c90", warning: "#e5b16d", blue: "#a0b7dc" };
+    const rootStyle = document.documentElement.style;
+    const setVar = (name, value) => rootStyle.setProperty(name, value);
+    setVar("--bg-page", mixHexColors(background, "#000000", 0.05));
+    setVar("--bg-page-top", background);
+    setVar("--bg-app", background);
+    setVar("--bg-card", card);
+    setVar("--bg-card-elevated", elevated);
+    setVar("--bg-banner", elevated);
+    setVar("--bg-input", card);
+    setVar("--bg-glass", hexToRgba(card, 0.92));
+    setVar("--border-color", border);
+    setVar("--text-primary", textPrimary);
+    setVar("--text-secondary", textSecondary);
+    setVar("--text-muted", textMuted);
+    setVar("--accent", accent);
+    setVar("--accent-hover", accentHover);
+    setVar("--accent-soft", accentSoft);
+    setVar("--on-accent", contrastTextFor(accent));
+    setVar("--focus-ring", hexToRgba(accent, lightSurface ? 0.42 : 0.52));
+    setVar("--income", semantic.income);
+    setVar("--income-soft", mixHexColors(semantic.income, background, 0.88));
+    setVar("--expense", semantic.expense);
+    setVar("--expense-soft", mixHexColors(semantic.expense, background, 0.88));
+    setVar("--warning", semantic.warning);
+    setVar("--warning-soft", mixHexColors(semantic.warning, background, 0.88));
+    setVar("--blue", semantic.blue);
+    setVar("--hero-bg", hero);
+    setVar("--hero-text", "#ffffff");
+    setVar("--hero-sub", "rgba(255, 255, 255, 0.74)");
+    setVar("--hero-line", "rgba(255, 255, 255, 0.18)");
+    setVar("--hero-inc", "#b5e8c7");
+    setVar("--hero-exp", "#ffc0b5");
+    setVar("--device-frame", textPrimary);
+    setVar("--shadow-card", `0 8px 30px ${hexToRgba(textPrimary, lightSurface ? 0.07 : 0.2)}`);
+    document.documentElement.style.colorScheme = theme;
     const fontChoice = settings.font_choice || "vazir_nazanin";
     const isFrame = settings.iphone_frame !== false;
 
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
     document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.setAttribute("data-theme-mode", themeMode);
+    document.documentElement.setAttribute("data-ui-palette", paletteId);
+    document.documentElement.setAttribute("data-ui-background", backgroundId);
     document.body.setAttribute("data-font", fontChoice);
 
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
-      themeMeta.setAttribute("content", theme === "dark" ? "#101715" : "#f7f6f2");
+      themeMeta.setAttribute("content", background);
     }
 
     if (isFrame) {
@@ -256,6 +637,8 @@
       renderBackup(container);
     } else if (currentTab === "settings") {
       renderSettings(container);
+    } else if (currentTab === "terms") {
+      renderTerms(container);
     }
   }
 
@@ -428,9 +811,11 @@
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-del-id");
         if (window.confirm(tr("confirm_delete", lang))) {
+          const snapshot = cloneUndoSnapshot(Store.getTransaction(id));
           Store.deleteTransaction(id);
-          showToast(tr("toast_deleted", lang));
+          expandedTxIds.delete(id);
           renderCurrentTab();
+          showUndoDelete(() => { if (snapshot) Store.saveTransaction(snapshot); }, lang);
         }
       });
     });
@@ -659,8 +1044,8 @@
       Store.updateSetting("dash_show_charts", document.getElementById("chkShowCharts").checked);
       Store.updateSetting("dash_show_recent", document.getElementById("chkShowRecent").checked);
       const saveButton = document.getElementById("btnSaveDashCust");
-      saveButton.disabled = true;
-      try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
+      setButtonLoading(saveButton, true);
+      try { await Store.flush(); } catch (_) { setButtonLoading(saveButton, false); return; }
       closeTransactionModal();
       showToast(tr("toast_saved", lang));
       renderCurrentTab();
@@ -825,7 +1210,9 @@
       const fa = document.getElementById("cmsNameFa").value.trim();
       const en = document.getElementById("cmsNameEn").value.trim();
       if (!fa && !en) {
+        markFieldError(document.getElementById("cmsNameFa"));
         alert(tr("err_title", lang));
+        document.getElementById("cmsNameFa").focus();
         return;
       }
       Store.saveCmsItem({
@@ -838,8 +1225,8 @@
         color: document.getElementById("cmsColorSelect").value
       });
       const saveButton = document.getElementById("btnSaveCmsItem");
-      saveButton.disabled = true;
-      try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
+      setButtonLoading(saveButton, true);
+      try { await Store.flush(); } catch (_) { setButtonLoading(saveButton, false); return; }
       cmsEditingId = null;
       showToast(tr("toast_saved", lang));
       renderCms(container);
@@ -873,9 +1260,16 @@
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-del-cms");
         if (window.confirm(tr("confirm_delete", lang))) {
+          const items = Store.listCmsItems("all");
+          const index = items.findIndex((item) => item.id === id);
+          const item = index >= 0 ? items[index] : null;
+          const snapshot = cloneUndoSnapshot(item);
+          const affectedAccounts = item && item.group_type === "account"
+            ? Store.listTransactions().filter((tx) => tx.account === item.code).map((tx) => ({ id: tx.id, account: tx.account }))
+            : [];
           try { Store.deleteCmsItem(id); } catch (error) { alert(tr(error.message, lang)); return; }
-          showToast(tr("toast_deleted", lang));
           renderCms(container);
+          showUndoDelete(() => { if (snapshot) Store.restoreCmsItem(snapshot, index, affectedAccounts); }, lang);
         }
       });
     });
@@ -1065,7 +1459,7 @@
     document.getElementById("convFxAmountInput").addEventListener("input", recalculate);
     document.getElementById("convFxSelect").addEventListener("change", recalculate);
     document.getElementById("btnFetchLiveRates").addEventListener("click", async () => {
-      document.getElementById("btnFetchLiveRates").disabled = true;
+      setButtonLoading(document.getElementById("btnFetchLiveRates"), true);
       document.getElementById("liveRateStatus").textContent = tr("conv_live_fetching", lang);
       try {
         const result = await Store.fetchLiveExchangeRates();
@@ -1119,7 +1513,7 @@
       ${cards.length ? cards.map((card) => `<div class="fx-row-card bank-card-row" data-card-details="${escapeHtml(card.id)}" role="button" tabindex="0">
         <div><strong>${escapeHtml(card[lang === "fa" ? "name_fa" : "name_en"] || card.name_fa)}</strong>
           <div dir="ltr" class="words-preview">${card.card_number ? escapeHtml(formatCardNumber(card.card_number)) : escapeHtml(card.account_number || "")}</div>
-          <small>${escapeHtml(card.bank_name || "")}</small>${card.balance_rial ? `<div class="words-preview">${lang === "fa" ? "مانده" : "Balance"}: ${masked ? "••••••" : formatNumber(card.balance_rial, lang)} ${lang === "fa" ? "ریال" : "Rial"}</div>` : ""}</div>
+          <small>${escapeHtml(card.bank_name || "")}</small><div class="words-preview">${lang === "fa" ? "مانده" : "Balance"}: ${masked ? "••••••" : formatNumber(Number(card.balance_rial) || 0, lang)} ${lang === "fa" ? "ریال" : "Rial"}</div></div>
         <div class="tx-icon-actions"><button class="icon-action-btn" data-edit-bank-card="${escapeHtml(card.id)}" aria-label="${tr("btn_edit", lang)}">${editIconSvg()}</button>
           <button class="icon-action-btn danger" data-delete-bank-card="${escapeHtml(card.id)}" aria-label="${tr("btn_delete", lang)}">${deleteIconSvg()}</button></div>
       </div>`).join("") : `<p>${tr("cards_empty", lang)}</p>`}
@@ -1136,9 +1530,18 @@
     container.querySelectorAll("[data-edit-bank-card]").forEach((button) => button.addEventListener("click", () => openBankCardModal(button.dataset.editBankCard)));
     container.querySelectorAll("[data-delete-bank-card]").forEach((button) => button.addEventListener("click", () => {
       if (!confirm(tr("confirm_delete", lang))) return;
-      try { Store.deleteCmsItem(button.dataset.deleteBankCard); }
+      const id = button.dataset.deleteBankCard;
+      const items = Store.listCmsItems("all");
+      const index = items.findIndex((item) => item.id === id);
+      const item = index >= 0 ? items[index] : null;
+      const snapshot = cloneUndoSnapshot(item);
+      const affectedAccounts = item
+        ? Store.listTransactions().filter((tx) => tx.account === item.code).map((tx) => ({ id: tx.id, account: tx.account }))
+        : [];
+      try { Store.deleteCmsItem(id); }
       catch (error) { alert(tr(error.message, lang)); return; }
       renderCards(container);
+      showUndoDelete(() => { if (snapshot) Store.restoreCmsItem(snapshot, index, affectedAccounts); }, lang);
     }));
   }
 
@@ -1163,16 +1566,28 @@
       <p class="words-preview">${tr("cards_privacy", lang)}</p>
       ${fields.map(([key, label]) => `<div class="form-group"><label class="form-label" for="bank_${key}">${tr(label, lang)}</label>
         <input class="ios-input" id="bank_${key}" value="${escapeHtml(card[key] || "")}" placeholder="${tr(label, lang)}" autocomplete="off" ${["card_number", "account_number"].includes(key) ? 'inputmode="numeric" dir="ltr"' : key === "iban" ? 'dir="ltr"' : ""} /></div>`).join("")}
-      ${card.balance_rial ? `<div class="form-group"><label class="form-label">${lang === "fa" ? "مانده (فقط‌خواندنی)" : "Balance (read-only)"}</label><input class="ios-input" value="${escapeHtml(formatNumber(card.balance_rial, lang))} ریال" readonly aria-readonly="true" /></div>` : ""}
+      <div class="form-group"><label class="form-label" for="bank_balance_rial">${tr("card_balance", lang)}${card.id ? "" : " *"}</label>
+        <input class="ios-input nazanin-num" id="bank_balance_rial" inputmode="numeric" dir="ltr" autocomplete="off" value="${card.id ? Number(card.balance_rial || 0).toLocaleString("en-US") : ""}" placeholder="${tr("card_balance", lang)}" ${card.id ? "" : 'required aria-required="true"'} />
+        <div class="words-preview">${tr("card_balance_hint", lang)}</div></div>
       <div class="quick-actions-row"><button class="btn-primary" id="btnSaveBankCard">${tr("btn_save", lang)}</button><button class="btn-secondary" id="btnCancelBankCard">${tr("btn_cancel", lang)}</button></div>`;
     document.getElementById("btnCancelBankCard").addEventListener("click", closeTransactionModal);
+    const balanceInput = document.getElementById("bank_balance_rial");
+    balanceInput.addEventListener("input", () => formatAmountTyping(balanceInput));
     document.getElementById("btnSaveBankCard").addEventListener("click", async () => {
       const data = Object.fromEntries(fields.map(([key]) => [key, document.getElementById(`bank_${key}`).value.trim()]));
-      try { Store.saveBankCard({ ...data, id: card.id, code: card.code, name_en: data.name_fa }); }
+      const rawBalance = toEnglishDigits(balanceInput.value).replace(/,/g, "").trim();
+      if (!card.id && rawBalance === "") { markFieldError(balanceInput); alert(tr("card_balance_required", lang)); balanceInput.focus(); return; }
+      let balance_rial;
+      if (rawBalance !== "") {
+        const parsedBalance = Number(rawBalance);
+        if (!Number.isFinite(parsedBalance) || parsedBalance < 0) { markFieldError(balanceInput); alert(tr("card_balance_invalid", lang)); balanceInput.focus(); return; }
+        balance_rial = Math.round(parsedBalance);
+      }
+      try { Store.saveBankCard({ ...data, ...(balance_rial !== undefined ? { balance_rial } : {}), id: card.id, code: card.code, name_en: data.name_fa }); }
       catch (error) { alert(tr(error.message, lang)); return; }
       const saveButton = document.getElementById("btnSaveBankCard");
-      saveButton.disabled = true;
-      try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
+      setButtonLoading(saveButton, true);
+      try { await Store.flush(); } catch (_) { setButtonLoading(saveButton, false); return; }
       closeTransactionModal();
       renderCurrentTab();
       showToast(tr("toast_saved", lang));
@@ -1298,9 +1713,11 @@
       btn.addEventListener("click", () => {
         const gid = btn.getAttribute("data-del-goal");
         if (window.confirm(tr("confirm_delete", lang))) {
+          const index = Store.listGoals().findIndex((goal) => goal.id === gid);
+          const snapshot = cloneUndoSnapshot(Store.getGoal(gid));
           Store.deleteGoal(gid);
-          showToast(tr("toast_deleted", lang));
           renderGoals(container);
+          showUndoDelete(() => { if (snapshot) Store.restoreGoal(snapshot, index); }, lang);
         }
       });
     });
@@ -1314,9 +1731,13 @@
     container.querySelectorAll("[data-del-goal-entry]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const [gid, eid] = btn.getAttribute("data-del-goal-entry").split(":::");
+        const goal = Store.getGoal(gid);
+        const entries = goal && Array.isArray(goal.entries) ? goal.entries : [];
+        const index = entries.findIndex((entry) => entry.id === eid);
+        const snapshot = index >= 0 ? cloneUndoSnapshot(entries[index]) : null;
         Store.deleteGoalEntry(gid, eid);
-        showToast(tr("toast_deleted", lang));
         renderGoals(container);
+        showUndoDelete(() => { if (snapshot) Store.restoreGoalEntry(gid, snapshot, index); }, lang);
       });
     });
   }
@@ -1522,19 +1943,67 @@
     const lang = getLang();
     const settings = Store.getSettings();
     const currentFont = settings.font_choice || "vazir_nazanin";
-    const isDark = (settings.theme || "light") === "dark";
+    const themeMode = getThemeMode();
+    const resolvedTheme = getResolvedTheme();
+    const paletteId = getUiPaletteId();
+    const palette = UI_PALETTES[paletteId];
+    const customAccent = getCustomAccentColor();
+    const currentAccent = getAppliedAccentColor();
+    const backgroundId = getUiBackgroundId();
+    const customBackground = getCustomBackgroundColor();
+    const currentBackground = resolveUiBackground(palette, resolvedTheme);
+    const settingsSurfaceTheme = isLightHex(currentBackground) ? "light" : "dark";
+    const paletteOptionsHtml = UI_PALETTE_IDS.map((id) => {
+      const swatch = UI_PALETTES[id][settingsSurfaceTheme];
+      return `<button type="button" class="theme-swatch" data-ui-palette="${id}" aria-pressed="${id === paletteId}" style="--swatch-accent:${swatch.accent};--swatch-bg:${swatch.bg}"><span class="theme-swatch-dot" aria-hidden="true"></span><span>${tr(`palette_${id}`, lang)}</span></button>`;
+    }).join("");
+    const backgroundOptionsHtml = UI_BACKGROUND_IDS.map((id) => {
+      const swatch = id === "auto" ? palette[resolvedTheme].bg : id === "custom" ? (customBackground || currentBackground) : UI_BACKGROUNDS[id][resolvedTheme];
+      return `<button type="button" class="theme-swatch" data-ui-background="${id}" aria-pressed="${id === backgroundId}" style="--swatch-accent:${swatch};--swatch-bg:${swatch}"><span class="theme-swatch-dot" aria-hidden="true"></span><span>${tr(`bg_${id}`, lang)}</span></button>`;
+    }).join("");
     const masked = settings.mask_amounts === true;
+    const draftTtl = getDraftTtlMinutes();
 
     container.innerHTML = `
       ${pageHeadHtml({ title: tr("page_settings_title", lang), sub: tr("page_settings_sub", lang), backTo: "more", lang })}
 
       <div class="ios-card">
         <div class="section-label">${tr("appearance_title", lang)}</div>
-        <div class="setting-row">
-          <span class="setting-icon">◐</span>
-          <span class="setting-info"><strong>${tr("dark_theme", lang)}</strong><small>${tr("dark_theme_sub", lang)}</small></span>
-          <button type="button" class="switch ${isDark ? "on" : ""}" id="switchTheme" role="switch" aria-checked="${isDark}" aria-label="${tr("dark_theme", lang)}"></button>
+        <div class="theme-control-block">
+          <div class="theme-control-head"><strong>${tr("theme_mode_title", lang)}</strong><small>${tr("dark_theme_sub", lang)}</small></div>
+          <div class="filter-pills theme-mode-pills" role="group" aria-label="${tr("theme_mode_title", lang)}">
+            <button type="button" class="pill-btn ${themeMode === "light" ? "active" : ""}" data-theme-mode="light" aria-pressed="${themeMode === "light"}">${tr("theme_light", lang)}</button>
+            <button type="button" class="pill-btn ${themeMode === "dark" ? "active" : ""}" data-theme-mode="dark" aria-pressed="${themeMode === "dark"}">${tr("theme_dark", lang)}</button>
+            <button type="button" class="pill-btn ${themeMode === "system" ? "active" : ""}" data-theme-mode="system" aria-pressed="${themeMode === "system"}">${tr("theme_system", lang)}</button>
+          </div>
         </div>
+
+        <div class="theme-control-block">
+          <div class="theme-control-head"><strong>${tr("theme_palette_title", lang)}</strong><small>${tr("theme_palette_sub", lang)}</small></div>
+          <div class="theme-swatch-grid">${paletteOptionsHtml}</div>
+        </div>
+
+        <div class="theme-control-block">
+          <div class="theme-control-head"><strong>${tr("theme_background_title", lang)}</strong><small>${tr("theme_background_sub", lang)}</small></div>
+          <div class="theme-swatch-grid">${backgroundOptionsHtml}</div>
+        </div>
+
+        <div class="custom-color-row">
+          <label for="customAccentColor"><strong>${tr("theme_accent_custom", lang)}</strong><small>${tr("theme_accent_custom_sub", lang)}</small></label>
+          <span class="custom-color-actions"><input class="color-input" type="color" id="customAccentColor" value="${currentAccent}" aria-label="${tr("theme_accent_custom", lang)}" /><button type="button" class="btn-secondary btn-compact" id="btnResetAccent" ${customAccent ? "" : "disabled"}>${tr("theme_accent_reset", lang)}</button></span>
+        </div>
+
+        <div class="custom-color-row">
+          <label for="customBackgroundColor"><strong>${tr("theme_background_custom", lang)}</strong><small>${tr("theme_background_sub", lang)}</small></label>
+          <span class="custom-color-actions"><input class="color-input" type="color" id="customBackgroundColor" value="${customBackground || currentBackground}" aria-label="${tr("theme_background_custom", lang)}" /><button type="button" class="btn-secondary btn-compact" id="btnResetBackground" ${backgroundId === "auto" && !customBackground ? "disabled" : ""}>${tr("theme_background_reset", lang)}</button></span>
+        </div>
+
+        <div class="theme-preview" aria-label="${tr("theme_preview_title", lang)}">
+          <strong>${tr("theme_preview_title", lang)}</strong>
+          <small>${tr("theme_preview_muted", lang)}</small>
+          <div class="theme-preview-actions"><span class="btn-primary">${tr("theme_preview_primary", lang)}</span><span class="btn-secondary">${tr("theme_preview_secondary", lang)}</span></div>
+        </div>
+        <button type="button" class="btn-secondary theme-reset-btn" id="btnResetAppearance">${tr("theme_reset_appearance", lang)}</button>
         <div class="setting-row">
           <span class="setting-icon">◉</span>
           <span class="setting-info"><strong>${tr("mask_amounts", lang)}</strong><small>${tr("mask_amounts_sub", lang)}</small></span>
@@ -1564,6 +2033,19 @@
           <h3 class="card-title">${tr("dash_customize_title", lang)}</h3>
         </div>
         <button class="btn-secondary" id="btnCustomizeDash">${tr("dash_customize_btn", lang)}</button>
+      </div>
+
+      <div class="ios-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("draft_section_title", lang)}</h3>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="draftTtlSelect">${tr("draft_ttl_label", lang)}</label>
+          <select class="ios-select" id="draftTtlSelect">
+            ${DRAFT_TTL_OPTIONS.map((minutes) => `<option value="${minutes}" ${minutes === draftTtl ? "selected" : ""}>${minutes === 0 ? tr("draft_ttl_off", lang) : `${formatNumber(minutes, lang)} ${tr("draft_minute_unit", lang)}`}</option>`).join("")}
+          </select>
+          <p class="words-preview">${tr("draft_ttl_sub", lang)}</p>
+        </div>
       </div>
 
       <div class="ios-card">
@@ -1599,11 +2081,93 @@
     bindGoTabs(container);
     document.getElementById("btnCustomizeDash").addEventListener("click", openDashboardCustomizeModal);
 
-    document.getElementById("switchTheme").addEventListener("click", () => {
-      Store.updateSetting("theme", getTheme() === "dark" ? "light" : "dark");
-      applyAppearance();
-      renderSettings(container);
+    container.querySelectorAll("[data-theme-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        Store.updateSetting("theme", btn.getAttribute("data-theme-mode"));
+        applyAppearance();
+        renderSettings(container);
+      });
     });
+
+    container.querySelectorAll("[data-ui-palette]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        Store.updateSetting("ui_palette", btn.getAttribute("data-ui-palette"));
+        Store.updateSetting("ui_accent_color", "");
+        applyAppearance();
+        renderSettings(container);
+      });
+    });
+
+    container.querySelectorAll("[data-ui-background]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextBackground = btn.getAttribute("data-ui-background");
+        if (nextBackground === "custom" && !getCustomBackgroundColor()) Store.updateSetting("ui_background_color", currentBackground);
+        Store.updateSetting("ui_background", nextBackground);
+        applyAppearance();
+        renderSettings(container);
+      });
+    });
+
+    const customAccentInput = document.getElementById("customAccentColor");
+    if (customAccentInput) {
+      customAccentInput.addEventListener("input", () => {
+        Store.updateSetting("ui_accent_color", customAccentInput.value);
+        applyAppearance();
+        const resetAccentButton = document.getElementById("btnResetAccent");
+        if (resetAccentButton) resetAccentButton.disabled = false;
+      });
+      customAccentInput.addEventListener("change", () => {
+        showToast(tr("toast_saved", lang));
+        renderSettings(container);
+      });
+    }
+
+    const btnResetAccent = document.getElementById("btnResetAccent");
+    if (btnResetAccent) {
+      btnResetAccent.addEventListener("click", () => {
+        Store.updateSetting("ui_accent_color", "");
+        applyAppearance();
+        renderSettings(container);
+      });
+    }
+
+    const customBackgroundInput = document.getElementById("customBackgroundColor");
+    if (customBackgroundInput) {
+      customBackgroundInput.addEventListener("input", () => {
+        Store.updateSetting("ui_background_color", customBackgroundInput.value);
+        Store.updateSetting("ui_background", "custom");
+        applyAppearance();
+        const resetBackgroundButton = document.getElementById("btnResetBackground");
+        if (resetBackgroundButton) resetBackgroundButton.disabled = false;
+      });
+      customBackgroundInput.addEventListener("change", () => {
+        showToast(tr("toast_saved", lang));
+        renderSettings(container);
+      });
+    }
+
+    const btnResetBackground = document.getElementById("btnResetBackground");
+    if (btnResetBackground) {
+      btnResetBackground.addEventListener("click", () => {
+        Store.updateSetting("ui_background", "auto");
+        Store.updateSetting("ui_background_color", "");
+        applyAppearance();
+        renderSettings(container);
+      });
+    }
+
+    const btnResetAppearance = document.getElementById("btnResetAppearance");
+    if (btnResetAppearance) {
+      btnResetAppearance.addEventListener("click", () => {
+        Store.updateSetting("ui_palette", "classic");
+        Store.updateSetting("ui_accent_color", "");
+        Store.updateSetting("ui_background", "auto");
+        Store.updateSetting("ui_background_color", "");
+        applyAppearance();
+        renderSettings(container);
+        showToast(tr("toast_saved", lang));
+      });
+    }
 
     document.getElementById("switchMask").addEventListener("click", () => {
       Store.updateSetting("mask_amounts", !getMasked());
@@ -1619,12 +2183,25 @@
       });
     });
 
+    const draftTtlSelect = document.getElementById("draftTtlSelect");
+    if (draftTtlSelect) {
+      draftTtlSelect.addEventListener("change", () => {
+        const minutes = Number(draftTtlSelect.value);
+        Store.updateSetting("draft_ttl_minutes", minutes);
+        if (minutes === 0) clearTxDraft();
+        showToast(tr("toast_saved", lang));
+      });
+    }
+
     const btnSavePin = document.getElementById("btnSavePin");
     if (btnSavePin) {
       btnSavePin.addEventListener("click", () => {
-        const rawPin = toEnglishDigits(document.getElementById("pinSetupInput").value.trim());
+        const pinInput = document.getElementById("pinSetupInput");
+        const rawPin = toEnglishDigits(pinInput.value.trim());
         if (rawPin.length < 4) {
+          markFieldError(pinInput);
           alert(tr("err_pin_invalid", lang));
+          pinInput.focus();
           return;
         }
         Store.updateSetting("app_pin", rawPin);
@@ -1654,7 +2231,8 @@
       ["cards", "▣", tr("bank_cards", lang), tr("more_cards_sub", lang)],
       ["reports", "▦", tr("reports_title", lang), tr("more_reports_sub", lang)],
       ["backup", "⇅", tr("backup_title", lang), tr("more_backup_sub", lang)],
-      ["settings", "⚙", tr("page_settings_title", lang), tr("more_settings_sub", lang)]
+      ["settings", "⚙", tr("page_settings_title", lang), tr("more_settings_sub", lang)],
+      ["terms", "§", tr("terms_title", lang), tr("more_terms_sub", lang)]
     ];
 
     container.innerHTML = `
@@ -1680,6 +2258,235 @@
           </div>
         </div>
       </div>
+    `;
+
+    bindGoTabs(container);
+  }
+
+  // --- 10. Terms of Service & Privacy (More sub-page) ---
+  function renderTerms(container) {
+    const lang = getLang();
+    const copy = lang === "fa" ? {
+      summaryTitle: "خلاصه ساده",
+      intro: "این صفحه درباره همین نسخه وب‌آیفون برنامه است و به زبان ساده توضیح می‌دهد چه داده‌ای ذخیره می‌شود، چه چیزی ممکن است از دستگاه خارج شود، هر رمز چه کاری انجام می‌دهد و چه مسئولیت‌هایی بر عهده شماست.",
+      summary: [
+        "برنامه محلی است: حساب کاربری، ورود، همگام‌سازی ابری یا سرور توسعه‌دهنده برای نگهداری سوابق مالی شما ندارد.",
+        "تراکنش‌ها و سایر سوابق داخل همین مرورگر و روی همین دستگاه، به‌صورت رمزنگاری‌شده ذخیره می‌شوند و کد برنامه آن‌ها را برای تبلیغات یا تحلیل رفتار به سرویس‌های ردیابی نمی‌فرستد.",
+        "پشتیبان‌گیری بر عهده شماست. اگر داده مرورگر یا کلید رمزنگاری روی دستگاه پاک شود، سوابق فقط از فایل پشتیبانی که قبلاً گرفته‌اید قابل بازگردانی است.",
+        "هنگام بارگذاری فونت و فایل‌های برنامه یا وقتی خودتان نرخ ارز را به‌روز می‌کنید، سرویس‌های شبکه اطلاعات فنی معمول درخواست مانند نشانی IP و نوع مرورگر را می‌بینند؛ متن تراکنش‌ها، پیامک‌ها و اطلاعات کارت‌ها در این درخواست‌ها فرستاده نمی‌شود."
+      ],
+      sections: [
+        {
+          title: "چه اطلاعاتی در برنامه ذخیره می‌شود؟",
+          paragraphs: ["برنامه فقط اطلاعاتی را نگه می‌دارد که برای قابلیت‌هایش وارد یا ایجاد می‌کنید. در نخستین اجرا ممکن است داده نمونه برای آشنایی با برنامه وجود داشته باشد."],
+          bullets: [
+            "تراکنش‌ها: مبلغ، عنوان، نوع، دسته‌بندی، حساب یا کارت، طرف حساب، تاریخ، اولویت، برچسب و یادداشت.",
+            "هدف‌ها و مبالغ ثبت‌شده برای هر هدف، به‌همراه فهرست‌های سفارشی مانند دسته‌بندی‌ها، حساب‌ها، طرف حساب‌ها، برچسب‌ها و عنوان‌های آماده.",
+            "مشخصات اختیاری کارت بانکی که خودتان وارد می‌کنید؛ مانند نام کارت، بانک، صاحب حساب، شماره کارت یا حساب، شبا و مانده‌ای که خودتان وارد می‌کنید یا از پیامک واردشده خوانده می‌شود.",
+            "تنظیماتی مانند زبان، حالت روشنایی، پالت و پس‌زمینه، فونت، چیدمان خانه، پنهان‌سازی مبالغ، نرخ‌های ارز ذخیره‌شده و PIN اختیاری برنامه.",
+            "هرگز رمز اینترنت‌بانک، رمز کارت، CVV2 یا تاریخ انقضای کارت را وارد نکنید؛ برنامه به آن‌ها نیاز ندارد."
+          ]
+        },
+        {
+          title: "داده‌ها کجا و چطور ذخیره می‌شوند؟",
+          bullets: [
+            "داده‌ها در حافظه مرورگر، برای همان نشانی دقیق وب‌سایت و همان نمایه مرورگر ذخیره می‌شوند. عوض‌کردن دستگاه، مرورگر یا نشانی سایت، داده‌ها را خودکار منتقل نمی‌کند.",
+            "کل وضعیت برنامه پیش از نوشته‌شدن در localStorage با AES-256-GCM رمزنگاری می‌شود. کلید تصادفی دستگاه در IndexedDB و به‌صورت غیرقابل‌استخراج (non-extractable) نگهداری می‌شود.",
+            "وقتی برنامه باز است، داده برای نمایش و ویرایش در حافظه رمزگشایی می‌شود. رمزنگاریِ ذخیره‌سازی، از داده‌ای که روی صفحه باز یا دستگاه آلوده دیده می‌شود محافظت نمی‌کند.",
+            "پیش‌نویس ناتمام تراکنش جدید فقط در حافظه جاری برنامه و برای مدت انتخاب‌شده در تنظیمات نگه داشته می‌شود؛ در ذخیره رمزنگاری‌شده یا فایل پشتیبان نوشته نمی‌شود و با انقضا یا بارگذاری دوباره صفحه از بین می‌رود.",
+            "برنامه به مرورگر امن (HTTPS یا localhost) و IndexedDB نیاز دارد. اگر کلید دستگاه گم شود یا داده رمزنگاری‌شده آسیب ببیند، برنامه نباید بی‌سروصدا آن را با داده نمونه جایگزین کند؛ برای بازیابی به فایل پشتیبان نیاز دارید."
+          ]
+        },
+        {
+          title: "پشتیبان‌گیری و بازیابی",
+          bullets: [
+            "از مسیر «بیشتر ← مدیریت داده» می‌توانید پشتیبان JSON بگیرید. برنامه برای فایل خروجی گذرواژه‌ای با حداقل ۸ نویسه می‌خواهد و فایل را با کلیدی برگرفته از همان گذرواژه، با PBKDF2-SHA256 و 600,000 تکرار، و با AES-256-GCM رمزنگاری می‌کند.",
+            "گذرواژه پشتیبان در برنامه ذخیره نمی‌شود و راهی برای بازنشانی آن وجود ندارد. اگر گذرواژه را فراموش کنید یا فایل آسیب ببیند، آن پشتیبان قابل خواندن نیست. فایل و گذرواژه را جداگانه و امن نگه دارید.",
+            "فایل پشتیبان شامل تراکنش‌ها، هدف‌ها، فهرست‌ها و کارت‌های ذخیره‌شده، نرخ‌های ارز و بعضی تنظیمات نمایشی است؛ بنابراین حتی در حالت رمزنگاری‌شده هم آن را فایل حساس بدانید و فقط در جای مورداعتماد نگه دارید.",
+            "هنگام بازیابی، اگر فایل رمزنگاری‌شده باشد گذرواژه خواسته می‌شود. فایل‌های JSON قدیمیِ بدون رمز هم پذیرفته می‌شوند؛ با آن‌ها مانند سند مالی خوانا رفتار کنید و نسخه‌های قدیمی بدون رمز را امن نگه دارید یا حذف کنید.",
+            "بازیابی در این نسخه «ادغام» است: رکورد هم‌شناسه به‌روز و رکورد تازه اضافه می‌شود و رکورد فعلی‌ای که در فایل نیست معمولاً باقی می‌ماند؛ فهرست هدف‌ها جایگزین می‌شود و تنظیمات و PIN این نسخه از فایل بازیابی نمی‌شوند. پیش از واردکردن هر فایل، از وضعیت فعلی پشتیبان بگیرید و نتیجه را بررسی کنید.",
+            "خروجی CSV برای صفحه‌گسترده است، رمزنگاری نشده و پشتیبان کامل محسوب نمی‌شود. آن را فقط وقتی بسازید و نگه دارید که با خوانا بودن اطلاعات تراکنش‌ها مشکلی ندارید."
+          ]
+        },
+        {
+          title: "گذرواژه پشتیبان، PIN برنامه و پنهان‌سازی مبالغ چه فرقی دارند؟",
+          bullets: [
+            "گذرواژه پشتیبان: فقط فایل JSON صادرشده را رمزنگاری می‌کند تا نسخه‌ای که بیرون از دستگاه نگه می‌دارید بدون گذرواژه خوانده نشود. برنامه را قفل نمی‌کند و کلید ذخیره‌سازی روی دستگاه را تغییر نمی‌دهد.",
+            "PIN برنامه: یک قفل نمایشی اختیاری با حداقل ۴ نویسه است که هنگام بازکردن برنامه یا قفل دستی خواسته می‌شود. برای ساخت کلید رمزنگاری دستگاه یا پشتیبان استفاده نمی‌شود؛ پس در برابر کسی که دستگاه یا نمایه مرورگر باز، فایل پشتیبان یا دسترسی فنی دارد، به‌تنهایی کافی نیست. در برنامه راه بازنشانی PIN وجود ندارد.",
+            "پنهان‌سازی مبالغ: فقط عددها را روی صفحه با نقطه نشان می‌دهد تا دیگران با نگاه‌کردن به صفحه آن‌ها را نبینند. داده را رمزنگاری یا حذف نمی‌کند و عنوان‌ها، تاریخ‌ها یا جزئیات کارت را لزوماً پنهان نمی‌کند؛ مبلغ داخل فرم ویرایش ممکن است دیده شود.",
+            "قفل خود گوشی، رمز دستگاه و قابلیت‌های زیست‌سنجی سیستم‌عامل جدا از برنامه‌اند و همچنان مهم‌ترین لایه محافظت از دستگاه گم‌شده یا در دست دیگران هستند."
+          ]
+        },
+        {
+          title: "کارت بانکی، پیامک و حافظه موقت (Clipboard)",
+          bullets: [
+            "برنامه به بانک شما وارد نمی‌شود، موجودی را از بانک نمی‌خواند و پول جابه‌جا نمی‌کند. بخش کارت فقط برای ثبت و نمایش اطلاعاتی است که خودتان وارد می‌کنید.",
+            "متن پیامک بانکی روی همین دستگاه و داخل مرورگر تحلیل می‌شود. برنامه فقط وقتی دکمه جای‌گذاری از کلیپ‌بورد را می‌زنید و مرورگر اجازه می‌دهد، متن کلیپ‌بورد را می‌خواند.",
+            "وقتی در جزئیات کارت دکمه کپی را می‌زنید، مقدار انتخاب‌شده در کلیپ‌بورد دستگاه قرار می‌گیرد. نحوه دسترسی برنامه‌های دیگر به کلیپ‌بورد، به سیستم‌عامل و تنظیمات شما بستگی دارد.",
+            "اگر اطلاعات کارت را لازم ندارید، آن را وارد نکنید. هر داده‌ای که وارد نکنید، در پشتیبان هم نخواهد بود."
+          ]
+        },
+        {
+          title: "آیا سرویس‌های شخص ثالث داده جمع می‌کنند؟",
+          paragraphs: ["پاسخ کوتاه: کد این برنامه حساب کاربری، تبلیغات، ابزار تحلیل رفتار یا ردیاب داخلی ندارد و تراکنش‌ها، هدف‌ها، کارت‌ها، پیامک‌ها و تنظیمات شما را به سرور توسعه‌دهنده یا سرویس تحلیل ارسال نمی‌کند؛ اما «هیچ داده‌ای هرگز به هیچ سرویس بیرونی نمی‌رسد» دقیق نیست، چون برای بارگذاری برنامه و نرخ ارز، درخواست‌های شبکه عادی انجام می‌شود."],
+          bullets: [
+            "میزبان وب‌سایت و شبکه تحویل فونت jsDelivr هنگام دریافت فایل‌های برنامه و فونت‌ها می‌توانند نشانی IP، زمان درخواست، نوع مرورگر و دستگاه و فایل درخواستی را ببینند و طبق سیاست خودشان ثبت کنند. این اطلاعات فنی است و شامل متن سوابق مالی شما نمی‌شود.",
+            "فقط وقتی در مبدل ارز دکمه به‌روزرسانی نرخ را می‌زنید، برنامه برای نرخ عمومی USDT/ریال به Nobitex و در صورت نیاز Tetherland، و برای نسبت‌های جهانی دلار به currency-api روی jsDelivr و در صورت نیاز open.er-api.com درخواست HTTPS می‌فرستد. مبلغ واردشده در مبدل و هیچ رکورد مالی در این درخواست‌ها قرار نمی‌گیرد؛ بااین‌حال آن سرویس‌ها فراداده معمول شبکه را می‌بینند.",
+            "Service Worker فایل‌های خود برنامه را برای استفاده آفلاین روی دستگاه نگه می‌دارد و ابزار جمع‌آوری داده نیست.",
+            "اگر فایل پشتیبان یا CSV را در فضای ابری، ایمیل یا پیام‌رسان بفرستید، یا همگام‌سازی و پشتیبان‌گیری مرورگر و سیستم‌عامل را فعال کرده باشید، آن سرویس‌ها طبق تنظیمات و سیاست خودشان ممکن است نسخه‌ای از فایل یا داده مرورگر داشته باشند. این انتخاب‌ها بیرون از کنترل برنامه است."
+          ]
+        },
+        {
+          title: "امنیت چه چیزهایی را پوشش نمی‌دهد؟",
+          bullets: [
+            "هیچ نرم‌افزاری امنیت مطلق تضمین نمی‌کند. بدافزار، افزونه مخرب، مرورگر یا سیستم‌عامل آلوده، دستگاه باز و بدون قفل، یا نسخه جعلی برنامه می‌تواند داده نمایان‌شده را ببیند یا تغییر دهد.",
+            "رمزنگاری روی دستگاه در برابر کپی‌شدن صرفِ متن localStorage بدون کلید جداگانه کمک می‌کند؛ اما اگر کسی به همان نمایه مرورگر و کلید روی دستگاه دسترسی اجرایی داشته باشد، مرورگر می‌تواند داده را برای برنامه رمزگشایی کند.",
+            "برنامه را فقط از نشانی مورداعتماد باز کنید، دستگاه و مرورگر را به‌روز نگه دارید، قفل دستگاه را فعال کنید و گذرواژه پشتیبان را در اختیار دیگران یا صفحه‌های ناشناس نگذارید.",
+            "برنامه هویت شما را بررسی نمی‌کند و چون نسخه‌ای روی سرور ندارد، نمی‌تواند کلید دستگاه، PIN یا گذرواژه پشتیبان فراموش‌شده را برایتان بازیابی کند."
+          ]
+        },
+        {
+          title: "کنترل، حذف و از دست رفتن داده",
+          bullets: [
+            "رکوردها را می‌توانید داخل برنامه ویرایش یا حذف کنید. «پاک‌کردن همه داده‌ها» تراکنش‌ها و هدف‌های محلی را حذف می‌کند و «بارگذاری داده نمونه» آن‌ها را جایگزین می‌کند؛ پیش از هر دو، پشتیبان رمزنگاری‌شده بگیرید.",
+            "حذف داخل برنامه، فایل‌های JSON و CSV صادرشده، تصویر صفحه، متن کلیپ‌بورد یا نسخه‌هایی را که جای دیگر فرستاده‌اید حذف نمی‌کند؛ آن‌ها را جداگانه پاک کنید.",
+            "داده محلی تا وقتی آن را حذف نکنید یا مرورگر حافظه سایت را پاک نکند باقی می‌ماند. پاک‌کردن داده وب‌سایت در تنظیمات مرورگر، حذف نمایه مرورگر یا از دست رفتن کلید IndexedDB می‌تواند دسترسی به سوابق محلی را برای همیشه از بین ببرد.",
+            "حذف نماد برنامه از صفحه اصلی لزوماً داده وب‌سایت را در مرورگر پاک نمی‌کند. برای حذف کامل، داده وب‌سایت همین نشانی را از تنظیمات مرورگر پاک کنید و فایل‌های پشتیبان را هم جداگانه مدیریت کنید."
+          ]
+        },
+        {
+          title: "شرایط استفاده و مسئولیت‌ها",
+          bullets: [
+            "این برنامه ابزار ثبت شخصی امور مالی است؛ بانک، سرویس پرداخت، حسابدار یا مشاور مالی، مالیاتی و حقوقی نیست و پول جابه‌جا نمی‌کند.",
+            "درستی مبلغ‌ها، تاریخ‌ها، دسته‌بندی‌ها و نتیجه گزارش‌ها به داده‌ای که وارد می‌کنید بستگی دارد. ارقام مهم را با اسناد رسمی و حساب بانکی خودتان تطبیق دهید.",
+            "نرخ‌های ارز از سرویس‌های بیرونی می‌آیند و ممکن است با تأخیر، ناقص، نادرست یا در دسترس نباشند. برای تصمیم مالی مهم فقط به نرخ نمایش‌داده‌شده تکیه نکنید.",
+            "برنامه «همان‌طور که هست» ارائه می‌شود و تا حد مجاز قانون، تضمینی برای بی‌خطا یا همیشه در دسترس بودن آن وجود ندارد. نگه‌داشتن پشتیبان‌های منظم و امن، مسئولیت شماست.",
+            "این شرایط ممکن است در نسخه‌های تازه به‌روز شود. تاریخ بالای همین صفحه را بررسی کنید؛ ادامه استفاده پس از به‌روزرسانی یعنی نسخه تازه برای استفاده بعدی شما اعمال می‌شود."
+          ]
+        }
+      ]
+    } : {
+      summaryTitle: "The short version",
+      intro: "This page applies to this iPhone web app. In plain language, it explains what is stored, what may leave your device, what each password does, and which responsibilities remain yours.",
+      summary: [
+        "The app is local-first: it has no account, sign-in, cloud sync or developer server holding your financial records.",
+        "Your records are stored encrypted in this browser on this device. The app code does not send them to advertisers or analytics services.",
+        "Backups are your responsibility. If browser data or the on-device encryption key is lost, records can only be recovered from a backup you exported earlier.",
+        "When app files/fonts load, or when you refresh exchange rates, network services see ordinary technical request metadata such as IP address and browser type. Your transaction text, SMS text and card details are not included in those requests."
+      ],
+      sections: [
+        {
+          title: "What information is stored?",
+          paragraphs: ["The app keeps only the information needed for its features and entered or created by you. Sample data may be present on first use so you can explore the app."],
+          bullets: [
+            "Transactions: amount, title, type, category, account/card, merchant or payee, date, priority, tags and notes.",
+            "Goals and goal entries, plus custom lists such as categories, accounts, merchants, tags and quick titles.",
+            "Optional bank-card details you type, such as card name, bank, holder, card/account number, Sheba/IBAN and a balance you enter or one read from an SMS you import.",
+            "Preferences such as language, light/dark mode, palette and background, font, Home layout, amount masking, saved exchange rates and your optional app PIN.",
+            "Never enter internet-bank passwords, card PINs, CVV2 values or card expiry dates. The app does not need them."
+          ]
+        },
+        {
+          title: "Where and how is data stored?",
+          bullets: [
+            "Data is stored in browser storage for this app's exact website origin and browser profile. Changing device, browser or website address does not copy it automatically.",
+            "The full app state is encrypted with AES-256-GCM before it is written to localStorage. A random device key is kept in IndexedDB as a non-extractable Web Crypto key.",
+            "While the app is open, data is decrypted in memory so it can be shown and edited. Storage encryption does not hide data that is already open on screen or exposed by a compromised device.",
+            "An unfinished new-transaction draft is kept only in the app's current memory for the lifetime chosen in Settings; it is not written to encrypted storage or backups and disappears when it expires or the page reloads.",
+            "A secure browser context (HTTPS or localhost) and IndexedDB are required. If the device key is lost or encrypted data is damaged, the app is designed not to silently replace it with sample data; you will need a backup to recover."
+          ]
+        },
+        {
+          title: "Backups and restoring",
+          bullets: [
+            "From More → Data Management you can export a JSON backup. The app asks for a passphrase of at least 8 characters and encrypts the file with a key derived through PBKDF2-SHA256 (600,000 iterations) and AES-256-GCM.",
+            "The backup passphrase is not stored by the app and cannot be reset. If you forget it, or the file is damaged, that backup cannot be read. Keep the file and passphrase separately and safely.",
+            "A backup includes transactions, goals, saved lists and cards, exchange rates and some display settings. Treat even an encrypted backup as a sensitive file and store it only somewhere you trust.",
+            "When restoring, an encrypted file asks for its passphrase. Older plaintext JSON backups are also accepted; treat them as readable financial documents and secure or delete old plaintext copies.",
+            "Restore in this version merges data: matching records are updated, new records are added, and existing records absent from the file usually remain. The goals list is replaced, while this app's preferences and PIN are not restored from the file. Export your current data before importing and review the result.",
+            "CSV export is for spreadsheets. It is readable plain text, is not encrypted and is not a complete backup. Create or keep it only if you are comfortable with its transaction details being readable."
+          ]
+        },
+        {
+          title: "Backup passphrase vs. app PIN vs. hiding amounts",
+          bullets: [
+            "Backup passphrase: encrypts only the exported JSON file so a copy kept outside the device cannot be read without it. It does not lock the app or change the on-device storage key.",
+            "App PIN: an optional interface lock of at least 4 characters shown when the app starts or when you lock it manually. It is not used to derive the device or backup encryption keys, so by itself it is not enough against someone with your unlocked device, browser profile, backup file or technical access. There is no PIN reset inside the app.",
+            "Hide Amounts: only replaces amounts on screen with bullets to reduce shoulder-surfing. It does not encrypt or delete data, may not hide titles, dates or card details, and an amount may be visible inside its edit form.",
+            "Your phone passcode and operating-system protections are separate from the app and remain the most important protection if the device is lost or handled by someone else."
+          ]
+        },
+        {
+          title: "Bank cards, SMS and the clipboard",
+          bullets: [
+            "The app does not sign in to your bank, fetch your bank balance or move money. Card pages only record and display information you enter yourself.",
+            "Bank SMS text is parsed locally in the browser on this device. The clipboard is read only after you tap the paste button and the browser grants access.",
+            "When you tap copy in card details, the selected value is placed on the device clipboard. How other apps can access the clipboard depends on your operating system and settings.",
+            "If you do not need card details in the app, do not enter them. Anything you never enter also will not be in a backup."
+          ]
+        },
+        {
+          title: "Do third-party services collect data?",
+          paragraphs: ["Short answer: this app contains no account system, advertising, built-in behavioural analytics or trackers, and its code does not upload your transactions, goals, cards, SMS text or settings to a developer server or analytics service. It would not be accurate to say that no outside service ever receives any data, because ordinary network requests are needed to load the app and refresh rates."],
+          bullets: [
+            "The website host and the jsDelivr font CDN can see and may log your IP address, request time, browser/device information and the files requested when app code and fonts load. That is technical request metadata, not the contents of your financial records.",
+            "Only when you tap refresh in the currency converter does the app request a public USDT/Rial rate from Nobitex, or Tetherland if needed, and global USD ratios from currency-api via jsDelivr, or open.er-api.com if needed. The amount typed into the converter and your financial records are not included; those providers still see ordinary network metadata.",
+            "The service worker caches the app's own files on the device for offline use. It is not a data-collection tool.",
+            "If you store a backup or CSV in cloud storage, email or a messenger, or enable browser/operating-system backup features, those services may hold copies under their own settings and policies. Those choices are outside the app's control."
+          ]
+        },
+        {
+          title: "What security cannot protect against",
+          bullets: [
+            "No software can guarantee absolute security. Malware, a malicious extension, a compromised browser or operating system, an unlocked device, or a fake copy of the app could view or change data shown on the device.",
+            "On-device encryption helps if the localStorage text alone is copied without its separate browser key. If an attacker can run code in the same browser profile with access to that key, the browser can decrypt data for the app.",
+            "Open the app only from a trusted address, keep the device and browser updated, use a device passcode, and do not enter your backup passphrase into copies or pages you do not trust.",
+            "The app does not verify your identity and, because it holds no server copy, cannot recover a lost device key, PIN or backup passphrase for you."
+          ]
+        },
+        {
+          title: "Your control, deletion and data loss",
+          bullets: [
+            "You can edit or delete individual records in the app. Clear All removes local transactions and goals, while Restore Demo Data replaces them; export an encrypted backup before using either option.",
+            "Deleting inside the app does not delete exported JSON or CSV files, screenshots, clipboard contents or copies you sent elsewhere. Delete those separately.",
+            "Local data remains until you delete it or the browser clears website storage. Clearing website data, deleting the browser profile or losing the IndexedDB key can make local records permanently inaccessible.",
+            "Removing the app icon from the Home Screen may not erase Safari website data. For complete removal, clear this website's data in the browser settings and manage backup files separately."
+          ]
+        },
+        {
+          title: "Terms of use and your responsibilities",
+          bullets: [
+            "This is a personal record-keeping tool. It is not a bank, payment service, accountant, or financial, tax or legal adviser, and it does not move money.",
+            "The accuracy of amounts, dates, categories and reports depends on the data you enter. Check important figures against your official records and bank statements.",
+            "Exchange rates come from external services and may be delayed, incomplete, wrong or unavailable. Do not rely only on a displayed rate for an important financial decision.",
+            "The app is provided as-is, to the extent permitted by law, without a guarantee that it will be error-free or always available. Keeping regular, secure backups is your responsibility.",
+            "These terms may be updated in future versions. Check the date at the top of this page; continuing to use the app after an update means the revised terms apply to your later use."
+          ]
+        }
+      ]
+    };
+
+    const renderBullets = (items) => items && items.length
+      ? `<ul class="terms-list">${items.map((item) => `<li>${item}</li>`).join("")}</ul>`
+      : "";
+    const renderParagraphs = (items) => (items || []).map((item) => `<p>${item}</p>`).join("");
+
+    container.innerHTML = `
+      ${pageHeadHtml({ title: tr("terms_title", lang), sub: tr("terms_subtitle", lang), backTo: "more", lang })}
+
+      <section class="ios-card more-note-card terms-section" aria-label="${copy.summaryTitle}">
+        <h3 class="card-title">${copy.summaryTitle}</h3>
+        <p>${copy.intro}</p>
+        ${renderBullets(copy.summary)}
+        <p class="terms-updated">${tr("terms_updated", lang)}</p>
+      </section>
+
+      ${copy.sections.map((section, index) => `
+        <section class="ios-card terms-section">
+          <h3 class="card-title">${formatNumber(index + 1, lang)}. ${section.title}</h3>
+          ${renderParagraphs(section.paragraphs)}
+          ${renderBullets(section.bullets)}
+        </section>`).join("")}
     `;
 
     bindGoTabs(container);
@@ -1821,6 +2628,7 @@
     };
 
     targetEl.addEventListener("input", () => {
+      formatAmountTyping(targetEl);
       const v = parseGoalAmt();
       document.getElementById("gTargetWords").textContent = v > 0 ? tomanToWords(v, lang) : "";
     });
@@ -1848,12 +2656,16 @@
     document.getElementById("btnSaveGoal").addEventListener("click", async () => {
       const title = document.getElementById("gTitle").value.trim();
       if (!title) {
+        markFieldError(document.getElementById("gTitle"));
         alert(tr("err_title", lang));
+        document.getElementById("gTitle").focus();
         return;
       }
       const target = parseGoalAmt();
       if (target <= 0) {
+        markFieldError(targetEl);
         alert(tr("err_amount", lang));
+        targetEl.focus();
         return;
       }
       Store.saveGoal({
@@ -1865,8 +2677,8 @@
         notes: document.getElementById("gNotes").value.trim()
       });
       const saveButton = document.getElementById("btnSaveGoal");
-      saveButton.disabled = true;
-      try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
+      setButtonLoading(saveButton, true);
+      try { await Store.flush(); } catch (_) { setButtonLoading(saveButton, false); return; }
       closeTransactionModal();
       showToast(tr("toast_saved", lang));
       renderCurrentTab();
@@ -1942,6 +2754,7 @@
     };
 
     amtEl.addEventListener("input", () => {
+      formatAmountTyping(amtEl);
       const v = parseEntryAmt();
       document.getElementById("geWords").textContent = v > 0 ? tomanToWords(v, lang) : "";
     });
@@ -1970,12 +2783,16 @@
     document.getElementById("btnSaveGoalEntry").addEventListener("click", async () => {
       const title = document.getElementById("geTitle").value.trim();
       if (!title) {
+        markFieldError(document.getElementById("geTitle"));
         alert(tr("err_title", lang));
+        document.getElementById("geTitle").focus();
         return;
       }
       const amt = parseEntryAmt();
       if (amt <= 0) {
+        markFieldError(amtEl);
         alert(tr("err_amount", lang));
+        amtEl.focus();
         return;
       }
       Store.addGoalEntry(goalId, {
@@ -1985,8 +2802,8 @@
         notes: document.getElementById("geNotes").value.trim()
       });
       const saveButton = document.getElementById("btnSaveGoalEntry");
-      saveButton.disabled = true;
-      try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
+      setButtonLoading(saveButton, true);
+      try { await Store.flush(); } catch (_) { setButtonLoading(saveButton, false); return; }
       closeTransactionModal();
       showToast(tr("toast_saved", lang));
       renderCurrentTab();
@@ -2009,28 +2826,38 @@
   function openTransactionModal(defaultType = "expense", editId = null, prefillAmount = null, prefillNotes = "") {
     const lang = getLang();
     const existing = editId ? Store.getTransaction(editId) : null;
+    const draft = !existing && prefillAmount === null && !prefillNotes ? getValidTxDraft() : null;
     modalState.editingId = editId;
-    modalState.tx_type = existing ? existing.tx_type : defaultType;
+    modalState.tx_type = existing ? existing.tx_type : draft ? draft.data.tx_type || defaultType : defaultType;
 
     const modal = document.getElementById("txModalBackdrop");
     modal.classList.add("open");
-    renderModalForm(existing, prefillAmount, prefillNotes, lang);
+    renderModalForm(existing, prefillAmount, prefillNotes, lang, draft ? draft.data : null);
   }
 
   function closeTransactionModal() {
+    if (!suppressTxDraftCapture) captureTxDraftFromForm();
     window.JalaliPicker.close();
     document.getElementById("txModalBackdrop").classList.remove("open", "sms-dialog-open");
   }
 
-  function renderModalForm(existing, prefillAmount, prefillNotes, lang) {
+  function renderModalForm(existing, prefillAmount, prefillNotes, lang, formData = null) {
     const sheet = document.getElementById("txModalSheet");
     const txType = modalState.tx_type;
     const relevantCats = CATEGORIES.filter((c) => c.type === txType);
+    const validDraft = !existing ? getValidTxDraft() : null;
+    const draftMinutesLeft = validDraft
+      ? Math.max(1, Math.ceil((validDraft.savedAt + getDraftTtlMinutes() * 60000 - Date.now()) / 60000))
+      : 0;
+    const showDraftBanner = Boolean(formData && validDraft);
 
     const fallbackCatId =
       txType === "micro" ? "other_micro" : txType === "income" ? "other_income" : "other_expense";
-    const selectedCat = existing
-      ? existing.category
+    const preferredCat = formData?.category || (existing ? existing.category : "");
+    const selectedCat = relevantCats.some((c) => c.id === preferredCat)
+      ? preferredCat
+      : existing && !formData
+      ? preferredCat
       : relevantCats.length > 0
       ? relevantCats[0].id
       : fallbackCatId;
@@ -2045,15 +2872,17 @@
       return options.join("");
     })();
     const savedCard = Store.listCmsItems("account").find((item) => item.code.startsWith("card") || item.card_number || item.iban || item.account_number);
-    const selectedAcc = existing ? existing.account : savedCard ? savedCard.code : "main_card";
-    const selectedNec = existing ? existing.necessity : "essential";
-    const initAmount = existing
+    const selectedAcc = formData?.account || (existing ? existing.account : savedCard ? savedCard.code : "main_card");
+    const selectedNec = formData?.necessity || (existing ? existing.necessity : "essential");
+    const initAmount = formData
+      ? formData.amount_toman || ""
+      : existing
       ? existing.amount_toman
       : prefillAmount !== null
       ? prefillAmount
       : "";
-    const initDate = existing ? existing.jalali_date || existing.iso_date : todayJalaliStr();
-    const initNotes = existing ? existing.notes : prefillNotes || "";
+    const initDate = formData?.date || (existing ? existing.jalali_date || existing.iso_date : todayJalaliStr());
+    const initNotes = formData ? formData.notes || "" : existing ? existing.notes : prefillNotes || "";
 
     sheet.innerHTML = `
       <div class="sheet-handle"></div>
@@ -2063,6 +2892,8 @@
         </h3>
         <button class="icon-pill-btn" id="btnCloseModal">✕</button>
       </div>
+
+      ${showDraftBanner ? `<div class="draft-banner" role="status"><span>${tr("draft_restored", lang)} · ${tr("draft_expires_in", lang)} ${formatNumber(draftMinutesLeft, lang)} ${tr("draft_minute_unit", lang)}</span><button type="button" class="draft-discard-btn" id="btnDiscardDraft">${tr("draft_discard", lang)}</button></div>` : ""}
 
       <!-- Segmented Type Switcher -->
       <div class="segmented-control">
@@ -2083,6 +2914,11 @@
           <label class="form-label" for="fAmount">${tr("lbl_amount", lang)}</label>
         <input
           type="text"
+          inputmode="none"
+          autocomplete="off"
+          readonly
+          aria-readonly="true"
+          aria-describedby="fAmountKeypad"
           class="ios-input nazanin-num"
           id="fAmount"
           placeholder="${tr("ph_amount", lang)}"
@@ -2091,6 +2927,12 @@
           <div class="words-preview" id="fAmountWords">
           ${initAmount ? tomanToWords(initAmount, lang) : ""}
         </div>
+          <div class="amount-keypad" id="fAmountKeypad" role="group" aria-label="${tr("amount_keypad", lang)}">
+            ${["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => `<button type="button" class="amount-key" data-amount-key="${digit}">${formatNumber(Number(digit), lang)}</button>`).join("")}
+            <button type="button" class="amount-key utility" data-amount-key="clear" aria-label="${tr("keypad_clear", lang)}">C</button>
+            <button type="button" class="amount-key" data-amount-key="0">${formatNumber(0, lang)}</button>
+            <button type="button" class="amount-key utility" data-amount-key="backspace" aria-label="${tr("keypad_backspace", lang)}">⌫</button>
+          </div>
         </div>
         <div class="chip-row">
           ${
@@ -2120,7 +2962,7 @@
           id="fTitle"
           list="cmsQuickTitlesList"
           placeholder="${tr("ph_title", lang)}"
-          value="${escapeHtml(existing ? existing.title : "")}"
+          value="${escapeHtml(formData ? formData.title || "" : existing ? existing.title : "")}"
         />
         <datalist id="cmsQuickTitlesList">
           ${CUSTOM_TITLES.map((qt) => `<option value="${escapeHtml(qt[lang] || qt.fa)}"></option>`).join("")}
@@ -2153,7 +2995,7 @@
           id="fMerchant"
           list="cmsMerchantsList"
           placeholder="${tr("ph_merchant", lang)}"
-          value="${escapeHtml(existing ? existing.merchant : "")}"
+          value="${escapeHtml(formData ? formData.merchant || "" : existing ? existing.merchant : "")}"
         />
         <datalist id="cmsMerchantsList">
           ${CUSTOM_MERCHANTS.map((m) => `<option value="${escapeHtml(m[lang] || m.fa)}"></option>`).join("")}
@@ -2186,7 +3028,7 @@
           class="ios-input"
           id="fTags"
           placeholder="${tr("ph_tags", lang)}"
-          value="${escapeHtml(existing ? existing.tags : "")}"
+          value="${escapeHtml(formData ? formData.tags || "" : existing ? existing.tags : "")}"
         />
         <div class="chip-row">
           ${CUSTOM_TAGS.map(
@@ -2216,8 +3058,40 @@
     window.JalaliPicker.attach(document.getElementById("fDate"), lang);
     const amountEl = document.getElementById("fAmount");
     amountEl.addEventListener("input", () => {
+      formatAmountTyping(amountEl);
       const v = parseModalAmount();
       document.getElementById("fAmountWords").textContent = v > 0 ? tomanToWords(v, lang) : "";
+    });
+
+    const setAmountDigits = (digits) => {
+      const clean = String(digits || "").replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 15);
+      amountEl.value = clean ? Number(clean).toLocaleString("en-US") : "";
+      amountEl.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    sheet.querySelectorAll("[data-amount-key]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-amount-key");
+        const current = toEnglishDigits(amountEl.value).replace(/\D/g, "");
+        if (key === "clear") setAmountDigits("");
+        else if (key === "backspace") setAmountDigits(current.slice(0, -1));
+        else setAmountDigits(current + key);
+        amountEl.focus();
+      });
+    });
+    amountEl.addEventListener("keydown", (event) => {
+      const current = toEnglishDigits(amountEl.value).replace(/\D/g, "");
+      const digit = toEnglishDigits(event.key);
+      if (/^\d$/.test(digit)) {
+        event.preventDefault();
+        setAmountDigits(current + digit);
+      } else if (event.key === "Backspace" || event.key === "Delete") {
+        event.preventDefault();
+        setAmountDigits(current.slice(0, -1));
+      }
+    });
+    amountEl.addEventListener("paste", (event) => {
+      event.preventDefault();
+      setAmountDigits(toEnglishDigits(event.clipboardData?.getData("text") || ""));
     });
 
     sheet.querySelectorAll("[data-f-add]").forEach((btn) => {
@@ -2226,7 +3100,7 @@
         const cur = parseModalAmount();
         const next = Math.round(cur + add);
         amountEl.value = next.toLocaleString("en-US");
-        document.getElementById("fAmountWords").textContent = tomanToWords(next, lang);
+        amountEl.dispatchEvent(new Event("input", { bubbles: true }));
       });
     });
 
@@ -2235,7 +3109,7 @@
         const factor = Number(btn.getAttribute("data-f-multiply"));
         const next = Math.round(parseModalAmount() * factor);
         amountEl.value = next ? next.toLocaleString("en-US") : "";
-        document.getElementById("fAmountWords").textContent = next > 0 ? tomanToWords(next, lang) : "";
+        amountEl.dispatchEvent(new Event("input", { bubbles: true }));
         amountEl.focus();
       });
     });
@@ -2250,27 +3124,44 @@
           .filter(Boolean);
         if (!parts.includes(tg)) parts.push(tg);
         tagsEl.value = parts.join(", ");
+        tagsEl.dispatchEvent(new Event("input", { bubbles: true }));
       });
     });
 
-    document.getElementById("segExpense").addEventListener("click", () => {
-      modalState.tx_type = "expense";
-      renderModalForm(existing, parseModalAmount() || null, document.getElementById("fNotes").value, lang);
-    });
-
-    document.getElementById("segIncome").addEventListener("click", () => {
-      modalState.tx_type = "income";
-      renderModalForm(existing, parseModalAmount() || null, document.getElementById("fNotes").value, lang);
-    });
-
-    document.getElementById("segMicro").addEventListener("click", () => {
-      modalState.tx_type = "micro";
-      renderModalForm(existing, parseModalAmount() || null, document.getElementById("fNotes").value, lang);
-    });
+    const switchTxType = (nextType) => {
+      const currentForm = readTxFormData();
+      modalState.tx_type = nextType;
+      if (currentForm) {
+        currentForm.tx_type = nextType;
+        if (!existing) storeTxDraft(currentForm);
+      }
+      renderModalForm(existing, null, "", lang, currentForm);
+    };
+    document.getElementById("segExpense").addEventListener("click", () => switchTxType("expense"));
+    document.getElementById("segIncome").addEventListener("click", () => switchTxType("income"));
+    document.getElementById("segMicro").addEventListener("click", () => switchTxType("micro"));
 
     document.getElementById("btnSetToday").addEventListener("click", () => {
-      document.getElementById("fDate").value = todayJalaliStr();
+      const dateEl = document.getElementById("fDate");
+      dateEl.value = todayJalaliStr();
+      dateEl.dispatchEvent(new Event("input", { bubbles: true }));
     });
+
+    const btnDiscardDraft = document.getElementById("btnDiscardDraft");
+    if (btnDiscardDraft) {
+      btnDiscardDraft.addEventListener("click", () => {
+        clearTxDraft();
+        renderModalForm(null, null, "", lang, null);
+        showToast(tr("draft_discarded", lang));
+      });
+    }
+
+    if (!existing) {
+      sheet.querySelectorAll("#fAmount, #fTitle, #fCategory, #fAccount, #fMerchant, #fDate, #fNecessity, #fTags, #fNotes").forEach((el) => {
+        el.addEventListener("input", captureTxDraftFromForm);
+        el.addEventListener("change", captureTxDraftFromForm);
+      });
+    }
 
     document.getElementById("btnCloseModal").addEventListener("click", closeTransactionModal);
     document.getElementById("btnCancelTx").addEventListener("click", closeTransactionModal);
@@ -2278,16 +3169,20 @@
     document.getElementById("btnSubmitTx").addEventListener("click", async () => {
       const title = document.getElementById("fTitle").value.trim();
       if (!title) {
+        markFieldError(document.getElementById("fTitle"));
         alert(tr("err_title", lang));
+        document.getElementById("fTitle").focus();
         return;
       }
       const amt = parseModalAmount();
       if (amt <= 0) {
+        markFieldError(amountEl);
         alert(tr("err_amount", lang));
+        amountEl.focus();
         return;
       }
 
-      Store.saveTransaction({
+      const savedTx = Store.saveTransaction({
         id: modalState.editingId,
         tx_type: modalState.tx_type,
         title,
@@ -2302,11 +3197,18 @@
       });
 
       const saveButton = document.getElementById("btnSubmitTx");
-      saveButton.disabled = true;
-      try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
+      setButtonLoading(saveButton, true);
+      try { await Store.flush(); } catch (_) { setButtonLoading(saveButton, false); return; }
+      suppressTxDraftCapture = true;
+      clearTxDraft();
       closeTransactionModal();
+      suppressTxDraftCapture = false;
       showToast(tr("toast_saved", lang));
-      renderCurrentTab();
+      txFilters = { tx_type: "all", category: "all", account: "all", search: "" };
+      if (savedTx && savedTx.id) expandedTxIds.add(savedTx.id);
+      switchTab("transactions");
+      const savedTxEl = savedTx ? document.querySelector(`[data-tx-card="${savedTx.id}"]`) : null;
+      try { savedTxEl?.scrollIntoView({ block: "center" }); } catch (_) {}
     });
   }
 
@@ -2333,6 +3235,18 @@
       applyAppearance();
       renderCurrentTab();
     });
+
+    if (typeof window.matchMedia === "function") {
+      const colorSchemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
+      const onColorSchemeChange = () => {
+        if (getThemeMode() === "system") {
+          applyAppearance();
+          renderCurrentTab();
+        }
+      };
+      if (typeof colorSchemeQuery.addEventListener === "function") colorSchemeQuery.addEventListener("change", onColorSchemeChange);
+      else if (typeof colorSchemeQuery.addListener === "function") colorSchemeQuery.addListener(onColorSchemeChange);
+    }
 
     const btnMaskToggle = document.getElementById("btnMaskToggle");
     if (btnMaskToggle) {
@@ -2425,6 +3339,8 @@
   function boot() {
     Store.ready.then(initApp).catch((error) => {
       const message = document.createElement("p");
+      message.className = "app-error";
+      message.setAttribute("role", "alert");
       message.textContent = "Could not unlock encrypted storage. Your data was not reset. " + error.message;
       document.getElementById("iosContent").replaceChildren(message);
     });
