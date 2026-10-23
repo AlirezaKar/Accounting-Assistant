@@ -25,18 +25,24 @@ async function main(){
  // More hub links to the seven sub-pages; Terms explains storage/backups; customization lives under Settings.
  d.querySelector('[data-tab="more"]').click();assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,7);
  d.querySelector('#iosContent [data-go-tab="terms"]').click();const termsText=d.getElementById('iosContent').textContent;assert(termsText.includes('AES-256-GCM'));assert(termsText.includes('PBKDF2-SHA256'));assert(termsText.includes('Nobitex'));
- d.querySelector('#iosContent [data-go-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="settings"]').click();assert(d.getElementById('btnCustomizeDash'));
+ d.querySelector('#iosContent [data-go-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="settings"]').click();assert(d.getElementById('btnCustomizeDash'));const draftTtl=d.getElementById('draftTtlSelect');assert(draftTtl);assert.equal(draftTtl.value,'5');draftTtl.value='10';draftTtl.dispatchEvent(new w.Event('change'));assert.equal(w.AppStore.getSettings().draft_ttl_minutes,10);draftTtl.value='5';draftTtl.dispatchEvent(new w.Event('change'));assert.equal(w.AppStore.getSettings().draft_ttl_minutes,5);
  d.getElementById('btnCustomizeDash').click();assert(d.getElementById('custGoalSelect'));d.getElementById('btnCancelDashCust').click();
  // Bank cards live under More -> Cards.
  d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="cards"]').click();assert(d.getElementById('btnAddBankCard'));
- d.getElementById('btnAddBankCard').click();d.getElementById('bank_name_fa').value='Private Card';d.getElementById('bank_card_number').value='1234567890123456';d.getElementById('btnSaveBankCard').click();await w.AppStore.flush();await Promise.resolve();
+ d.getElementById('btnAddBankCard').click();d.getElementById('bank_name_fa').value='Private Card';d.getElementById('bank_card_number').value='1234567890123456';const cardBalance=d.getElementById('bank_balance_rial');assert(cardBalance);cardBalance.value='12500000';cardBalance.dispatchEvent(new w.Event('input'));assert.equal(cardBalance.value,'12,500,000');d.getElementById('btnSaveBankCard').click();await w.AppStore.flush();await Promise.resolve();assert.equal(w.AppStore.listCmsItems('account').find(c=>c.card_number==='1234567890123456').balance_rial,12500000);
+ // A new-transaction draft survives closing the sheet and visiting another page, then can be discarded.
+ d.getElementById('btnFabAdd').click();d.getElementById('fTitle').value='Draft Test';d.getElementById('fTitle').dispatchEvent(new w.Event('input'));d.querySelector('[data-amount-key="4"]').click();d.querySelector('[data-amount-key="5"]').click();assert.equal(d.getElementById('fAmount').value,'45');d.getElementById('btnCancelTx').click();
+ d.querySelector('[data-tab="goals"]').click();d.getElementById('btnFabAdd').click();assert.equal(d.getElementById('fTitle').value,'Draft Test');assert.equal(d.getElementById('fAmount').value,'45');assert(d.getElementById('btnDiscardDraft'));d.getElementById('btnDiscardDraft').click();assert.equal(d.getElementById('fTitle').value,'');assert.equal(d.getElementById('fAmount').value,'');
+ // In-sheet number pad edits the readonly amount without opening the phone keyboard.
+ assert(d.getElementById('fAmount').readOnly);d.querySelector('[data-amount-key="1"]').click();d.querySelector('[data-amount-key="2"]').click();d.querySelector('[data-amount-key="3"]').click();assert.equal(d.getElementById('fAmount').value,'123');d.querySelector('[data-amount-key="backspace"]').click();assert.equal(d.getElementById('fAmount').value,'12');d.querySelector('[data-amount-key="clear"]').click();assert.equal(d.getElementById('fAmount').value,'');d.getElementById('btnCancelTx').click();
  // Amount field groups digits with commas while typing (incl. Persian digits) and still saves the exact number.
  d.getElementById('btnFabAdd').click();const amt=d.getElementById('fAmount');amt.focus();
  amt.value='1234567';amt.dispatchEvent(new w.Event('input'));assert.equal(amt.value,'1,234,567');assert(d.getElementById('fAmountWords').textContent.length>0);
  amt.value='9876543';amt.setSelectionRange(4,4);amt.dispatchEvent(new w.Event('input'));assert.equal(amt.value,'9,876,543');assert.equal(amt.selectionStart,5);
  amt.value='۹۸۷۶۵۴۳۲۱';amt.dispatchEvent(new w.Event('input'));assert.equal(amt.value,'987,654,321');
  d.getElementById('fTitle').value='Format Test';d.getElementById('btnSubmitTx').click();await w.AppStore.flush();
- assert(w.AppStore.listTransactions().some(t=>t.title==='Format Test'&&t.amount_toman===987654321));
+ assert(w.AppStore.listTransactions().some(t=>t.title==='Format Test'&&t.amount_toman===987654321));assert(d.getElementById('txListContainer'));assert(d.getElementById('iosContent').textContent.includes('Format Test'));
+ const fmtCard=[...d.querySelectorAll('[data-tx-card]')].find(el=>el.textContent.includes('Format Test'));assert(fmtCard);fmtCard.querySelector('[data-del-id]').click();assert(!w.AppStore.listTransactions().some(t=>t.title==='Format Test'));assert(d.getElementById('undoBanner').classList.contains('show'));assert.equal(d.getElementById('undoProgressBar').style.width,'0%');d.getElementById('btnUndoDelete').click();await w.AppStore.flush();assert(w.AppStore.listTransactions().some(t=>t.title==='Format Test'&&t.amount_toman===987654321));assert(d.getElementById('iosContent').textContent.includes('Format Test'));
  d.getElementById('btnFabAdd').click();const date=d.getElementById('fDate');assert(date.readOnly);date.value='1405/07/23';date.click();
  assert.equal(d.querySelectorAll('.jalali-calendar-grid.days [data-value]').length,30);
  d.querySelector('[data-layer]').click();assert.equal(d.querySelectorAll('.jalali-calendar-grid.months button').length,12);
@@ -58,6 +64,6 @@ async function main(){
  w.eval(fs.readFileSync(root+'js/secure-storage.js','utf8'));
  const reopened=await w.SecureStorage.decryptState(raw);
  assert(reopened.cms_items.some(c=>c.card_number==='1234567890123456'));
- assert.deepEqual(errors,[]);console.log('PASS: encrypted storage and backups; layered calendar; Today; v2 dock, More hub, mask, day groups; single converter.');w.close();
+ assert.deepEqual(errors,[]);console.log('PASS: encrypted storage and backups; layered calendar; Today; v2 dock, More hub, mask, day groups; single converter; card balance; amount keypad; undo; post-save navigation; drafts.');w.close();
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

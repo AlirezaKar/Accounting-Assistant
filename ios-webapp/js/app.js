@@ -50,6 +50,79 @@
     tx_type: "expense"
   };
 
+  const DRAFT_TTL_OPTIONS = [0, 1, 5, 10, 15, 30, 60];
+  let txDraft = null;
+  let suppressTxDraftCapture = false;
+  let pendingUndoDelete = null;
+  let undoDeleteTimer = null;
+
+  function getDraftTtlMinutes() {
+    const value = Number(Store.getSettings().draft_ttl_minutes);
+    return DRAFT_TTL_OPTIONS.includes(value) ? value : 5;
+  }
+
+  function readTxFormData() {
+    const amountEl = document.getElementById("fAmount");
+    const titleEl = document.getElementById("fTitle");
+    if (!amountEl || !titleEl || !document.getElementById("btnSubmitTx")) return null;
+    const rawAmount = toEnglishDigits(amountEl.value).replace(/,/g, "").trim();
+    const amount = parseFloat(rawAmount);
+    return {
+      tx_type: modalState.tx_type,
+      title: titleEl.value,
+      amount_toman: !isNaN(amount) && amount > 0 ? amount : 0,
+      category: document.getElementById("fCategory")?.value || "",
+      account: document.getElementById("fAccount")?.value || "",
+      merchant: document.getElementById("fMerchant")?.value || "",
+      date: document.getElementById("fDate")?.value || "",
+      necessity: document.getElementById("fNecessity")?.value || "essential",
+      tags: document.getElementById("fTags")?.value || "",
+      notes: document.getElementById("fNotes")?.value || ""
+    };
+  }
+
+  function hasTxDraftContent(data) {
+    return Boolean(
+      data &&
+      (Number(data.amount_toman) > 0 ||
+        [data.title, data.merchant, data.tags, data.notes].some((value) => String(value || "").trim()))
+    );
+  }
+
+  function storeTxDraft(data) {
+    if (!data || modalState.editingId) return null;
+    if (getDraftTtlMinutes() === 0 || !hasTxDraftContent(data)) {
+      txDraft = null;
+      return null;
+    }
+    txDraft = { savedAt: Date.now(), data: { ...data, tx_type: modalState.tx_type } };
+    return txDraft;
+  }
+
+  function captureTxDraftFromForm() {
+    if (suppressTxDraftCapture || modalState.editingId) return null;
+    const data = readTxFormData();
+    return data ? storeTxDraft(data) : null;
+  }
+
+  function getValidTxDraft() {
+    if (!txDraft) return null;
+    const ttlMs = getDraftTtlMinutes() * 60000;
+    if (ttlMs <= 0 || Date.now() - txDraft.savedAt >= ttlMs) {
+      txDraft = null;
+      return null;
+    }
+    return txDraft;
+  }
+
+  function clearTxDraft() {
+    txDraft = null;
+  }
+
+  function cloneUndoSnapshot(value) {
+    return value ? JSON.parse(JSON.stringify(value)) : null;
+  }
+
   function getLang() {
     return Store.getSettings().language || "fa";
   }
@@ -110,6 +183,55 @@
     el.classList.add("show");
     clearTimeout(el._timer);
     el._timer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  function hideUndoDelete() {
+    if (undoDeleteTimer) clearTimeout(undoDeleteTimer);
+    undoDeleteTimer = null;
+    pendingUndoDelete = null;
+    const banner = document.getElementById("undoBanner");
+    if (banner) {
+      banner.classList.remove("show");
+      banner.hidden = true;
+    }
+    const undoBtn = document.getElementById("btnUndoDelete");
+    if (undoBtn) undoBtn.onclick = null;
+  }
+
+  function showUndoDelete(restore, lang) {
+    const banner = document.getElementById("undoBanner");
+    const text = document.getElementById("undoBannerText");
+    const undoBtn = document.getElementById("btnUndoDelete");
+    const closeBtn = document.getElementById("btnDismissUndo");
+    const bar = document.getElementById("undoProgressBar");
+    if (!banner || !text || !undoBtn || !closeBtn || !bar) {
+      showToast(tr("toast_deleted", lang));
+      return;
+    }
+    if (undoDeleteTimer) clearTimeout(undoDeleteTimer);
+    pendingUndoDelete = { restore };
+    text.textContent = tr("toast_deleted", lang);
+    undoBtn.textContent = tr("btn_undo", lang);
+    closeBtn.setAttribute("aria-label", tr("btn_close", lang));
+    banner.hidden = false;
+    banner.classList.remove("show");
+    bar.style.transition = "none";
+    bar.style.width = "100%";
+    void banner.offsetWidth;
+    banner.classList.add("show");
+    bar.style.transition = "width 3000ms linear";
+    bar.style.width = "0%";
+    undoBtn.onclick = async () => {
+      const pending = pendingUndoDelete;
+      hideUndoDelete();
+      if (!pending || typeof pending.restore !== "function") return;
+      pending.restore();
+      try { await Store.flush(); } catch (_) {}
+      showToast(tr("toast_restored", lang));
+      renderCurrentTab();
+    };
+    closeBtn.onclick = hideUndoDelete;
+    undoDeleteTimer = setTimeout(hideUndoDelete, 3000);
   }
 
   function editIconSvg() {
@@ -467,9 +589,11 @@
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-del-id");
         if (window.confirm(tr("confirm_delete", lang))) {
+          const snapshot = cloneUndoSnapshot(Store.getTransaction(id));
           Store.deleteTransaction(id);
-          showToast(tr("toast_deleted", lang));
+          expandedTxIds.delete(id);
           renderCurrentTab();
+          showUndoDelete(() => { if (snapshot) Store.saveTransaction(snapshot); }, lang);
         }
       });
     });
@@ -912,9 +1036,16 @@
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-del-cms");
         if (window.confirm(tr("confirm_delete", lang))) {
+          const items = Store.listCmsItems("all");
+          const index = items.findIndex((item) => item.id === id);
+          const item = index >= 0 ? items[index] : null;
+          const snapshot = cloneUndoSnapshot(item);
+          const affectedAccounts = item && item.group_type === "account"
+            ? Store.listTransactions().filter((tx) => tx.account === item.code).map((tx) => ({ id: tx.id, account: tx.account }))
+            : [];
           try { Store.deleteCmsItem(id); } catch (error) { alert(tr(error.message, lang)); return; }
-          showToast(tr("toast_deleted", lang));
           renderCms(container);
+          showUndoDelete(() => { if (snapshot) Store.restoreCmsItem(snapshot, index, affectedAccounts); }, lang);
         }
       });
     });
@@ -1158,7 +1289,7 @@
       ${cards.length ? cards.map((card) => `<div class="fx-row-card bank-card-row" data-card-details="${escapeHtml(card.id)}" role="button" tabindex="0">
         <div><strong>${escapeHtml(card[lang === "fa" ? "name_fa" : "name_en"] || card.name_fa)}</strong>
           <div dir="ltr" class="words-preview">${card.card_number ? escapeHtml(formatCardNumber(card.card_number)) : escapeHtml(card.account_number || "")}</div>
-          <small>${escapeHtml(card.bank_name || "")}</small>${card.balance_rial ? `<div class="words-preview">${lang === "fa" ? "مانده" : "Balance"}: ${masked ? "••••••" : formatNumber(card.balance_rial, lang)} ${lang === "fa" ? "ریال" : "Rial"}</div>` : ""}</div>
+          <small>${escapeHtml(card.bank_name || "")}</small><div class="words-preview">${lang === "fa" ? "مانده" : "Balance"}: ${masked ? "••••••" : formatNumber(Number(card.balance_rial) || 0, lang)} ${lang === "fa" ? "ریال" : "Rial"}</div></div>
         <div class="tx-icon-actions"><button class="icon-action-btn" data-edit-bank-card="${escapeHtml(card.id)}" aria-label="${tr("btn_edit", lang)}">${editIconSvg()}</button>
           <button class="icon-action-btn danger" data-delete-bank-card="${escapeHtml(card.id)}" aria-label="${tr("btn_delete", lang)}">${deleteIconSvg()}</button></div>
       </div>`).join("") : `<p>${tr("cards_empty", lang)}</p>`}
@@ -1175,9 +1306,18 @@
     container.querySelectorAll("[data-edit-bank-card]").forEach((button) => button.addEventListener("click", () => openBankCardModal(button.dataset.editBankCard)));
     container.querySelectorAll("[data-delete-bank-card]").forEach((button) => button.addEventListener("click", () => {
       if (!confirm(tr("confirm_delete", lang))) return;
-      try { Store.deleteCmsItem(button.dataset.deleteBankCard); }
+      const id = button.dataset.deleteBankCard;
+      const items = Store.listCmsItems("all");
+      const index = items.findIndex((item) => item.id === id);
+      const item = index >= 0 ? items[index] : null;
+      const snapshot = cloneUndoSnapshot(item);
+      const affectedAccounts = item
+        ? Store.listTransactions().filter((tx) => tx.account === item.code).map((tx) => ({ id: tx.id, account: tx.account }))
+        : [];
+      try { Store.deleteCmsItem(id); }
       catch (error) { alert(tr(error.message, lang)); return; }
       renderCards(container);
+      showUndoDelete(() => { if (snapshot) Store.restoreCmsItem(snapshot, index, affectedAccounts); }, lang);
     }));
   }
 
@@ -1202,12 +1342,24 @@
       <p class="words-preview">${tr("cards_privacy", lang)}</p>
       ${fields.map(([key, label]) => `<div class="form-group"><label class="form-label" for="bank_${key}">${tr(label, lang)}</label>
         <input class="ios-input" id="bank_${key}" value="${escapeHtml(card[key] || "")}" placeholder="${tr(label, lang)}" autocomplete="off" ${["card_number", "account_number"].includes(key) ? 'inputmode="numeric" dir="ltr"' : key === "iban" ? 'dir="ltr"' : ""} /></div>`).join("")}
-      ${card.balance_rial ? `<div class="form-group"><label class="form-label">${lang === "fa" ? "مانده (فقط‌خواندنی)" : "Balance (read-only)"}</label><input class="ios-input" value="${escapeHtml(formatNumber(card.balance_rial, lang))} ریال" readonly aria-readonly="true" /></div>` : ""}
+      <div class="form-group"><label class="form-label" for="bank_balance_rial">${tr("card_balance", lang)}${card.id ? "" : " *"}</label>
+        <input class="ios-input nazanin-num" id="bank_balance_rial" inputmode="numeric" dir="ltr" autocomplete="off" value="${card.id ? Number(card.balance_rial || 0).toLocaleString("en-US") : ""}" placeholder="${tr("card_balance", lang)}" ${card.id ? "" : 'required aria-required="true"'} />
+        <div class="words-preview">${tr("card_balance_hint", lang)}</div></div>
       <div class="quick-actions-row"><button class="btn-primary" id="btnSaveBankCard">${tr("btn_save", lang)}</button><button class="btn-secondary" id="btnCancelBankCard">${tr("btn_cancel", lang)}</button></div>`;
     document.getElementById("btnCancelBankCard").addEventListener("click", closeTransactionModal);
+    const balanceInput = document.getElementById("bank_balance_rial");
+    balanceInput.addEventListener("input", () => formatAmountTyping(balanceInput));
     document.getElementById("btnSaveBankCard").addEventListener("click", async () => {
       const data = Object.fromEntries(fields.map(([key]) => [key, document.getElementById(`bank_${key}`).value.trim()]));
-      try { Store.saveBankCard({ ...data, id: card.id, code: card.code, name_en: data.name_fa }); }
+      const rawBalance = toEnglishDigits(balanceInput.value).replace(/,/g, "").trim();
+      if (!card.id && rawBalance === "") { alert(tr("card_balance_required", lang)); balanceInput.focus(); return; }
+      let balance_rial;
+      if (rawBalance !== "") {
+        const parsedBalance = Number(rawBalance);
+        if (!Number.isFinite(parsedBalance) || parsedBalance < 0) { alert(tr("card_balance_invalid", lang)); balanceInput.focus(); return; }
+        balance_rial = Math.round(parsedBalance);
+      }
+      try { Store.saveBankCard({ ...data, ...(balance_rial !== undefined ? { balance_rial } : {}), id: card.id, code: card.code, name_en: data.name_fa }); }
       catch (error) { alert(tr(error.message, lang)); return; }
       const saveButton = document.getElementById("btnSaveBankCard");
       saveButton.disabled = true;
@@ -1337,9 +1489,11 @@
       btn.addEventListener("click", () => {
         const gid = btn.getAttribute("data-del-goal");
         if (window.confirm(tr("confirm_delete", lang))) {
+          const index = Store.listGoals().findIndex((goal) => goal.id === gid);
+          const snapshot = cloneUndoSnapshot(Store.getGoal(gid));
           Store.deleteGoal(gid);
-          showToast(tr("toast_deleted", lang));
           renderGoals(container);
+          showUndoDelete(() => { if (snapshot) Store.restoreGoal(snapshot, index); }, lang);
         }
       });
     });
@@ -1353,9 +1507,13 @@
     container.querySelectorAll("[data-del-goal-entry]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const [gid, eid] = btn.getAttribute("data-del-goal-entry").split(":::");
+        const goal = Store.getGoal(gid);
+        const entries = goal && Array.isArray(goal.entries) ? goal.entries : [];
+        const index = entries.findIndex((entry) => entry.id === eid);
+        const snapshot = index >= 0 ? cloneUndoSnapshot(entries[index]) : null;
         Store.deleteGoalEntry(gid, eid);
-        showToast(tr("toast_deleted", lang));
         renderGoals(container);
+        showUndoDelete(() => { if (snapshot) Store.restoreGoalEntry(gid, snapshot, index); }, lang);
       });
     });
   }
@@ -1563,6 +1721,7 @@
     const currentFont = settings.font_choice || "vazir_nazanin";
     const isDark = (settings.theme || "light") === "dark";
     const masked = settings.mask_amounts === true;
+    const draftTtl = getDraftTtlMinutes();
 
     container.innerHTML = `
       ${pageHeadHtml({ title: tr("page_settings_title", lang), sub: tr("page_settings_sub", lang), backTo: "more", lang })}
@@ -1603,6 +1762,19 @@
           <h3 class="card-title">${tr("dash_customize_title", lang)}</h3>
         </div>
         <button class="btn-secondary" id="btnCustomizeDash">${tr("dash_customize_btn", lang)}</button>
+      </div>
+
+      <div class="ios-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("draft_section_title", lang)}</h3>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="draftTtlSelect">${tr("draft_ttl_label", lang)}</label>
+          <select class="ios-select" id="draftTtlSelect">
+            ${DRAFT_TTL_OPTIONS.map((minutes) => `<option value="${minutes}" ${minutes === draftTtl ? "selected" : ""}>${minutes === 0 ? tr("draft_ttl_off", lang) : `${formatNumber(minutes, lang)} ${tr("draft_minute_unit", lang)}`}</option>`).join("")}
+          </select>
+          <p class="words-preview">${tr("draft_ttl_sub", lang)}</p>
+        </div>
       </div>
 
       <div class="ios-card">
@@ -1657,6 +1829,16 @@
         renderSettings(container);
       });
     });
+
+    const draftTtlSelect = document.getElementById("draftTtlSelect");
+    if (draftTtlSelect) {
+      draftTtlSelect.addEventListener("change", () => {
+        const minutes = Number(draftTtlSelect.value);
+        Store.updateSetting("draft_ttl_minutes", minutes);
+        if (minutes === 0) clearTxDraft();
+        showToast(tr("toast_saved", lang));
+      });
+    }
 
     const btnSavePin = document.getElementById("btnSavePin");
     if (btnSavePin) {
@@ -1744,7 +1926,7 @@
           bullets: [
             "تراکنش‌ها: مبلغ، عنوان، نوع، دسته‌بندی، حساب یا کارت، طرف حساب، تاریخ، اولویت، برچسب و یادداشت.",
             "هدف‌ها و مبالغ ثبت‌شده برای هر هدف، به‌همراه فهرست‌های سفارشی مانند دسته‌بندی‌ها، حساب‌ها، طرف حساب‌ها، برچسب‌ها و عنوان‌های آماده.",
-            "مشخصات اختیاری کارت بانکی که خودتان وارد می‌کنید؛ مانند نام کارت، بانک، صاحب حساب، شماره کارت یا حساب، شبا و مانده‌ای که از پیامک واردشده خوانده می‌شود.",
+            "مشخصات اختیاری کارت بانکی که خودتان وارد می‌کنید؛ مانند نام کارت، بانک، صاحب حساب، شماره کارت یا حساب، شبا و مانده‌ای که خودتان وارد می‌کنید یا از پیامک واردشده خوانده می‌شود.",
             "تنظیماتی مانند زبان، پوسته، فونت، چیدمان خانه، پنهان‌سازی مبالغ، نرخ‌های ارز ذخیره‌شده و PIN اختیاری برنامه.",
             "هرگز رمز اینترنت‌بانک، رمز کارت، CVV2 یا تاریخ انقضای کارت را وارد نکنید؛ برنامه به آن‌ها نیاز ندارد."
           ]
@@ -1755,6 +1937,7 @@
             "داده‌ها در حافظه مرورگر، برای همان نشانی دقیق وب‌سایت و همان نمایه مرورگر ذخیره می‌شوند. عوض‌کردن دستگاه، مرورگر یا نشانی سایت، داده‌ها را خودکار منتقل نمی‌کند.",
             "کل وضعیت برنامه پیش از نوشته‌شدن در localStorage با AES-256-GCM رمزنگاری می‌شود. کلید تصادفی دستگاه در IndexedDB و به‌صورت غیرقابل‌استخراج (non-extractable) نگهداری می‌شود.",
             "وقتی برنامه باز است، داده برای نمایش و ویرایش در حافظه رمزگشایی می‌شود. رمزنگاریِ ذخیره‌سازی، از داده‌ای که روی صفحه باز یا دستگاه آلوده دیده می‌شود محافظت نمی‌کند.",
+            "پیش‌نویس ناتمام تراکنش جدید فقط در حافظه جاری برنامه و برای مدت انتخاب‌شده در تنظیمات نگه داشته می‌شود؛ در ذخیره رمزنگاری‌شده یا فایل پشتیبان نوشته نمی‌شود و با انقضا یا بارگذاری دوباره صفحه از بین می‌رود.",
             "برنامه به مرورگر امن (HTTPS یا localhost) و IndexedDB نیاز دارد. اگر کلید دستگاه گم شود یا داده رمزنگاری‌شده آسیب ببیند، برنامه نباید بی‌سروصدا آن را با داده نمونه جایگزین کند؛ برای بازیابی به فایل پشتیبان نیاز دارید."
           ]
         },
@@ -1842,7 +2025,7 @@
           bullets: [
             "Transactions: amount, title, type, category, account/card, merchant or payee, date, priority, tags and notes.",
             "Goals and goal entries, plus custom lists such as categories, accounts, merchants, tags and quick titles.",
-            "Optional bank-card details you type, such as card name, bank, holder, card/account number, Sheba/IBAN and a balance read from an SMS you import.",
+            "Optional bank-card details you type, such as card name, bank, holder, card/account number, Sheba/IBAN and a balance you enter or one read from an SMS you import.",
             "Preferences such as language, theme, font, Home layout, amount masking, saved exchange rates and your optional app PIN.",
             "Never enter internet-bank passwords, card PINs, CVV2 values or card expiry dates. The app does not need them."
           ]
@@ -1853,6 +2036,7 @@
             "Data is stored in browser storage for this app's exact website origin and browser profile. Changing device, browser or website address does not copy it automatically.",
             "The full app state is encrypted with AES-256-GCM before it is written to localStorage. A random device key is kept in IndexedDB as a non-extractable Web Crypto key.",
             "While the app is open, data is decrypted in memory so it can be shown and edited. Storage encryption does not hide data that is already open on screen or exposed by a compromised device.",
+            "An unfinished new-transaction draft is kept only in the app's current memory for the lifetime chosen in Settings; it is not written to encrypted storage or backups and disappears when it expires or the page reloads.",
             "A secure browser context (HTTPS or localhost) and IndexedDB are required. If the device key is lost or encrypted data is damaged, the app is designed not to silently replace it with sample data; you will need a backup to recover."
           ]
         },
@@ -2278,28 +2462,38 @@
   function openTransactionModal(defaultType = "expense", editId = null, prefillAmount = null, prefillNotes = "") {
     const lang = getLang();
     const existing = editId ? Store.getTransaction(editId) : null;
+    const draft = !existing && prefillAmount === null && !prefillNotes ? getValidTxDraft() : null;
     modalState.editingId = editId;
-    modalState.tx_type = existing ? existing.tx_type : defaultType;
+    modalState.tx_type = existing ? existing.tx_type : draft ? draft.data.tx_type || defaultType : defaultType;
 
     const modal = document.getElementById("txModalBackdrop");
     modal.classList.add("open");
-    renderModalForm(existing, prefillAmount, prefillNotes, lang);
+    renderModalForm(existing, prefillAmount, prefillNotes, lang, draft ? draft.data : null);
   }
 
   function closeTransactionModal() {
+    if (!suppressTxDraftCapture) captureTxDraftFromForm();
     window.JalaliPicker.close();
     document.getElementById("txModalBackdrop").classList.remove("open", "sms-dialog-open");
   }
 
-  function renderModalForm(existing, prefillAmount, prefillNotes, lang) {
+  function renderModalForm(existing, prefillAmount, prefillNotes, lang, formData = null) {
     const sheet = document.getElementById("txModalSheet");
     const txType = modalState.tx_type;
     const relevantCats = CATEGORIES.filter((c) => c.type === txType);
+    const validDraft = !existing ? getValidTxDraft() : null;
+    const draftMinutesLeft = validDraft
+      ? Math.max(1, Math.ceil((validDraft.savedAt + getDraftTtlMinutes() * 60000 - Date.now()) / 60000))
+      : 0;
+    const showDraftBanner = Boolean(formData && validDraft);
 
     const fallbackCatId =
       txType === "micro" ? "other_micro" : txType === "income" ? "other_income" : "other_expense";
-    const selectedCat = existing
-      ? existing.category
+    const preferredCat = formData?.category || (existing ? existing.category : "");
+    const selectedCat = relevantCats.some((c) => c.id === preferredCat)
+      ? preferredCat
+      : existing && !formData
+      ? preferredCat
       : relevantCats.length > 0
       ? relevantCats[0].id
       : fallbackCatId;
@@ -2314,15 +2508,17 @@
       return options.join("");
     })();
     const savedCard = Store.listCmsItems("account").find((item) => item.code.startsWith("card") || item.card_number || item.iban || item.account_number);
-    const selectedAcc = existing ? existing.account : savedCard ? savedCard.code : "main_card";
-    const selectedNec = existing ? existing.necessity : "essential";
-    const initAmount = existing
+    const selectedAcc = formData?.account || (existing ? existing.account : savedCard ? savedCard.code : "main_card");
+    const selectedNec = formData?.necessity || (existing ? existing.necessity : "essential");
+    const initAmount = formData
+      ? formData.amount_toman || ""
+      : existing
       ? existing.amount_toman
       : prefillAmount !== null
       ? prefillAmount
       : "";
-    const initDate = existing ? existing.jalali_date || existing.iso_date : todayJalaliStr();
-    const initNotes = existing ? existing.notes : prefillNotes || "";
+    const initDate = formData?.date || (existing ? existing.jalali_date || existing.iso_date : todayJalaliStr());
+    const initNotes = formData ? formData.notes || "" : existing ? existing.notes : prefillNotes || "";
 
     sheet.innerHTML = `
       <div class="sheet-handle"></div>
@@ -2332,6 +2528,8 @@
         </h3>
         <button class="icon-pill-btn" id="btnCloseModal">✕</button>
       </div>
+
+      ${showDraftBanner ? `<div class="draft-banner" role="status"><span>${tr("draft_restored", lang)} · ${tr("draft_expires_in", lang)} ${formatNumber(draftMinutesLeft, lang)} ${tr("draft_minute_unit", lang)}</span><button type="button" class="draft-discard-btn" id="btnDiscardDraft">${tr("draft_discard", lang)}</button></div>` : ""}
 
       <!-- Segmented Type Switcher -->
       <div class="segmented-control">
@@ -2352,8 +2550,11 @@
           <label class="form-label" for="fAmount">${tr("lbl_amount", lang)}</label>
         <input
           type="text"
-          inputmode="decimal"
+          inputmode="none"
           autocomplete="off"
+          readonly
+          aria-readonly="true"
+          aria-describedby="fAmountKeypad"
           class="ios-input nazanin-num"
           id="fAmount"
           placeholder="${tr("ph_amount", lang)}"
@@ -2362,6 +2563,12 @@
           <div class="words-preview" id="fAmountWords">
           ${initAmount ? tomanToWords(initAmount, lang) : ""}
         </div>
+          <div class="amount-keypad" id="fAmountKeypad" role="group" aria-label="${tr("amount_keypad", lang)}">
+            ${["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => `<button type="button" class="amount-key" data-amount-key="${digit}">${formatNumber(Number(digit), lang)}</button>`).join("")}
+            <button type="button" class="amount-key utility" data-amount-key="clear" aria-label="${tr("keypad_clear", lang)}">C</button>
+            <button type="button" class="amount-key" data-amount-key="0">${formatNumber(0, lang)}</button>
+            <button type="button" class="amount-key utility" data-amount-key="backspace" aria-label="${tr("keypad_backspace", lang)}">⌫</button>
+          </div>
         </div>
         <div class="chip-row">
           ${
@@ -2391,7 +2598,7 @@
           id="fTitle"
           list="cmsQuickTitlesList"
           placeholder="${tr("ph_title", lang)}"
-          value="${escapeHtml(existing ? existing.title : "")}"
+          value="${escapeHtml(formData ? formData.title || "" : existing ? existing.title : "")}"
         />
         <datalist id="cmsQuickTitlesList">
           ${CUSTOM_TITLES.map((qt) => `<option value="${escapeHtml(qt[lang] || qt.fa)}"></option>`).join("")}
@@ -2424,7 +2631,7 @@
           id="fMerchant"
           list="cmsMerchantsList"
           placeholder="${tr("ph_merchant", lang)}"
-          value="${escapeHtml(existing ? existing.merchant : "")}"
+          value="${escapeHtml(formData ? formData.merchant || "" : existing ? existing.merchant : "")}"
         />
         <datalist id="cmsMerchantsList">
           ${CUSTOM_MERCHANTS.map((m) => `<option value="${escapeHtml(m[lang] || m.fa)}"></option>`).join("")}
@@ -2457,7 +2664,7 @@
           class="ios-input"
           id="fTags"
           placeholder="${tr("ph_tags", lang)}"
-          value="${escapeHtml(existing ? existing.tags : "")}"
+          value="${escapeHtml(formData ? formData.tags || "" : existing ? existing.tags : "")}"
         />
         <div class="chip-row">
           ${CUSTOM_TAGS.map(
@@ -2492,13 +2699,44 @@
       document.getElementById("fAmountWords").textContent = v > 0 ? tomanToWords(v, lang) : "";
     });
 
+    const setAmountDigits = (digits) => {
+      const clean = String(digits || "").replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 15);
+      amountEl.value = clean ? Number(clean).toLocaleString("en-US") : "";
+      amountEl.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    sheet.querySelectorAll("[data-amount-key]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-amount-key");
+        const current = toEnglishDigits(amountEl.value).replace(/\D/g, "");
+        if (key === "clear") setAmountDigits("");
+        else if (key === "backspace") setAmountDigits(current.slice(0, -1));
+        else setAmountDigits(current + key);
+        amountEl.focus();
+      });
+    });
+    amountEl.addEventListener("keydown", (event) => {
+      const current = toEnglishDigits(amountEl.value).replace(/\D/g, "");
+      const digit = toEnglishDigits(event.key);
+      if (/^\d$/.test(digit)) {
+        event.preventDefault();
+        setAmountDigits(current + digit);
+      } else if (event.key === "Backspace" || event.key === "Delete") {
+        event.preventDefault();
+        setAmountDigits(current.slice(0, -1));
+      }
+    });
+    amountEl.addEventListener("paste", (event) => {
+      event.preventDefault();
+      setAmountDigits(toEnglishDigits(event.clipboardData?.getData("text") || ""));
+    });
+
     sheet.querySelectorAll("[data-f-add]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const add = Number(btn.getAttribute("data-f-add"));
         const cur = parseModalAmount();
         const next = Math.round(cur + add);
         amountEl.value = next.toLocaleString("en-US");
-        document.getElementById("fAmountWords").textContent = tomanToWords(next, lang);
+        amountEl.dispatchEvent(new Event("input", { bubbles: true }));
       });
     });
 
@@ -2507,7 +2745,7 @@
         const factor = Number(btn.getAttribute("data-f-multiply"));
         const next = Math.round(parseModalAmount() * factor);
         amountEl.value = next ? next.toLocaleString("en-US") : "";
-        document.getElementById("fAmountWords").textContent = next > 0 ? tomanToWords(next, lang) : "";
+        amountEl.dispatchEvent(new Event("input", { bubbles: true }));
         amountEl.focus();
       });
     });
@@ -2522,27 +2760,44 @@
           .filter(Boolean);
         if (!parts.includes(tg)) parts.push(tg);
         tagsEl.value = parts.join(", ");
+        tagsEl.dispatchEvent(new Event("input", { bubbles: true }));
       });
     });
 
-    document.getElementById("segExpense").addEventListener("click", () => {
-      modalState.tx_type = "expense";
-      renderModalForm(existing, parseModalAmount() || null, document.getElementById("fNotes").value, lang);
-    });
-
-    document.getElementById("segIncome").addEventListener("click", () => {
-      modalState.tx_type = "income";
-      renderModalForm(existing, parseModalAmount() || null, document.getElementById("fNotes").value, lang);
-    });
-
-    document.getElementById("segMicro").addEventListener("click", () => {
-      modalState.tx_type = "micro";
-      renderModalForm(existing, parseModalAmount() || null, document.getElementById("fNotes").value, lang);
-    });
+    const switchTxType = (nextType) => {
+      const currentForm = readTxFormData();
+      modalState.tx_type = nextType;
+      if (currentForm) {
+        currentForm.tx_type = nextType;
+        if (!existing) storeTxDraft(currentForm);
+      }
+      renderModalForm(existing, null, "", lang, currentForm);
+    };
+    document.getElementById("segExpense").addEventListener("click", () => switchTxType("expense"));
+    document.getElementById("segIncome").addEventListener("click", () => switchTxType("income"));
+    document.getElementById("segMicro").addEventListener("click", () => switchTxType("micro"));
 
     document.getElementById("btnSetToday").addEventListener("click", () => {
-      document.getElementById("fDate").value = todayJalaliStr();
+      const dateEl = document.getElementById("fDate");
+      dateEl.value = todayJalaliStr();
+      dateEl.dispatchEvent(new Event("input", { bubbles: true }));
     });
+
+    const btnDiscardDraft = document.getElementById("btnDiscardDraft");
+    if (btnDiscardDraft) {
+      btnDiscardDraft.addEventListener("click", () => {
+        clearTxDraft();
+        renderModalForm(null, null, "", lang, null);
+        showToast(tr("draft_discarded", lang));
+      });
+    }
+
+    if (!existing) {
+      sheet.querySelectorAll("#fAmount, #fTitle, #fCategory, #fAccount, #fMerchant, #fDate, #fNecessity, #fTags, #fNotes").forEach((el) => {
+        el.addEventListener("input", captureTxDraftFromForm);
+        el.addEventListener("change", captureTxDraftFromForm);
+      });
+    }
 
     document.getElementById("btnCloseModal").addEventListener("click", closeTransactionModal);
     document.getElementById("btnCancelTx").addEventListener("click", closeTransactionModal);
@@ -2559,7 +2814,7 @@
         return;
       }
 
-      Store.saveTransaction({
+      const savedTx = Store.saveTransaction({
         id: modalState.editingId,
         tx_type: modalState.tx_type,
         title,
@@ -2576,9 +2831,16 @@
       const saveButton = document.getElementById("btnSubmitTx");
       saveButton.disabled = true;
       try { await Store.flush(); } catch (_) { saveButton.disabled = false; return; }
+      suppressTxDraftCapture = true;
+      clearTxDraft();
       closeTransactionModal();
+      suppressTxDraftCapture = false;
       showToast(tr("toast_saved", lang));
-      renderCurrentTab();
+      txFilters = { tx_type: "all", category: "all", account: "all", search: "" };
+      if (savedTx && savedTx.id) expandedTxIds.add(savedTx.id);
+      switchTab("transactions");
+      const savedTxEl = savedTx ? document.querySelector(`[data-tx-card="${savedTx.id}"]`) : null;
+      try { savedTxEl?.scrollIntoView({ block: "center" }); } catch (_) {}
     });
   }
 

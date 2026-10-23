@@ -40,3 +40,9 @@ test("phone layout keeps the dock in flow (no overlay clearance needed)", () => 
   assert.match(mobile, /\.ios-tabbar\s*\{[^}]*position:\s*relative/);
   assert.match(mobile, /\.ios-content\s*\{[^}]*min-height:\s*0/);
 });
+test("amount keypad and top undo banner have phone-friendly layout rules", () => {
+  assert.match(blockAfter(".amount-keypad"), /grid-template-columns:\s*repeat\(3, 1fr\)/);
+  assert.match(blockAfter(".undo-banner"), /position:\s*fixed/);
+  assert.match(blockAfter(".undo-progress span"), /width:\s*100%/);
+  assert.match(blockAfter(".draft-banner"), /display:\s*flex/);
+});

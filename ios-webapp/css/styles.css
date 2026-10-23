@@ -1813,6 +1813,64 @@ html[dir="ltr"] .switch.on::after {
   margin-top: 2px;
 }
 
+.amount-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-top: 10px;
+  direction: ltr;
+}
+
+.amount-key {
+  min-height: 46px;
+  border: 1px solid var(--border-color);
+  border-radius: 13px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 19px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.amount-key:active {
+  background: var(--accent-soft);
+  transform: scale(0.98);
+}
+
+.amount-key.utility {
+  color: var(--text-secondary);
+  font-size: 16px;
+}
+
+.draft-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.draft-discard-btn {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: var(--bg-card);
+  color: var(--expense);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
 .segmented-control {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
@@ -1904,6 +1962,84 @@ html[dir="ltr"] .switch.on::after {
 .ios-toast.show {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+/* Top Undo banner (3-second depleting progress bar) */
+.undo-banner {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translate(-50%, -10px);
+  z-index: 250;
+  width: min(92vw, 460px);
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--hero-bg);
+  color: var(--hero-text);
+  box-shadow: var(--shadow-card);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.undo-banner[hidden] {
+  display: none;
+}
+
+.undo-banner.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+
+.undo-banner-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px 10px;
+}
+
+.undo-banner-text {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.undo-action-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 12px;
+  background: var(--hero-text);
+  color: var(--hero-bg);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.undo-close-btn {
+  border: 0;
+  padding: 5px;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  opacity: 0.78;
+}
+
+.undo-progress {
+  height: 3px;
+  background: rgba(127, 127, 127, 0.28);
+  direction: ltr;
+}
+
+.undo-progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: currentColor;
+  opacity: 0.92;
 }
 
 /* Fullscreen PIN Lock Overlay */

@@ -52,13 +52,13 @@ test('amount shortcuts add to existing amounts, including zero', () => {
     assert(start > 0);
     for (const initial of [0, 2500]) {
       let click;
-      const field = { value: '' };
+      const field = { value: '', dispatchEvent() {} };
       const context = {
         sheet: { querySelectorAll: () => [{ getAttribute: () => '1000', addEventListener: (_, fn) => { click = fn; } }] },
         [parser]: () => initial,
         [input]: field,
         document: { getElementById: () => ({}) },
-        tomanToWords: () => '', lang: 'en',
+        tomanToWords: () => '', lang: 'en', Event: class { constructor(type, options) { this.type = type; Object.assign(this, options); } },
       };
       vm.runInNewContext(source.slice(start, end), context);
       click();
@@ -76,13 +76,13 @@ test('zero multiplier shortcuts append three or six zeroes to the current amount
   assert(start > 0);
   for (const factor of [1000, 1000000]) {
     let click;
-    const field = { value: '', focus() {} };
+    const field = { value: '', focus() {}, dispatchEvent() {} };
     const context = {
       sheet: { querySelectorAll: () => [{ getAttribute: () => String(factor), addEventListener: (_, fn) => { click = fn; } }] },
       parseModalAmount: () => 25,
       amountEl: field,
       document: { getElementById: () => ({ textContent: '' }) },
-      tomanToWords: () => '', lang: 'en',
+      tomanToWords: () => '', lang: 'en', Event: class { constructor(type, options) { this.type = type; Object.assign(this, options); } },
     };
     vm.runInNewContext(source.slice(start, end), context);
     click();

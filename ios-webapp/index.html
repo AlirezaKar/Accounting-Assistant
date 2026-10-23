@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./assets/icon.svg" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=2.2" />
+  <link rel="stylesheet" href="./css/styles.css?v=2.3" />
 </head>
 <body class="iphone-frame-mode">
   <!-- Desktop Preview Toolbar (automatically hidden on iPhone screens) -->
@@ -79,6 +79,16 @@
   <!-- Toast Notification -->
   <div class="ios-toast" id="iosToast" role="status" aria-live="polite"></div>
 
+  <!-- Top Undo banner: progress empties over 3 seconds -->
+  <div class="undo-banner" id="undoBanner" role="alert" aria-live="assertive" hidden>
+    <div class="undo-banner-row">
+      <span class="undo-banner-text" id="undoBannerText"></span>
+      <button type="button" class="undo-action-btn" id="btnUndoDelete"></button>
+      <button type="button" class="undo-close-btn" id="btnDismissUndo" aria-label="Close">✕</button>
+    </div>
+    <div class="undo-progress" aria-hidden="true"><span id="undoProgressBar"></span></div>
+  </div>
+
   <!-- Fullscreen PIN Lock Overlay -->
   <div class="lock-overlay" id="lockOverlay">
     <div class="lock-card">
@@ -98,10 +108,10 @@
   </div>
 
   <!-- Application Scripts -->
-  <script src="./js/i18n.js?v=2.1"></script>
+  <script src="./js/i18n.js?v=2.3"></script>
   <script src="./js/secure-storage.js?v=2.0"></script>
-  <script src="./js/store.js?v=2.0"></script>
+  <script src="./js/store.js?v=2.3"></script>
   <script src="./js/jalali-picker.js?v=2.0"></script>
-  <script src="./js/app.js?v=2.2"></script>
+  <script src="./js/app.js?v=2.3"></script>
 </body>
 </html>
