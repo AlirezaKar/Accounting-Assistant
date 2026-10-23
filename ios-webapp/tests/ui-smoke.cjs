@@ -29,6 +29,13 @@ async function main(){
  // Bank cards live under More -> Cards.
  d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="cards"]').click();assert(d.getElementById('btnAddBankCard'));
  d.getElementById('btnAddBankCard').click();d.getElementById('bank_name_fa').value='Private Card';d.getElementById('bank_card_number').value='1234567890123456';d.getElementById('btnSaveBankCard').click();await w.AppStore.flush();await Promise.resolve();
+ // Amount field groups digits with commas while typing (incl. Persian digits) and still saves the exact number.
+ d.getElementById('btnFabAdd').click();const amt=d.getElementById('fAmount');amt.focus();
+ amt.value='1234567';amt.dispatchEvent(new w.Event('input'));assert.equal(amt.value,'1,234,567');assert(d.getElementById('fAmountWords').textContent.length>0);
+ amt.value='9876543';amt.setSelectionRange(4,4);amt.dispatchEvent(new w.Event('input'));assert.equal(amt.value,'9,876,543');assert.equal(amt.selectionStart,5);
+ amt.value='۹۸۷۶۵۴۳۲۱';amt.dispatchEvent(new w.Event('input'));assert.equal(amt.value,'987,654,321');
+ d.getElementById('fTitle').value='Format Test';d.getElementById('btnSubmitTx').click();await w.AppStore.flush();
+ assert(w.AppStore.listTransactions().some(t=>t.title==='Format Test'&&t.amount_toman===987654321));
  d.getElementById('btnFabAdd').click();const date=d.getElementById('fDate');assert(date.readOnly);date.value='1405/07/23';date.click();
  assert.equal(d.querySelectorAll('.jalali-calendar-grid.days [data-value]').length,30);
  d.querySelector('[data-layer]').click();assert.equal(d.querySelectorAll('.jalali-calendar-grid.months button').length,12);

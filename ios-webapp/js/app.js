@@ -132,6 +132,42 @@
     return String(value || "").replace(/\D/g, "").replace(/(.{4})/g, "$1-").replace(/-$/, "");
   }
 
+  // Live thousand separators (1,234,567) while typing an amount.
+  // Reformats the field in place — normalizing Persian/Arabic digits —
+  // while keeping the caret after the same digit it was after.
+  function formatAmountTyping(input) {
+    if (!input) return;
+    const raw = toEnglishDigits(input.value);
+    const caret = input.selectionStart;
+    const keptBefore = caret === null || caret === undefined
+      ? null
+      : (raw.slice(0, caret).match(/[\d.]/g) || []).length;
+    const cleaned = raw.replace(/[^\d.]/g, "");
+    const dot = cleaned.indexOf(".");
+    let intPart = dot === -1 ? cleaned : cleaned.slice(0, dot);
+    const fracPart = dot === -1 ? null : cleaned.slice(dot + 1).replace(/\./g, "");
+    intPart = intPart.replace(/^0+(?=\d)/, "");
+    const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    const formatted = fracPart === null ? grouped : `${grouped}.${fracPart}`;
+    if (input.value === formatted) return;
+    input.value = formatted;
+    if (keptBefore !== null && document.activeElement === input) {
+      let pos = formatted.length;
+      if (keptBefore === 0) {
+        pos = 0;
+      } else {
+        let seen = 0;
+        for (let i = 0; i < formatted.length; i++) {
+          if (/[\d.]/.test(formatted[i])) {
+            seen++;
+            if (seen >= keptBefore) { pos = i + 1; break; }
+          }
+        }
+      }
+      try { input.setSelectionRange(pos, pos); } catch (_) {}
+    }
+  }
+
   function parseBankSms(raw) {
     const text = toEnglishDigits(String(raw || "")).replace(/[٬،]/g, ",").replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/\r/g, "").trim();
     const lines = text.split(/\n+/).map(line => line.trim()).filter(Boolean);
@@ -1821,6 +1857,7 @@
     };
 
     targetEl.addEventListener("input", () => {
+      formatAmountTyping(targetEl);
       const v = parseGoalAmt();
       document.getElementById("gTargetWords").textContent = v > 0 ? tomanToWords(v, lang) : "";
     });
@@ -1942,6 +1979,7 @@
     };
 
     amtEl.addEventListener("input", () => {
+      formatAmountTyping(amtEl);
       const v = parseEntryAmt();
       document.getElementById("geWords").textContent = v > 0 ? tomanToWords(v, lang) : "";
     });
@@ -2083,6 +2121,8 @@
           <label class="form-label" for="fAmount">${tr("lbl_amount", lang)}</label>
         <input
           type="text"
+          inputmode="decimal"
+          autocomplete="off"
           class="ios-input nazanin-num"
           id="fAmount"
           placeholder="${tr("ph_amount", lang)}"
@@ -2216,6 +2256,7 @@
     window.JalaliPicker.attach(document.getElementById("fDate"), lang);
     const amountEl = document.getElementById("fAmount");
     amountEl.addEventListener("input", () => {
+      formatAmountTyping(amountEl);
       const v = parseModalAmount();
       document.getElementById("fAmountWords").textContent = v > 0 ? tomanToWords(v, lang) : "";
     });
