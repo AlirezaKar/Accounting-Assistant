@@ -1,15 +1,15 @@
-const CACHE_NAME = "accounting-assistant-ios-v20";
+const CACHE_NAME = "accounting-assistant-ios-v21";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./css/styles.css?v=2.9",
-  "./js/i18n.js?v=2.7",
-  "./js/store.js?v=2.5",
+  "./css/styles.css?v=3.0",
+  "./js/i18n.js?v=2.8",
+  "./js/store.js?v=2.6",
   "./js/secure-storage.js?v=2.0",
   "./js/jalali-picker.js?v=2.0",
   "./js/biometric.js?v=1.0",
-  "./js/app.js?v=2.7",
+  "./js/app.js?v=2.8",
   "./assets/icon.svg",
   "./assets/copy-icon.png"
 ];

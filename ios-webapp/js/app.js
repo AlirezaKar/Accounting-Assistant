@@ -51,7 +51,7 @@
   };
 
   const DRAFT_TTL_OPTIONS = [0, 1, 5, 10, 15, 30, 60];
-  const MORE_SUBPAGES = new Set(["cms", "converter", "cards", "reports", "backup", "settings", "terms"]);
+  const MORE_SUBPAGES = new Set(["cms", "converter", "cards", "reports", "backup", "settings", "terms", "guide"]);
 
   // Personalization palettes: one primary accent per palette. Semantic
   // income/expense/warning colors stay separate so meaning does not change
@@ -839,6 +839,8 @@
       renderSettings(container);
     } else if (currentTab === "terms") {
       renderTerms(container);
+    } else if (currentTab === "guide") {
+      renderGuide(container);
     }
   }
 
@@ -1026,7 +1028,9 @@
     const lang = getLang();
     const settings = Store.getSettings();
     const summary = Store.getSummary();
-    const recent = Store.listTransactions().slice(0, 6);
+    const allTransactions = Store.listTransactions();
+    const recent = allTransactions.slice(0, 6);
+    const isFirstRun = allTransactions.length === 0;
     const masked = getMasked();
     const selectedGoal = summary.selected_goal;
 
@@ -1144,7 +1148,12 @@
           ${
             recent.length > 0
               ? recent.map((t) => buildTxCardHtml(t, lang, true)).join("")
-              : `<div class="empty-state"><div class="empty-icon">＋</div><p>${tr("empty_tx", lang)}</p></div>`
+              : `<div class="empty-state">
+                  <div class="empty-icon" aria-hidden="true">${tutorialIconSvg("add")}</div>
+                  <h3>${tr(isFirstRun ? "empty_first_tx_title" : "empty_tx", lang)}</h3>
+                  <p>${tr(isFirstRun ? "empty_first_tx_body" : "empty_tx", lang)}</p>
+                  ${isFirstRun ? `<div class="empty-actions"><button type="button" class="btn-primary btn-compact" id="btnEmptyAddTx">${tr("empty_first_tx_btn", lang)}</button><button type="button" class="btn-ghost" id="btnEmptyGuide">${tr("empty_first_tx_guide", lang)}</button></div>` : ""}
+                </div>`
           }
         </div>
       </div>`
@@ -1168,6 +1177,9 @@
 
     const btnOverviewSmsImport = document.getElementById("btnOverviewSmsImport");
     if (btnOverviewSmsImport) btnOverviewSmsImport.addEventListener("click", openSmsImportModal);
+
+    document.getElementById("btnEmptyAddTx")?.addEventListener("click", () => openTransactionModal("expense"));
+    document.getElementById("btnEmptyGuide")?.addEventListener("click", () => openTutorial(0));
 
     const btnDashViewAll = document.getElementById("btnDashViewAll");
     if (btnDashViewAll) {
@@ -1891,7 +1903,7 @@
       })}
       <p class="note-text" style="margin:0 2px;">${tr("goals_subtitle", lang)}</p>
       <div id="goalsListContainer" style="display:flex;flex-direction:column;gap:14px;">
-        ${goalsCardsHtml || `<div class="ios-card empty-state"><div class="empty-icon">◎</div><h3>${tr("goals_header", lang)}</h3><p>${tr("goal_no_entries", lang)}</p></div>`}
+        ${goalsCardsHtml || `<div class="ios-card empty-state"><div class="empty-icon" aria-hidden="true">◎</div><h3>${tr("empty_goals_title", lang)}</h3><p>${tr("empty_goals_body", lang)}</p></div>`}
       </div>
       <button class="btn-primary" id="btnCreateNewGoal">${tr("btn_new_goal", lang)}</button>
     `;
@@ -2125,7 +2137,8 @@
     });
 
     document.getElementById("btnResetDemo").addEventListener("click", () => {
-      Store.resetDemoData();
+      if (!window.confirm(tr("confirm_sample_data", lang))) return;
+      Store.loadSampleData();
       showToast(tr("toast_saved", lang));
       renderBackup(container);
     });
@@ -2487,7 +2500,7 @@
 
       <section class="ios-card settings-card" aria-label="${tr("settings_group_about", lang)}">
         <div class="section-label">${tr("settings_group_about", lang)}</div>
-        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
+        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
       </section>
     `;
 
@@ -2840,6 +2853,185 @@
   }
 
   // --- 9. More hub (dock tab) ---
+  // --- First-run walkthrough (replayable from More -> Getting started) ---
+  // Each step is pure copy + an emoji, so the tour stays language-aware and
+  // works with no extra assets. The last step points users back to More.
+  // Line icons keep the tour crisp on every device (emoji glyphs are not
+  // guaranteed by the bundled fonts and render as tofu boxes).
+  const TUTORIAL_ICONS = {
+    welcome: '<path d="M12 3v2M4.9 4.9l1.4 1.4M3 12h2M19 12h2M17.7 6.3l1.4-1.4"/><path d="M8 20a4 4 0 0 1 8 0"/><circle cx="12" cy="12" r="3.2"/>',
+    add: '<path d="M12 5v14M5 12h14"/>',
+    list: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+    target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.4"/>',
+    grid: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/>',
+    check: '<path d="M4.5 12.5 9 17l10.5-10.5"/>'
+  };
+
+  const TUTORIAL_STEPS = [
+    { icon: "welcome", title: "tut_welcome_title", body: "tut_welcome_body" },
+    { icon: "add", title: "tut_add_title", body: "tut_add_body" },
+    { icon: "list", title: "tut_tx_title", body: "tut_tx_body" },
+    { icon: "target", title: "tut_goals_title", body: "tut_goals_body" },
+    { icon: "grid", title: "tut_more_title", body: "tut_more_body" },
+    { icon: "gear", title: "tut_theme_title", body: "tut_theme_body" },
+    { icon: "check", title: "tut_end_title", body: "tut_end_body" }
+  ];
+
+  function tutorialIconSvg(name) {
+    const paths = TUTORIAL_ICONS[name] || TUTORIAL_ICONS.check;
+    return `<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  }
+
+  let tutorialStepIndex = 0;
+  let tutorialReturnFocus = null;
+
+  function tutorialOverlayEl() {
+    return document.getElementById("tutorialOverlay");
+  }
+
+  function renderTutorialStep() {
+    const lang = getLang();
+    const overlay = tutorialOverlayEl();
+    if (!overlay) return;
+    const total = TUTORIAL_STEPS.length;
+    const index = Math.max(0, Math.min(tutorialStepIndex, total - 1));
+    const step = TUTORIAL_STEPS[index];
+    const isLast = index === total - 1;
+
+    document.getElementById("tutorialIcon").innerHTML = tutorialIconSvg(step.icon);
+    document.getElementById("tutorialTitle").textContent = tr(step.title, lang);
+    document.getElementById("tutorialBody").textContent = tr(step.body, lang);
+    document.getElementById("tutorialCount").textContent = `${tr("tutorial_step", lang)} ${formatNumber(index + 1, lang)} ${tr("tutorial_of", lang)} ${formatNumber(total, lang)}`;
+
+    const dots = document.getElementById("tutorialDots");
+    dots.innerHTML = TUTORIAL_STEPS.map((_, i) => `<span class="tutorial-dot${i === index ? " active" : ""}${i < index ? " done" : ""}"></span>`).join("");
+    dots.setAttribute("aria-valuemax", String(total));
+    dots.setAttribute("aria-valuenow", String(index + 1));
+    dots.setAttribute("aria-label", tr("tutorial_progress", lang));
+
+    const back = document.getElementById("btnTutorialBack");
+    back.textContent = tr("tutorial_back", lang);
+    back.disabled = index === 0;
+    back.hidden = index === 0;
+
+    const next = document.getElementById("btnTutorialNext");
+    next.textContent = isLast ? tr("tutorial_done", lang) : tr("tutorial_next", lang);
+    document.getElementById("btnTutorialSkip").textContent = isLast ? tr("tutorial_close", lang) : tr("tutorial_skip", lang);
+  }
+
+  // Marks the walkthrough as seen; new installs only see it automatically once.
+  function finishTutorial(options = {}) {
+    const overlay = tutorialOverlayEl();
+    if (overlay) {
+      overlay.hidden = true;
+      overlay.classList.remove("open");
+    }
+    document.body.classList.remove("tutorial-open");
+    if (Store.getSettings().onboarding_done !== true) {
+      Store.updateSetting("onboarding_done", true);
+    }
+    if (tutorialReturnFocus && typeof tutorialReturnFocus.focus === "function" && document.contains(tutorialReturnFocus)) {
+      tutorialReturnFocus.focus();
+    }
+    tutorialReturnFocus = null;
+    if (options.goToGuide) {
+      replaceAppHistory("guide");
+      switchTab("guide", { fromHistory: true });
+    }
+  }
+
+  function openTutorial(startIndex = 0) {
+    const overlay = tutorialOverlayEl();
+    if (!overlay) return;
+    tutorialStepIndex = Math.max(0, Math.min(startIndex, TUTORIAL_STEPS.length - 1));
+    tutorialReturnFocus = document.activeElement;
+    overlay.hidden = false;
+    overlay.classList.add("open");
+    document.body.classList.add("tutorial-open");
+    renderTutorialStep();
+    setTimeout(() => document.getElementById("btnTutorialNext")?.focus(), 60);
+  }
+
+  function tutorialNext() {
+    if (tutorialStepIndex >= TUTORIAL_STEPS.length - 1) {
+      finishTutorial();
+      return;
+    }
+    tutorialStepIndex += 1;
+    renderTutorialStep();
+  }
+
+  function tutorialPrev() {
+    if (tutorialStepIndex <= 0) return;
+    tutorialStepIndex -= 1;
+    renderTutorialStep();
+  }
+
+  function bindTutorialControls() {
+    document.getElementById("btnTutorialSkip")?.addEventListener("click", () => finishTutorial());
+    document.getElementById("btnTutorialNext")?.addEventListener("click", tutorialNext);
+    document.getElementById("btnTutorialBack")?.addEventListener("click", tutorialPrev);
+    // Tapping the dimmed area behind the card closes (and completes) the tour.
+    tutorialOverlayEl()?.addEventListener("click", (event) => {
+      if (event.target === tutorialOverlayEl()) finishTutorial();
+    });
+    document.addEventListener("keydown", (event) => {
+      const overlay = tutorialOverlayEl();
+      if (!overlay || overlay.hidden) return;
+      if (event.key === "Escape") { event.preventDefault(); finishTutorial(); }
+      else if (event.key === "ArrowRight") { event.preventDefault(); tutorialNext(); }
+      else if (event.key === "ArrowLeft") { event.preventDefault(); tutorialPrev(); }
+    });
+  }
+
+  function maybeShowFirstRunTutorial() {
+    if (Store.getSettings().onboarding_done === true) return;
+    if (document.getElementById("lockOverlay")?.classList.contains("locked")) return;
+    openTutorial(0);
+  }
+
+  // --- More -> Getting started ---
+  function renderGuide(container) {
+    const lang = getLang();
+    const topics = TUTORIAL_STEPS.filter((step) => step.title !== "tut_end_title")
+      .map(
+        (step, index) => `
+        <li class="guide-topic">
+          <span class="guide-topic-icon" aria-hidden="true">${tutorialIconSvg(step.icon)}</span>
+          <span class="guide-topic-body">
+            <strong>${formatNumber(index + 1, lang)}. ${tr(step.title, lang)}</strong>
+            <small>${tr(step.body, lang)}</small>
+          </span>
+        </li>`
+      )
+      .join("");
+
+    container.innerHTML = `
+      ${pageHeadHtml({ title: tr("guide_title", lang), sub: tr("guide_sub", lang), backTo: "more", lang })}
+      <section class="ios-card guide-card">
+        <p class="card-desc">${tr("guide_intro", lang)}</p>
+        <button type="button" class="btn-primary" id="btnStartTutorial">${tr(Store.getSettings().onboarding_done === true ? "guide_replay" : "guide_start", lang)}</button>
+      </section>
+      <section class="ios-card settings-card">
+        <div class="section-label">${tr("guide_topics_title", lang)}</div>
+        <ol class="guide-topics">${topics}</ol>
+      </section>
+      <section class="ios-card settings-card">
+        <div class="section-label">${tr("guide_sample_title", lang)}</div>
+        <p class="card-desc">${tr("guide_sample_desc", lang)}</p>
+        <button type="button" class="btn-secondary" id="btnGuideSample">${tr("guide_sample_btn", lang)}</button>
+      </section>
+    `;
+
+    bindGoTabs(container);
+    document.getElementById("btnStartTutorial").addEventListener("click", () => openTutorial(0));
+    document.getElementById("btnGuideSample").addEventListener("click", () => {
+      replaceAppHistory("backup");
+      switchTab("backup", { fromHistory: true });
+    });
+  }
+
   // Line icons for the More hub rows (stroke-based, currentColor).
   const MORE_ICONS = {
     cms: '<path d="M4 5h16M4 12h16M4 19h10"/><circle cx="19" cy="19" r="2"/>',
@@ -2848,7 +3040,8 @@
     reports: '<path d="M4 20V9m5 11V5m5 15v-7m5 7V8"/>',
     backup: '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/><path d="M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
     settings: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/>',
-    terms: '<path d="M7 3h7l4 4v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>'
+    terms: '<path d="M7 3h7l4 4v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+    guide: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1 1-1.1 1.8v.4"/><path d="M12 17.2h.01"/>'
   };
 
   function moreIconSvg(name) {
@@ -2889,7 +3082,10 @@
       {
         key: "about",
         label: tr("more_group_about", lang),
-        rows: [["terms", "terms", tr("terms_title", lang), tr("more_terms_sub", lang)]]
+        rows: [
+          ["guide", "guide", tr("guide_title", lang), tr("more_guide_sub", lang)],
+          ["terms", "terms", tr("terms_title", lang), tr("more_terms_sub", lang)]
+        ]
       }
     ];
 
@@ -3846,6 +4042,7 @@
   function initApp() {
     initAppNavigation();
     installSwipeBack();
+    bindTutorialControls();
 
     document.getElementById("btnLangToggle").addEventListener("click", () => {
       const next = getLang() === "fa" ? "en" : "fa";
@@ -3992,6 +4189,8 @@
     applyAppearance();
     Store.updateAndSyncAllData();
     renderCurrentTab();
+    // First launch on this device: offer the short walkthrough (skippable).
+    maybeShowFirstRunTutorial();
     setInterval(() => {
       const el = document.getElementById("liveDynamicDateBanner");
       if (el) el.textContent = getDynamicTodayBanner(getLang());

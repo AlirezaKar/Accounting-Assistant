@@ -30,6 +30,7 @@ window.AppStore = (() => {
     return window.AppI18n.parseDateInput(iso);
   }
 
+  // Sample transactions: only used by the opt-in "load sample data" action.
   function getDemoTransactions() {
     const samples = [
       {
@@ -329,12 +330,17 @@ window.AppStore = (() => {
         ui_background: "auto",
         ui_background_color: "",
         app_biometric: null,
-        last_rate_update: ""
+        last_rate_update: "",
+        onboarding_done: false
       },
       cms_items: getDefaultCmsItems(),
       currencies: JSON.parse(JSON.stringify(window.AppI18n.DEFAULT_CURRENCIES)),
-      transactions: getDemoTransactions(),
-      goals: getDemoGoals()
+      // New devices start with an empty ledger. Only the starter CMS data
+      // (categories, accounts, necessities, merchants, tags, quick titles)
+      // is seeded so the app is usable without any setup. Sample data is
+      // available on demand from More -> Data management.
+      transactions: [],
+      goals: []
     };
   }
 
@@ -386,7 +392,8 @@ window.AppStore = (() => {
                 ui_background: "auto",
                 ui_background_color: "",
                 app_biometric: null,
-                last_rate_update: ""
+                last_rate_update: "",
+                onboarding_done: false
               },
               parsed.settings || {}
             ),
@@ -399,7 +406,7 @@ window.AppStore = (() => {
                 ? parsed.currencies
                 : JSON.parse(JSON.stringify(window.AppI18n.DEFAULT_CURRENCIES)),
             transactions: parsed.transactions,
-            goals: Array.isArray(parsed.goals) ? parsed.goals : getDemoGoals()
+            goals: Array.isArray(parsed.goals) ? parsed.goals : []
           };
         }
       }
@@ -883,7 +890,9 @@ window.AppStore = (() => {
     saveState();
   }
 
-  function resetDemoData() {
+  // Opt-in sample data (More -> Data management). New installs no longer get
+  // demo transactions or goals automatically.
+  function loadSampleData() {
     state.transactions = getDemoTransactions();
     state.goals = getDemoGoals();
     saveState();
@@ -1080,7 +1089,8 @@ window.AppStore = (() => {
     getTransaction,
     saveTransaction,
     deleteTransaction,
-    resetDemoData,
+    loadSampleData,
+    resetDemoData: loadSampleData,
     clearAllData,
     getSummary,
     exportJsonBackup,
