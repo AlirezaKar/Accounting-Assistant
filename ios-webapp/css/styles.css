@@ -1161,14 +1161,46 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 }
 
 .empty-state .empty-icon {
-  font-size: 34px;
-  margin-bottom: 10px;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto var(--space-3);
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 28px;
+  line-height: 1;
+}
+
+.empty-state .empty-icon svg {
+  width: 28px;
+  height: 28px;
 }
 
 .empty-state h3 {
   color: var(--text-primary);
   font-size: 15px;
   margin: 0 0 4px;
+}
+
+.empty-state p {
+  margin: 0 0 var(--space-3);
+  font-size: 12px;
+  line-height: 1.75;
+}
+
+.empty-actions {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+}
+
+.empty-actions .btn-primary {
+  width: auto;
+  min-width: 190px;
+  min-height: var(--control-height-sm);
+  padding: var(--space-2) var(--space-4);
 }
 
 /* Goals cards */
@@ -3266,5 +3298,223 @@ html[dir="ltr"] .switch.on::after {
 
   .tab-item .tab-icon {
     font-size: var(--icon-size-md);
+  }
+}
+
+/* ==========================================================================
+   First-run walkthrough + More -> Getting started guide
+   ========================================================================== */
+.tutorial-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30000;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgba(8, 17, 14, 0.62);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.tutorial-backdrop[hidden] {
+  display: none;
+}
+
+.tutorial-card {
+  width: min(100%, 420px);
+  max-height: min(88dvh, 620px);
+  overflow-y: auto;
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  border-radius: var(--radius-xl);
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+  animation: tutorialIn 0.22s ease-out;
+}
+
+@keyframes tutorialIn {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.tutorial-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.tutorial-count {
+  font-size: 11.5px;
+  font-weight: 750;
+  color: var(--text-secondary);
+}
+
+.tutorial-skip {
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.tutorial-skip:active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tutorial-illustration {
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  border-radius: 26px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  justify-self: center;
+}
+
+.tutorial-illustration svg {
+  width: 34px;
+  height: 34px;
+}
+
+.tutorial-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 780;
+  letter-spacing: -0.2px;
+  text-align: center;
+  line-height: 1.4;
+}
+
+.tutorial-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.tutorial-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: var(--space-1) 0;
+}
+
+.tutorial-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-color);
+  transition: width var(--motion-standard), background-color var(--motion-standard);
+}
+
+.tutorial-dot.done {
+  background: color-mix(in srgb, var(--accent) 55%, var(--border-color));
+}
+
+.tutorial-dot.active {
+  width: 22px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.tutorial-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: var(--space-2);
+}
+
+.tutorial-actions .btn-secondary,
+.tutorial-actions .btn-primary {
+  min-height: var(--control-height);
+}
+
+.tutorial-actions .tutorial-back[hidden] {
+  display: none;
+}
+
+.tutorial-actions .tutorial-back[hidden] + .tutorial-next {
+  grid-column: 1 / -1;
+}
+
+body.tutorial-open {
+  overflow: hidden;
+}
+
+/* Guide page (More -> Getting started) */
+.guide-card {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.guide-topics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+
+.guide-topic {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.guide-topic:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.guide-topic-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.guide-topic-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.guide-topic-body {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.guide-topic-body strong {
+  font-size: 12.5px;
+  font-weight: 760;
+  line-height: 1.5;
+}
+
+.guide-topic-body small {
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+@media (max-width: 360px) {
+  .tutorial-actions {
+    grid-template-columns: 1fr;
   }
 }

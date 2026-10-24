@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./assets/icon.svg" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=2.9" />
+  <link rel="stylesheet" href="./css/styles.css?v=3.0" />
 </head>
 <body class="iphone-frame-mode">
   <!-- Desktop Preview Toolbar (automatically hidden on iPhone screens) -->
@@ -76,6 +76,24 @@
     <div class="ios-sheet" id="txModalSheet"></div>
   </div>
 
+  <!-- First-run tutorial / walkthrough (also replayable from More -> Getting started) -->
+  <div class="tutorial-backdrop" id="tutorialOverlay" hidden>
+    <div class="tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle" aria-describedby="tutorialBody">
+      <div class="tutorial-top">
+        <span class="tutorial-count" id="tutorialCount"></span>
+        <button type="button" class="tutorial-skip" id="btnTutorialSkip">Skip</button>
+      </div>
+      <div class="tutorial-illustration" id="tutorialIcon" aria-hidden="true"></div>
+      <h2 class="tutorial-title" id="tutorialTitle"></h2>
+      <p class="tutorial-body" id="tutorialBody"></p>
+      <div class="tutorial-dots" id="tutorialDots" role="progressbar" aria-label="Walkthrough progress" aria-valuemin="1"></div>
+      <div class="tutorial-actions">
+        <button type="button" class="btn-secondary tutorial-back" id="btnTutorialBack">Back</button>
+        <button type="button" class="btn-primary tutorial-next" id="btnTutorialNext">Next</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div class="ios-toast" id="iosToast" role="status" aria-live="polite"></div>
 
@@ -113,11 +131,11 @@
   </div>
 
   <!-- Application Scripts -->
-  <script src="./js/i18n.js?v=2.7"></script>
+  <script src="./js/i18n.js?v=2.8"></script>
   <script src="./js/secure-storage.js?v=2.0"></script>
-  <script src="./js/store.js?v=2.5"></script>
+  <script src="./js/store.js?v=2.6"></script>
   <script src="./js/jalali-picker.js?v=2.0"></script>
   <script src="./js/biometric.js?v=1.0"></script>
-  <script src="./js/app.js?v=2.7"></script>
+  <script src="./js/app.js?v=2.8"></script>
 </body>
 </html>

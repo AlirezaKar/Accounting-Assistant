@@ -23,7 +23,7 @@ async function main(){
    for(const tab of ['dashboard','transactions','goals','more']){
      d.querySelector(`[data-tab="${tab}"]`).click(); scan(label+':'+tab);
    }
-   for(const sub of ['cms','converter','cards','reports','backup','settings','terms']){
+   for(const sub of ['cms','converter','cards','reports','backup','settings','guide','terms']){
      d.querySelector('[data-tab="more"]').click();
      const row=d.querySelector(`#iosContent [data-go-tab="${sub}"]`); assert(row, label+': missing more row '+sub);
      row.click(); scan(label+':'+sub);

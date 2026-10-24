@@ -18,17 +18,33 @@ async function main(){
  // Mask-amounts eye toggle is display-only and persisted as a setting.
  d.getElementById('btnMaskToggle').click();assert.equal(w.AppStore.getSettings().mask_amounts,true);assert(d.getElementById('iosContent').textContent.includes('••••••'));
  d.getElementById('btnMaskToggle').click();assert.equal(w.AppStore.getSettings().mask_amounts,false);
+ // New devices start clean: no demo transactions/goals, only starter CMS data.
+ const firstRun=w.AppStore.listTransactions();assert.equal(firstRun.length,0);assert.equal(w.AppStore.listGoals().length,0);
+ const starterCategories=w.AppStore.listCmsItems().filter(i=>i.group_type==='expense_category'||i.group_type==='income_category');
+ assert(starterCategories.length>0);assert(w.AppStore.listCmsItems('account').length>0);assert(w.AppStore.listCmsItems('quick_title').length>0);
+ // The first-run walkthrough opens automatically, can be stepped and skipped.
+ const tutorial=d.getElementById('tutorialOverlay');assert(tutorial);assert(!tutorial.hidden);assert.equal(d.body.classList.contains('tutorial-open'),true);
+ assert(d.getElementById('tutorialTitle').textContent.length>0);assert(d.getElementById('tutorialCount').textContent.includes('۱'));
+ const stepTitle=d.getElementById('tutorialTitle').textContent;d.getElementById('btnTutorialNext').click();assert.notEqual(d.getElementById('tutorialTitle').textContent,stepTitle);
+ d.getElementById('btnTutorialBack').click();assert.equal(d.getElementById('tutorialTitle').textContent,stepTitle);
+ assert.equal(d.getElementById('btnTutorialBack').disabled,true);
+ d.getElementById('btnTutorialSkip').click();assert(tutorial.hidden);assert.equal(w.AppStore.getSettings().onboarding_done,true);assert.equal(d.body.classList.contains('tutorial-open'),false);
+ // Home shows the friendly empty state with a first-transaction CTA.
+ d.querySelector('[data-tab="dashboard"]').click();
+ assert(d.getElementById('iosContent').textContent.includes(w.AppI18n.tr('empty_first_tx_title','fa')));assert(d.getElementById('btnEmptyAddTx'));
+ d.getElementById('btnEmptyAddTx').click();d.getElementById('fTitle').value='First Entry';d.getElementById('fAmount').value='250000';d.getElementById('btnSubmitTx').click();await w.AppStore.flush();
+ assert.equal(w.AppStore.listTransactions().length,1);
  // Transactions: summary strip + day-grouped list.
  d.querySelector('[data-tab="transactions"]').click();assert(d.getElementById('txSumIncome'));assert(d.getElementById('txSumExpense'));assert(d.querySelector('.day-label'));assert(d.querySelector('#txListContainer .tx-item'));
  // Goals dock tab hosts the goal manager.
  d.querySelector('[data-tab="goals"]').click();assert(d.getElementById('btnCreateNewGoal'));
  // More hub links to the seven sub-pages; Terms explains storage/backups; customization lives under Settings.
- d.querySelector('[data-tab="more"]').click();assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,7);
+ d.querySelector('[data-tab="more"]').click();assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,8);
  // More hub is grouped into Tools / Data & settings / About cards, each row with an icon.
  const moreGroups=[...d.querySelectorAll('#iosContent .settings-group')];assert.equal(moreGroups.length,3);
- assert.deepEqual(moreGroups.map(g=>g.querySelectorAll('[data-go-tab]').length),[4,2,1]);
+ assert.deepEqual(moreGroups.map(g=>g.querySelectorAll('[data-go-tab]').length),[4,2,2]);
  assert(moreGroups.every(g=>g.querySelector('.section-label').textContent.trim().length>0));
- assert(d.querySelectorAll('#iosContent .setting-row .setting-icon svg').length===7);
+ assert(d.querySelectorAll('#iosContent .setting-row .setting-icon svg').length===8);
  assert(d.querySelector('#iosContent .privacy-note'));assert(!d.querySelector('#iosContent .more-note-card'));
  d.querySelector('#iosContent [data-go-tab="terms"]').click();const termsText=d.getElementById('iosContent').textContent;assert(termsText.includes('AES-256-GCM'));assert(termsText.includes('PBKDF2-SHA256'));assert(termsText.includes('Nobitex'));
  const termsBack=d.querySelector('#iosContent [data-go-tab="more"]');const termsBackDone=new Promise(resolve=>{const timer=setTimeout(resolve,80);w.addEventListener('popstate',()=>{clearTimeout(timer);resolve();},{once:true});});termsBack.click();await termsBackDone;d.querySelector('#iosContent [data-go-tab="settings"]').click();assert(d.getElementById('btnCustomizeDash'));
@@ -78,7 +94,7 @@ async function main(){
  d.getElementById('btnResetAppearance').click();assert.equal(w.AppStore.getSettings().ui_background,'auto');
  d.querySelector('[data-theme-mode="light"]').click();assert.equal(w.AppStore.getSettings().theme,'light');assert.equal(cssVar('--accent'),'#27765b');assert.equal(cssVar('--bg-app'),'#f7f6f2');
  // An inward edge swipe returns from a More subpage without reloading the app.
- const swipeStart=new w.Event('touchstart',{bubbles:true});Object.defineProperty(swipeStart,'touches',{value:[{clientX:2,clientY:200}]});d.dispatchEvent(swipeStart);const swipeEnd=new w.Event('touchend',{bubbles:true});Object.defineProperty(swipeEnd,'changedTouches',{value:[{clientX:150,clientY:204}]});d.dispatchEvent(swipeEnd);await new Promise(r=>setTimeout(r,180));assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,7);assert.equal(w.history.state.tab,'more');d.querySelector('#iosContent [data-go-tab="settings"]').click();await new Promise(resolve=>{const timer=setTimeout(resolve,60);w.addEventListener('popstate',()=>{clearTimeout(timer);resolve();},{once:true});w.history.back();});assert.equal(w.history.state.tab,'more');assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,7);d.querySelector('#iosContent [data-go-tab="settings"]').click();
+ const swipeStart=new w.Event('touchstart',{bubbles:true});Object.defineProperty(swipeStart,'touches',{value:[{clientX:2,clientY:200}]});d.dispatchEvent(swipeStart);const swipeEnd=new w.Event('touchend',{bubbles:true});Object.defineProperty(swipeEnd,'changedTouches',{value:[{clientX:150,clientY:204}]});d.dispatchEvent(swipeEnd);await new Promise(r=>setTimeout(r,180));assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,8);assert.equal(w.history.state.tab,'more');d.querySelector('#iosContent [data-go-tab="settings"]').click();await new Promise(resolve=>{const timer=setTimeout(resolve,60);w.addEventListener('popstate',()=>{clearTimeout(timer);resolve();},{once:true});w.history.back();});assert.equal(w.history.state.tab,'more');assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,8);d.querySelector('#iosContent [data-go-tab="settings"]').click();
  d.getElementById('btnCustomizeDash').click();assert(d.getElementById('custGoalSelect'));
 d.getElementById('btnCancelDashCust').click();
  // Biometric unlock is optional, PIN-backed, and retains the PIN fallback.
