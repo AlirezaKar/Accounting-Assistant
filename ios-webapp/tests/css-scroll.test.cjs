@@ -40,6 +40,26 @@ test("phone layout keeps the dock in flow (no overlay clearance needed)", () => 
   assert.match(mobile, /\.ios-tabbar\s*\{[^}]*position:\s*relative/);
   assert.match(mobile, /\.ios-content\s*\{[^}]*min-height:\s*0/);
 });
+test("phone block wins the cascade over the overlay dock rules", () => {
+  // Same specificity (.ios-tabbar) => the later declaration wins, so the phone
+  // block must come after the desktop (fixed) dock definition or the dock
+  // floats over the last rows of every page again.
+  const phoneBlock = css.indexOf("@media (max-width: 599px)");
+  const fixedDock = css.indexOf(".ios-tabbar {\n  position: fixed;");
+  assert.notEqual(phoneBlock, -1, "missing phone media query");
+  assert.notEqual(fixedDock, -1, "missing desktop dock rule");
+  assert.ok(
+    phoneBlock > fixedDock,
+    "phone layout block must be declared after the desktop dock rule"
+  );
+  assert.equal(css.indexOf("@media (max-width: 599px)", phoneBlock + 1), -1, "phone block should be defined once");
+
+  // Only the inner scroller may move on phones: no document-level bounce.
+  const phone = css.slice(phoneBlock, css.length);
+  assert.match(phone, /html,\s*body\s*\{[^}]*overflow:\s*hidden/s);
+  assert.match(phone, /\.app-shell\s*\{[^}]*height:\s*100dvh/s);
+});
+
 test("mobile and frame shells bound the flex scroller without clipping its full page", () => {
   const mobileStart = css.indexOf("@media (max-width: 599px)");
   assert.notEqual(mobileStart, -1);
@@ -82,4 +102,16 @@ test("interactive states cover focus, disabled, loading, error and selected them
   assert.match(css, /\[aria-invalid="true"\]/);
   assert.match(blockAfter('.theme-swatch[aria-pressed="true"]'), /border-color:\s*var\(--accent\)/);
   assert.match(blockAfter("\n.theme-swatch {"), /min-height:\s*var\(--control-height\)/);
+});
+
+test("custom palette ships a circular color picker with color-code input", () => {
+  assert.match(blockAfter("\n.color-wheel {"), /touch-action:\s*none/);
+  const wheel = blockAfter("\n.color-wheel-wrap {");
+  assert.ok(/conic-gradient/.test(wheel), "wheel needs a gradient fallback");
+  assert.match(blockAfter("\n.color-wheel-knob {"), /pointer-events:\s*none/);
+  assert.match(blockAfter("\n.color-hex-input {"), /direction:\s*ltr/);
+  assert.match(blockAfter(".color-hex-input.invalid"), /border-color:\s*var\(--expense\)/);
+  assert.match(blockAfter(".color-preset {" ), /border-radius:\s*50%/);
+  assert.match(blockAfter(".theme-swatch-dot-custom"), /conic-gradient/);
+  assert.match(blockAfter(".color-lightness-input::-webkit-slider-runnable-track"), /linear-gradient/);
 });

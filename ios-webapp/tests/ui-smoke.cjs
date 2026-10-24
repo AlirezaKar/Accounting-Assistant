@@ -34,6 +34,31 @@ async function main(){
  d.querySelector('[data-ui-background="mist"]').click();assert.equal(w.AppStore.getSettings().ui_background,'mist');assert.equal(cssVar('--bg-app'),'#0e151b');
  const backgroundInput=d.getElementById('customBackgroundColor');backgroundInput.value='#20242a';backgroundInput.dispatchEvent(new w.Event('input'));assert.equal(w.AppStore.getSettings().ui_background,'custom');assert.equal(w.AppStore.getSettings().ui_background_color,'#20242a');assert.equal(cssVar('--bg-app'),'#20242a');assert.equal(d.documentElement.getAttribute('data-theme'),'dark');
  d.getElementById('btnResetAppearance').click();assert.equal(w.AppStore.getSettings().ui_palette,'classic');assert.equal(w.AppStore.getSettings().ui_background,'auto');assert.equal(cssVar('--accent'),'#7bc6a1');assert.equal(cssVar('--bg-app'),'#101715');
+ // Custom palette: an extra swatch tile plus a full color-wheel studio with color-code support.
+ const customTile=()=>d.getElementById('iosContent').querySelector('[data-ui-palette="custom"]');assert(customTile());assert(d.getElementById('accentWheel'));assert(d.getElementById('accentLightness'));assert(d.getElementById('accentWheelKnob'));
+ const hexField=d.getElementById('accentHex');
+ hexField.value='08f';hexField.dispatchEvent(new w.Event('input'));
+ assert.equal(w.AppStore.getSettings().ui_accent_color,'#0088ff');assert.equal(cssVar('--accent'),'#0088ff');assert.equal(hexField.getAttribute('aria-invalid'),'false');
+ hexField.value='#0F766E';hexField.dispatchEvent(new w.Event('input'));assert.equal(w.AppStore.getSettings().ui_accent_color,'#0f766e');
+ hexField.value='rgb(20, 40, 60)';hexField.dispatchEvent(new w.Event('input'));assert.equal(w.AppStore.getSettings().ui_accent_color,'#14283c');
+ customTile().click();
+ assert.equal(w.AppStore.getSettings().ui_palette,'custom');assert.equal(d.documentElement.dataset.uiPalette,'custom');
+ assert.equal(cssVar('--accent'),'#14283c');assert.equal(customTile().getAttribute('aria-pressed'),'true');
+ hexField.value='not-a-color';hexField.dispatchEvent(new w.Event('input'));
+ assert.equal(hexField.getAttribute('aria-invalid'),'true');assert.equal(w.AppStore.getSettings().ui_accent_color,'#14283c');assert.equal(cssVar('--accent'),'#14283c');
+ d.getElementById('iosContent').querySelector('[data-color-preset="#a2415e"]').click();assert.equal(w.AppStore.getSettings().ui_accent_color,'#a2415e');assert.equal(cssVar('--accent'),'#a2415e');
+ const lightness=d.getElementById('accentLightness');lightness.value='80';lightness.dispatchEvent(new w.Event('input'));
+ assert.notEqual(w.AppStore.getSettings().ui_accent_color,'#a2415e');assert.equal(cssVar('--accent'),w.AppStore.getSettings().ui_accent_color);
+ const wheel=d.getElementById('accentWheel');
+ Object.defineProperty(wheel,'getBoundingClientRect',{configurable:true,value:()=>({left:0,top:0,width:200,height:200,right:200,bottom:200,x:0,y:0})});
+ wheel.dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true,clientX:200,clientY:100}));
+ assert.equal(w.AppStore.getSettings().ui_accent_color,'#ff9999');assert.equal(cssVar('--accent'),'#ff9999');
+ d.getElementById('btnResetAccent').click();
+ assert.equal(w.AppStore.getSettings().ui_accent_color,'');assert.equal(w.AppStore.getSettings().ui_palette,'classic');assert.equal(cssVar('--accent'),'#7bc6a1');
+ const bgHex=d.getElementById('customBackgroundHex');bgHex.value='#161a20';bgHex.dispatchEvent(new w.Event('input'));
+ assert.equal(w.AppStore.getSettings().ui_background,'custom');assert.equal(cssVar('--bg-app'),'#161a20');
+ bgHex.value='zzz';bgHex.dispatchEvent(new w.Event('input'));assert.equal(bgHex.getAttribute('aria-invalid'),'true');assert.equal(cssVar('--bg-app'),'#161a20');
+ d.getElementById('btnResetAppearance').click();assert.equal(w.AppStore.getSettings().ui_background,'auto');
  d.querySelector('[data-theme-mode="light"]').click();assert.equal(w.AppStore.getSettings().theme,'light');assert.equal(cssVar('--accent'),'#27765b');assert.equal(cssVar('--bg-app'),'#f7f6f2');
  // An inward edge swipe returns from a More subpage without reloading the app.
  const swipeStart=new w.Event('touchstart',{bubbles:true});Object.defineProperty(swipeStart,'touches',{value:[{clientX:2,clientY:200}]});d.dispatchEvent(swipeStart);const swipeEnd=new w.Event('touchend',{bubbles:true});Object.defineProperty(swipeEnd,'changedTouches',{value:[{clientX:150,clientY:204}]});d.dispatchEvent(swipeEnd);await new Promise(r=>setTimeout(r,180));assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,7);assert.equal(w.history.state.tab,'more');d.querySelector('#iosContent [data-go-tab="settings"]').click();await new Promise(resolve=>{const timer=setTimeout(resolve,60);w.addEventListener('popstate',()=>{clearTimeout(timer);resolve();},{once:true});w.history.back();});assert.equal(w.history.state.tab,'more');assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,7);d.querySelector('#iosContent [data-go-tab="settings"]').click();
