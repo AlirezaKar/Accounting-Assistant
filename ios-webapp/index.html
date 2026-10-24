@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./assets/icon.svg" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=3.2" />
+  <link rel="stylesheet" href="./css/styles.css?v=3.3" />
 </head>
 <body class="iphone-frame-mode">
   <!-- Desktop Preview Toolbar (automatically hidden on iPhone screens) -->
@@ -127,15 +127,62 @@
         placeholder="••••"
       />
       <button class="btn-primary" id="btnUnlockSubmit">باز کردن قفل</button>
+      <button type="button" class="lock-forgot-btn" id="btnForgotPin">رمز عبورم را فراموش کرده‌ام</button>
+
+      <!-- Recovery options, revealed from "forgot passcode" -->
+      <div class="lock-recovery" id="lockRecoveryPanel" hidden>
+        <h3 class="lock-recovery-title" id="lblRecoveryOptionsTitle">بازیابی دسترسی</h3>
+        <div class="recovery-option-list" id="recoveryOptionsList">
+          <button type="button" class="recovery-option" id="btnRecoveryUseCode">
+            <strong id="lblRecoveryOptionCode">ورود با کد بازیابی</strong>
+            <small id="lblRecoveryOptionCodeHint">کدی که ذخیره کرده‌ای را وارد کن.</small>
+          </button>
+          <button type="button" class="recovery-option is-danger" id="btnRecoveryErase">
+            <strong id="lblRecoveryOptionErase">پاک‌کردن همه داده‌ها</strong>
+            <small id="lblRecoveryOptionEraseHint">اگر کد نداری، تنها راه بازکردن برنامه است.</small>
+          </button>
+        </div>
+        <div class="recovery-code-entry" id="recoveryCodeEntry" hidden>
+          <input
+            type="text"
+            class="ios-input recovery-code-input"
+            id="recoveryCodeInput"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            dir="ltr"
+            placeholder="ABCD-EFGH-JKLM-NPQR"
+          />
+          <p class="lock-status" id="recoveryCodeStatus" role="status" aria-live="polite" hidden></p>
+          <button type="button" class="btn-primary" id="btnRecoveryUnlock">باز کردن با کد بازیابی</button>
+        </div>
+        <button type="button" class="btn-secondary btn-compact" id="btnRecoveryBack">بازگشت</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- One-time recovery code reveal (set up from Settings -> Security) -->
+  <div class="recovery-backdrop" id="recoveryCodeOverlay" hidden>
+    <div class="recovery-card" role="dialog" aria-modal="true" aria-labelledby="recoveryCodeTitle" aria-describedby="recoveryCodeBody">
+      <div class="recovery-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="4"/><path d="M12 12h9"/><path d="M17.5 12v3"/><path d="M20 12v2"/></svg>
+      </div>
+      <h2 id="recoveryCodeTitle">کد بازیابی تو</h2>
+      <p id="recoveryCodeBody">این کد را در جای امنی ذخیره کن.</p>
+      <div class="recovery-code-value" id="recoveryCodeValue" dir="ltr"></div>
+      <div class="recovery-card-actions">
+        <button type="button" class="btn-secondary" id="btnCopyRecovery">کپی کد</button>
+        <button type="button" class="btn-primary" id="btnCloseRecovery">ذخیره کردم</button>
+      </div>
     </div>
   </div>
 
   <!-- Application Scripts -->
-  <script src="./js/i18n.js?v=2.9"></script>
+  <script src="./js/i18n.js?v=3.0"></script>
   <script src="./js/secure-storage.js?v=2.0"></script>
-  <script src="./js/store.js?v=2.6"></script>
+  <script src="./js/store.js?v=2.7"></script>
   <script src="./js/jalali-picker.js?v=2.0"></script>
   <script src="./js/biometric.js?v=1.0"></script>
-  <script src="./js/app.js?v=3.0"></script>
+  <script src="./js/app.js?v=3.1"></script>
 </body>
 </html>

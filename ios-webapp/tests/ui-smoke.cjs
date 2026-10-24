@@ -99,6 +99,35 @@ async function main(){
 d.getElementById('btnCancelDashCust').click();
  // Biometric unlock is optional, PIN-backed, and retains the PIN fallback.
  const pinSetup=d.getElementById('pinSetupInput');pinSetup.value='2468';d.getElementById('btnSavePin').click();assert.equal(w.AppStore.getSettings().app_pin,'2468');assert(d.getElementById('btnBiometricToggle'));w.AppBiometric.isPlatformAuthenticatorAvailable=async()=>true;w.AppBiometric.createCredential=async()=>({version:1,id:'local-credential',publicKey:'public-key-only',algorithm:-7,rpId:w.location.hostname,origin:w.location.origin});d.getElementById('btnBiometricToggle').click();await new Promise(r=>setTimeout(r,20));await w.AppStore.flush();assert.equal(w.AppStore.getSettings().app_biometric.id,'local-credential');const bioCipher=w.localStorage.getItem('accounting_assistant_ios_v1');assert(!bioCipher.includes('local-credential'));assert(!bioCipher.includes('public-key-only'));assert(!w.AppStore.exportJsonBackup().includes('local-credential'));w.AppBiometric.authenticate=async()=>true;d.getElementById('btnLockNow').click();assert(d.getElementById('lockOverlay').classList.contains('locked'));assert.equal(d.getElementById('btnUnlockBiometric').style.display,'block');d.getElementById('btnUnlockBiometric').click();await new Promise(r=>setTimeout(r,0));assert(!d.getElementById('lockOverlay').classList.contains('locked'));d.getElementById('btnLockNow').click();d.getElementById('unlockPinInput').value='۲۴۶۸';d.getElementById('btnUnlockSubmit').click();assert(!d.getElementById('lockOverlay').classList.contains('locked'));d.getElementById('btnRemovePin').click();assert.equal(w.AppStore.getSettings().app_pin,'');assert.equal(w.AppStore.getSettings().app_biometric,null);
+ // Recovery code: created in Settings, redeemed from the lock screen when the PIN is forgotten.
+ d.getElementById('pinSetupInput').value='1357';d.getElementById('btnSavePin').click();await new Promise(r=>setTimeout(r,0));
+ assert(d.getElementById('btnCreateRecovery'),'recovery setup button should appear once a PIN exists');
+ d.getElementById('btnCreateRecovery').click();
+ const recoveryCode=w.AppStore.getSettings().app_recovery_code;
+ assert(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/.test(recoveryCode),'recovery code should be four groups of four');
+ assert.equal(d.getElementById('recoveryCodeValue').textContent,recoveryCode);
+ assert.equal(d.getElementById('recoveryCodeOverlay').hidden,false);
+ d.getElementById('btnCloseRecovery').click();
+ assert.equal(d.getElementById('recoveryCodeOverlay').hidden,true);
+ d.getElementById('btnLockNow').click();
+ assert(d.getElementById('lockOverlay').classList.contains('locked'));
+ assert(d.getElementById('btnForgotPin'));
+ d.getElementById('btnForgotPin').click();
+ assert.equal(d.getElementById('lockRecoveryPanel').hidden,false);
+ d.getElementById('btnRecoveryUseCode').click();
+ assert.equal(d.getElementById('recoveryCodeEntry').hidden,false);
+ d.getElementById('recoveryCodeInput').value='WRNG-WRNG-WRNG-WRNG';
+ d.getElementById('btnRecoveryUnlock').click();
+ assert(d.getElementById('recoveryCodeStatus').textContent.length>0,'wrong code should explain itself');
+ assert(d.getElementById('lockOverlay').classList.contains('locked'));
+ d.getElementById('recoveryCodeInput').value=recoveryCode.toLowerCase();
+ d.getElementById('btnRecoveryUnlock').click();
+ await w.AppStore.flush();
+ assert(!d.getElementById('lockOverlay').classList.contains('locked'),'a valid recovery code should unlock the app');
+ assert.equal(w.AppStore.getSettings().app_pin,'');
+ assert.equal(w.AppStore.getSettings().app_recovery_code,'');
+ assert.equal(d.getElementById('lockRecoveryPanel').hidden,true);
+
  // Bank cards live under More -> Cards.
  d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="cards"]').click();assert(d.getElementById('btnAddBankCard'));
  d.getElementById('btnAddBankCard').click();d.getElementById('bank_name_fa').value='Private Card';d.getElementById('bank_card_number').value='1234567890123456';const cardBalance=d.getElementById('bank_balance_rial');assert(cardBalance);cardBalance.value='12500000';cardBalance.dispatchEvent(new w.Event('input'));assert.equal(cardBalance.value,'12,500,000');d.getElementById('btnSaveBankCard').click();await w.AppStore.flush();await Promise.resolve();assert.equal(w.AppStore.listCmsItems('account').find(c=>c.card_number==='1234567890123456').balance_rial,12500000);
@@ -119,7 +148,7 @@ d.getElementById('btnCancelDashCust').click();
  // The undo banner carries a 3-second drain bar, then lifts up and fades out of the phone.
  const undoCard=[...d.querySelectorAll('[data-tx-card]')].find(el=>el.textContent.includes('Format Test'));assert(undoCard);undoCard.querySelector('[data-del-id]').click();const undoEl=d.getElementById('undoBanner');assert(undoEl.classList.contains('show'));assert(!undoEl.classList.contains('leaving'));assert.equal(undoEl.hidden,false);assert.equal(d.getElementById('undoProgressBar').style.transition,'width 3000ms linear');await new Promise(r=>setTimeout(r,3050));assert(undoEl.classList.contains('leaving'),'banner should animate away once the timer ends');assert(!undoEl.classList.contains('show'));await new Promise(r=>setTimeout(r,600));assert.equal(undoEl.hidden,true);assert(!undoEl.classList.contains('leaving'));
   // Save/Cancel live in a sticky top bar so they stay reachable while the form scrolls.
- d.getElementById('btnFabAdd').click();const txSheet=d.getElementById('txModalSheet');assert(txSheet.classList.contains('has-sticky-actions'));const topbar=txSheet.querySelector('.sheet-topbar');assert(topbar);assert.equal(txSheet.firstElementChild,topbar);const stickyActions=topbar.querySelector('.quick-actions-row.sheet-actions');assert(stickyActions);assert(stickyActions.querySelector('#btnSubmitTx'));assert(stickyActions.querySelector('#btnCancelTx'));assert.equal(txSheet.querySelectorAll('.quick-actions-row').length,1);assert.deepEqual([...topbar.children].map(el=>el.className),['sheet-handle','card-header','quick-actions-row sheet-actions']);assert(txSheet.querySelector('.card-header #btnCloseModal'));d.getElementById('btnCancelTx').click();assert(!txSheet.classList.contains('has-sticky-actions'));
+ d.getElementById('btnFabAdd').click();const txSheet=d.getElementById('txModalSheet');assert(txSheet.classList.contains('has-sticky-actions'));const sheetFooter=txSheet.querySelector('.sheet-footer');assert(sheetFooter);assert.equal(txSheet.lastElementChild,sheetFooter);const stickyActions=sheetFooter.querySelector('.quick-actions-row.sheet-actions');assert(stickyActions);assert(stickyActions.querySelector('#btnSubmitTx'));assert(stickyActions.querySelector('#btnCancelTx'));assert.equal(txSheet.querySelectorAll('.quick-actions-row').length,1);assert.deepEqual([...sheetFooter.children].map(el=>el.className),['quick-actions-row sheet-actions']);assert(txSheet.querySelector('.card-header #btnCloseModal'));assert.equal(txSheet.querySelector('.card-header #btnSubmitTx'),null);d.getElementById('btnCancelTx').click();assert(!txSheet.classList.contains('has-sticky-actions'));
  d.getElementById('btnFabAdd').click();const date=d.getElementById('fDate');assert(date.readOnly);date.value='1405/07/23';date.click();
  assert.equal(d.querySelectorAll('.jalali-calendar-grid.days [data-value]').length,30);
  d.querySelector('[data-layer]').click();assert.equal(d.querySelectorAll('.jalali-calendar-grid.months button').length,12);
