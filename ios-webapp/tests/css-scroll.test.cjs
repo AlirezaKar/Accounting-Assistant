@@ -103,3 +103,15 @@ test("interactive states cover focus, disabled, loading, error and selected them
   assert.match(blockAfter('.theme-swatch[aria-pressed="true"]'), /border-color:\s*var\(--accent\)/);
   assert.match(blockAfter("\n.theme-swatch {"), /min-height:\s*var\(--control-height\)/);
 });
+
+test("custom palette ships a circular color picker with color-code input", () => {
+  assert.match(blockAfter("\n.color-wheel {"), /touch-action:\s*none/);
+  const wheel = blockAfter("\n.color-wheel-wrap {");
+  assert.ok(/conic-gradient/.test(wheel), "wheel needs a gradient fallback");
+  assert.match(blockAfter("\n.color-wheel-knob {"), /pointer-events:\s*none/);
+  assert.match(blockAfter("\n.color-hex-input {"), /direction:\s*ltr/);
+  assert.match(blockAfter(".color-hex-input.invalid"), /border-color:\s*var\(--expense\)/);
+  assert.match(blockAfter(".color-preset {" ), /border-radius:\s*50%/);
+  assert.match(blockAfter(".theme-swatch-dot-custom"), /conic-gradient/);
+  assert.match(blockAfter(".color-lightness-input::-webkit-slider-runnable-track"), /linear-gradient/);
+});

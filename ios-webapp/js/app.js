@@ -87,6 +87,16 @@
     }
   };
   const UI_PALETTE_IDS = Object.keys(UI_PALETTES);
+  // "custom" is not a fixed palette: it derives every accent shade from the
+  // color code the user picks in the color wheel / hex field.
+  const CUSTOM_PALETTE_ID = "custom";
+  const UI_PALETTE_OPTIONS = [...UI_PALETTE_IDS, CUSTOM_PALETTE_ID];
+  // Refresh hooks for the color-wheel studios currently mounted on screen.
+  const colorStudioSync = {};
+  const COLOR_PRESETS = [
+    "#27765b", "#0f766e", "#29628c", "#0284c7", "#6050b7", "#7c3aed",
+    "#a2415e", "#be123c", "#ac4f30", "#ca8a04", "#4b6472", "#172b27"
+  ];
   const UI_BACKGROUNDS = {
     paper: { light: "#faf8f3", dark: "#171410" },
     mist: { light: "#eef3f6", dark: "#0e151b" },
@@ -151,6 +161,70 @@
     return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, Number(alpha) || 0))})`;
   }
 
+  // --- HSL helpers powering the circular color picker ---
+  function hexToHsl(hex) {
+    const { r, g, b } = hexToRgb(hex);
+    const rn = r / 255;
+    const gn = g / 255;
+    const bn = b / 255;
+    const max = Math.max(rn, gn, bn);
+    const min = Math.min(rn, gn, bn);
+    const light = (max + min) / 2;
+    const delta = max - min;
+    let hue = 0;
+    let sat = 0;
+    if (delta !== 0) {
+      sat = delta / (1 - Math.abs(2 * light - 1));
+      if (max === rn) hue = ((gn - bn) / delta) % 6;
+      else if (max === gn) hue = (bn - rn) / delta + 2;
+      else hue = (rn - gn) / delta + 4;
+      hue *= 60;
+      if (hue < 0) hue += 360;
+    }
+    return { h: hue, s: Math.max(0, Math.min(1, sat)), l: Math.max(0, Math.min(1, light)) };
+  }
+
+  function hslToRgb(hue, sat, light) {
+    const h = ((hue % 360) + 360) % 360;
+    const s = Math.max(0, Math.min(1, Number(sat) || 0));
+    const l = Math.max(0, Math.min(1, Number(light) || 0));
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    let rgb;
+    if (h < 60) rgb = [c, x, 0];
+    else if (h < 120) rgb = [x, c, 0];
+    else if (h < 180) rgb = [0, c, x];
+    else if (h < 240) rgb = [0, x, c];
+    else if (h < 300) rgb = [x, 0, c];
+    else rgb = [c, 0, x];
+    return {
+      r: Math.round((rgb[0] + m) * 255),
+      g: Math.round((rgb[1] + m) * 255),
+      b: Math.round((rgb[2] + m) * 255)
+    };
+  }
+
+  function hslToHex(hue, sat, light) {
+    return rgbToHex(hslToRgb(hue, sat, light));
+  }
+
+  // Accepts "#abc", "abc", "#aabbcc", "aabbcc" and "rgb(12, 34, 56)" so users
+  // can paste whichever color code they have at hand. Empty string = invalid.
+  function parseColorCode(value) {
+    const raw = String(value || "").trim().toLowerCase();
+    if (!raw) return "";
+    const withHash = raw.startsWith("#") ? raw : `#${raw}`;
+    const direct = normalizeHexColor(withHash, "");
+    if (direct) return direct;
+    const rgbMatch = raw.match(/^rgba?\(\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})/);
+    if (rgbMatch) {
+      const channels = rgbMatch.slice(1, 4).map((n) => Number(n));
+      if (channels.every((n) => n >= 0 && n <= 255)) return rgbToHex({ r: channels[0], g: channels[1], b: channels[2] });
+    }
+    return "";
+  }
+
   function getThemeMode() {
     const mode = Store.getSettings().theme;
     return ["light", "dark", "system"].includes(mode) ? mode : "light";
@@ -168,7 +242,18 @@
 
   function getUiPaletteId() {
     const id = Store.getSettings().ui_palette;
+    if (id === CUSTOM_PALETTE_ID) return CUSTOM_PALETTE_ID;
     return UI_PALETTES[id] ? id : "classic";
+  }
+
+  function isCustomPalette() {
+    return getUiPaletteId() === CUSTOM_PALETTE_ID;
+  }
+
+  // The custom palette borrows the classic palette's hero/background defaults
+  // and replaces only the accent family with colors derived from the picker.
+  function getPaletteById(id) {
+    return UI_PALETTES[id] || UI_PALETTES.classic;
   }
 
   function getCustomAccentColor() {
@@ -194,11 +279,21 @@
     const backgroundId = getUiBackgroundId();
     if (backgroundId === "custom") return getCustomBackgroundColor() || palette[mode].bg;
     if (backgroundId !== "auto" && UI_BACKGROUNDS[backgroundId]) return UI_BACKGROUNDS[backgroundId][mode];
+    // The custom palette tints its surfaces with the picked color so the whole
+    // app — not just the buttons — reflects the chosen color code.
+    if (isCustomPalette()) {
+      const accent = getCustomAccentColor();
+      if (accent) {
+        return mode === "light"
+          ? mixHexColors(accent, "#ffffff", 0.93)
+          : mixHexColors(accent, "#0b100e", 0.9);
+      }
+    }
     return palette[mode].bg;
   }
 
   function getAppliedAccentColor() {
-    const palette = UI_PALETTES[getUiPaletteId()];
+    const palette = getPaletteById(getUiPaletteId());
     const background = resolveUiBackground(palette, getResolvedTheme());
     const surfaceTheme = isLightHex(background) ? "light" : "dark";
     return getCustomAccentColor() || palette[surfaceTheme].accent;
@@ -488,7 +583,7 @@
     const themeMode = getThemeMode();
     const resolvedTheme = getResolvedTheme();
     const paletteId = getUiPaletteId();
-    const palette = UI_PALETTES[paletteId];
+    const palette = getPaletteById(paletteId);
     const backgroundId = getUiBackgroundId();
     const background = resolveUiBackground(palette, resolvedTheme);
     const theme = isLightHex(background) ? "light" : "dark";
@@ -2048,7 +2143,7 @@
     const mode = getThemeMode();
     const resolvedTheme = getResolvedTheme();
     const paletteId = getUiPaletteId();
-    const palette = UI_PALETTES[paletteId];
+    const palette = getPaletteById(paletteId);
     const backgroundId = getUiBackgroundId();
     const customBackground = getCustomBackgroundColor();
     const background = resolveUiBackground(palette, resolvedTheme);
@@ -2065,6 +2160,7 @@
       const selected = id === paletteId;
       const swatch = UI_PALETTES[id]?.[surfaceTheme];
       btn.setAttribute("aria-pressed", String(selected));
+      if (id === CUSTOM_PALETTE_ID) return;
       if (swatch) {
         btn.style.setProperty("--swatch-accent", swatch.accent);
         btn.style.setProperty("--swatch-bg", swatch.bg);
@@ -2089,13 +2185,172 @@
     if (accentInput) accentInput.value = customAccent || getAppliedAccentColor();
     const backgroundInput = container.querySelector("#customBackgroundColor");
     if (backgroundInput) backgroundInput.value = customBackground || background;
+    const backgroundHexInput = container.querySelector("#customBackgroundHex");
+    if (backgroundHexInput && document.activeElement !== backgroundHexInput) {
+      backgroundHexInput.value = customBackground || background;
+    }
     const resetAccent = container.querySelector("#btnResetAccent");
     if (resetAccent) resetAccent.disabled = !customAccent;
     const resetBackground = container.querySelector("#btnResetBackground");
     if (resetBackground) resetBackground.disabled = backgroundId === "auto" && !customBackground;
+
+    // Palette tile swatches: the custom tile previews the picked color.
+    const customTile = container.querySelector(`[data-ui-palette="${CUSTOM_PALETTE_ID}"]`);
+    if (customTile) {
+      const previewColor = customAccent || getAppliedAccentColor();
+      customTile.style.setProperty("--swatch-accent", previewColor);
+      customTile.style.setProperty("--swatch-bg", background);
+    }
+    container.querySelectorAll("[data-color-preset]").forEach((btn) => {
+      btn.classList.toggle("active", normalizeHexColor(btn.getAttribute("data-color-preset"), "") === customAccent);
+    });
+
+    const studioRefresh = colorStudioSync.accent;
+    if (studioRefresh) studioRefresh();
   }
 
   // --- 8. Settings (More sub-page) ---
+
+  // Circular HSV color wheel: hue = angle, saturation = distance from center.
+  // Lightness comes from the slider below the wheel.
+  let colorWheelUnavailable = false;
+
+  // Circular HSV wheel: hue = angle (0deg at 3 o'clock, clockwise), saturation
+  // = distance from the center, lightness = the slider value.
+  function drawColorWheel(canvas, lightness) {
+    if (!canvas || colorWheelUnavailable) return;
+    let ctx = null;
+    try {
+      ctx = typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
+    } catch (_) {
+      ctx = null;
+    }
+    if (!ctx || typeof ctx.createImageData !== "function") {
+      // Environments without 2D canvas (jsdom, very old browsers): keep the CSS
+      // gradient fallback and skip painting instead of spamming errors.
+      colorWheelUnavailable = true;
+      return;
+    }
+    const dpr = Math.max(1, Math.min(2, typeof window !== "undefined" ? Number(window.devicePixelRatio) || 1 : 1));
+    const cssSize = (canvas.parentElement && canvas.parentElement.clientWidth) || 220;
+    const size = Math.max(160, Math.min(440, Math.round(cssSize * dpr)));
+    let image = null;
+    try {
+      canvas.width = size;
+      canvas.height = size;
+      image = ctx.createImageData(size, size);
+    } catch (_) {
+      colorWheelUnavailable = true;
+      return;
+    }
+    if (!image) return;
+    const data = image.data;
+    const radius = size / 2;
+    const light = Math.max(0, Math.min(1, Number(lightness) || 0));
+    const radiusSq = radius * radius;
+    for (let y = 0; y < size; y++) {
+      const dy = y + 0.5 - radius;
+      const dySq = dy * dy;
+      for (let x = 0; x < size; x++) {
+        const dx = x + 0.5 - radius;
+        const distSq = dx * dx + dySq;
+        if (distSq > radiusSq) continue;
+        const dist = Math.sqrt(distSq);
+        const index = (y * size + x) * 4;
+        let hue = (Math.atan2(dy, dx) * 180) / Math.PI;
+        if (hue < 0) hue += 360;
+        const sat = Math.min(1, dist / radius);
+        // Inline HSL -> RGB (no allocation) keeps dragging the lightness
+        // slider smooth even at retina resolutions.
+        const c = (1 - Math.abs(2 * light - 1)) * sat;
+        const hp = hue / 60;
+        const xx = c * (1 - Math.abs((hp % 2) - 1));
+        const m = light - c / 2;
+        let r = 0;
+        let g = 0;
+        let b = 0;
+        if (hp < 1) { r = c; g = xx; }
+        else if (hp < 2) { r = xx; g = c; }
+        else if (hp < 3) { g = c; b = xx; }
+        else if (hp < 4) { g = xx; b = c; }
+        else if (hp < 5) { r = xx; b = c; }
+        else { r = c; b = xx; }
+        data[index] = Math.round((r + m) * 255);
+        data[index + 1] = Math.round((g + m) * 255);
+        data[index + 2] = Math.round((b + m) * 255);
+        const edge = radius - dist;
+        data[index + 3] = edge < 1 ? Math.max(0, Math.min(255, Math.round(255 * edge))) : 255;
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+  }
+
+  // Redraw at most once per animation frame (lightness slider drags).
+  function scheduleColorWheel(canvas, lightness) {
+    if (!canvas || colorWheelUnavailable) return;
+    if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") {
+      drawColorWheel(canvas, lightness);
+      return;
+    }
+    canvas.dataset.pendingLightness = String(lightness);
+    if (canvas.dataset.wheelPending === "true") return;
+    canvas.dataset.wheelPending = "true";
+    window.requestAnimationFrame(() => {
+      canvas.dataset.wheelPending = "false";
+      drawColorWheel(canvas, Number(canvas.dataset.pendingLightness) || 0);
+    });
+  }
+
+  function colorStudioHtml(key, lang, options) {
+    const { color, hasCustom, resetLabel, nativeId, resetId } = options;
+    const hsl = hexToHsl(color);
+    const presets = COLOR_PRESETS.map((hex) => `<button type="button" class="color-preset${hex === color ? " active" : ""}" data-color-preset="${hex}" style="--preset-color:${hex}" aria-label="${tr("theme_color_preset_label", lang)} ${hex}"></button>`).join("");
+    return `
+        <div class="theme-control-block color-studio" data-color-studio="${key}" data-active="${key === "accent" && isCustomPalette()}">
+          <div class="theme-control-head">
+            <strong>${tr("theme_custom_picker_title", lang)}</strong>
+            <small>${tr("theme_custom_picker_sub", lang)}</small>
+          </div>
+          <div class="color-picker">
+            <div class="color-wheel-wrap">
+              <canvas class="color-wheel" id="${key}Wheel" width="200" height="200" role="img" aria-label="${tr("theme_custom_picker_title", lang)}"></canvas>
+              <span class="color-wheel-knob" id="${key}WheelKnob" aria-hidden="true"></span>
+            </div>
+            <div class="color-picker-fields">
+              <label class="color-hex-field" for="${key}Hex">
+                <span class="color-hex-label">${tr("theme_color_code", lang)}</span>
+                <span class="color-hex-line">
+                  <span class="color-hex-chip" id="${key}WheelCore" aria-hidden="true"></span>
+                  <input
+                    class="ios-input color-hex-input"
+                    id="${key}Hex"
+                    type="text"
+                    dir="ltr"
+                    inputmode="text"
+                    spellcheck="false"
+                    autocomplete="off"
+                    maxlength="19"
+                    placeholder="${tr("theme_color_code_placeholder", lang)}"
+                    aria-label="${tr("theme_color_code", lang)}"
+                    value="${color}"
+                  />
+                </span>
+              </label>
+              <div class="color-lightness-row">
+                <span class="color-lightness-label">${tr("theme_lightness", lang)}</span>
+                <input class="color-lightness-input" id="${key}Lightness" type="range" min="5" max="95" step="1" value="${Math.round(hsl.l * 100)}" aria-label="${tr("theme_lightness", lang)}" />
+              </div>
+              <p class="color-hex-error" id="${key}HexError" role="alert" hidden>${tr("theme_color_invalid", lang)}</p>
+              <div class="custom-color-actions">
+                <input class="color-input color-input-round" type="color" id="${nativeId}" value="${color}" aria-label="${tr("theme_accent_custom", lang)}" />
+                <button type="button" class="btn-secondary btn-compact" id="${resetId}" ${hasCustom ? "" : "disabled"}>${resetLabel}</button>
+              </div>
+            </div>
+          </div>
+          <div class="color-preset-row" role="group" aria-label="${tr("theme_color_presets", lang)}">${presets}</div>
+        </div>`;
+  }
+
   function renderSettings(container) {
     const scrollTop = container.scrollTop;
     const lang = getLang();
@@ -2104,16 +2359,20 @@
     const themeMode = getThemeMode();
     const resolvedTheme = getResolvedTheme();
     const paletteId = getUiPaletteId();
-    const palette = UI_PALETTES[paletteId];
+    const palette = getPaletteById(paletteId);
     const customAccent = getCustomAccentColor();
     const currentAccent = getAppliedAccentColor();
     const backgroundId = getUiBackgroundId();
     const customBackground = getCustomBackgroundColor();
     const currentBackground = resolveUiBackground(palette, resolvedTheme);
     const settingsSurfaceTheme = isLightHex(currentBackground) ? "light" : "dark";
-    const paletteOptionsHtml = UI_PALETTE_IDS.map((id) => {
-      const swatch = UI_PALETTES[id][settingsSurfaceTheme];
-      return `<button type="button" class="theme-swatch" data-ui-palette="${id}" aria-pressed="${id === paletteId}" style="--swatch-accent:${swatch.accent};--swatch-bg:${swatch.bg}"><span class="theme-swatch-dot" aria-hidden="true"></span><span>${tr(`palette_${id}`, lang)}</span></button>`;
+    const paletteOptionsHtml = UI_PALETTE_OPTIONS.map((id) => {
+      const isCustomTile = id === CUSTOM_PALETTE_ID;
+      const swatch = isCustomTile
+        ? { accent: customAccent || currentAccent, bg: currentBackground }
+        : getPaletteById(id)[settingsSurfaceTheme];
+      const dotClass = isCustomTile ? "theme-swatch-dot theme-swatch-dot-custom" : "theme-swatch-dot";
+      return `<button type="button" class="theme-swatch${isCustomTile ? " theme-swatch-custom" : ""}" data-ui-palette="${id}" aria-pressed="${id === paletteId}" style="--swatch-accent:${swatch.accent};--swatch-bg:${swatch.bg}"><span class="${dotClass}" aria-hidden="true"></span><span>${tr(`palette_${id}`, lang)}</span></button>`;
     }).join("");
     const backgroundOptionsHtml = UI_BACKGROUND_IDS.map((id) => {
       const swatch = id === "auto" ? palette[resolvedTheme].bg : id === "custom" ? (customBackground || currentBackground) : UI_BACKGROUNDS[id][resolvedTheme];
@@ -2146,14 +2405,22 @@
           <div class="theme-swatch-grid">${backgroundOptionsHtml}</div>
         </div>
 
-        <div class="custom-color-row">
-          <label for="customAccentColor"><strong>${tr("theme_accent_custom", lang)}</strong><small>${tr("theme_accent_custom_sub", lang)}</small></label>
-          <span class="custom-color-actions"><input class="color-input" type="color" id="customAccentColor" value="${currentAccent}" aria-label="${tr("theme_accent_custom", lang)}" /><button type="button" class="btn-secondary btn-compact" id="btnResetAccent" ${customAccent ? "" : "disabled"}>${tr("theme_accent_reset", lang)}</button></span>
-        </div>
+        ${colorStudioHtml("accent", lang, {
+          color: customAccent || currentAccent,
+          hasCustom: Boolean(customAccent),
+          resetLabel: tr("theme_accent_reset", lang),
+          nativeId: "customAccentColor",
+          resetId: "btnResetAccent"
+        })}
+        <p class="color-studio-hint" id="customPaletteHint">${tr(paletteId === CUSTOM_PALETTE_ID ? "theme_custom_palette_active" : "theme_custom_palette_hint", lang)}</p>
 
         <div class="custom-color-row">
           <label for="customBackgroundColor"><strong>${tr("theme_background_custom", lang)}</strong><small>${tr("theme_background_sub", lang)}</small></label>
-          <span class="custom-color-actions"><input class="color-input" type="color" id="customBackgroundColor" value="${customBackground || currentBackground}" aria-label="${tr("theme_background_custom", lang)}" /><button type="button" class="btn-secondary btn-compact" id="btnResetBackground" ${backgroundId === "auto" && !customBackground ? "disabled" : ""}>${tr("theme_background_reset", lang)}</button></span>
+          <span class="custom-color-actions">
+            <input class="ios-input color-hex-input color-hex-compact" id="customBackgroundHex" type="text" dir="ltr" inputmode="text" spellcheck="false" autocomplete="off" maxlength="19" value="${customBackground || currentBackground}" aria-label="${tr("theme_color_code", lang)}" />
+            <input class="color-input color-input-round" type="color" id="customBackgroundColor" value="${customBackground || currentBackground}" aria-label="${tr("theme_background_custom", lang)}" />
+            <button type="button" class="btn-secondary btn-compact" id="btnResetBackground" ${backgroundId === "auto" && !customBackground ? "disabled" : ""}>${tr("theme_background_reset", lang)}</button>
+          </span>
         </div>
 
         <div class="theme-preview" aria-label="${tr("theme_preview_title", lang)}">
@@ -2238,7 +2505,7 @@
           : `<p class="biometric-help">${tr("biometric_requires_pin", lang)}</p>`}
       </div>
 
-      <details class="ios-card patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
+      <details class="ios-card patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی (کد رنگ)» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom (color code)” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
     `;
 
     bindGoTabs(container);
@@ -2257,11 +2524,158 @@
 
     container.querySelectorAll("[data-ui-palette]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        Store.updateSetting("ui_palette", btn.getAttribute("data-ui-palette"));
-        Store.updateSetting("ui_accent_color", "");
+        const nextPalette = btn.getAttribute("data-ui-palette");
+        Store.updateSetting("ui_palette", nextPalette);
+        if (nextPalette === CUSTOM_PALETTE_ID) {
+          // Seed the custom palette with the color currently on screen so the
+          // wheel opens on a sensible starting point instead of resetting.
+          if (!getCustomAccentColor()) Store.updateSetting("ui_accent_color", getAppliedAccentColor());
+        } else {
+          Store.updateSetting("ui_accent_color", "");
+        }
         refreshAppearance();
+        syncCustomPaletteHint();
       });
     });
+
+    const syncCustomPaletteHint = () => {
+      const hint = container.querySelector("#customPaletteHint");
+      if (!hint) return;
+      hint.textContent = tr(isCustomPalette() ? "theme_custom_palette_active" : "theme_custom_palette_hint", lang);
+    };
+
+    // --- Circular color picker (hue/saturation wheel + lightness + color code) ---
+    const setupColorStudio = (key, applyColor) => {
+      const wheel = container.querySelector(`#${key}Wheel`);
+      const knob = container.querySelector(`#${key}WheelKnob`);
+      const core = container.querySelector(`#${key}WheelCore`);
+      const lightness = container.querySelector(`#${key}Lightness`);
+      const hexInput = container.querySelector(`#${key}Hex`);
+      const hexError = container.querySelector(`#${key}HexError`);
+      if (!wheel || !knob) return;
+
+      const currentHsl = () => hexToHsl(getCustomAccentColor() || getAppliedAccentColor());
+      const placeKnob = () => {
+        const hsl = currentHsl();
+        const angle = (hsl.h * Math.PI) / 180;
+        const radius = hsl.s * 50;
+        knob.style.left = `${50 + Math.cos(angle) * radius}%`;
+        knob.style.top = `${50 + Math.sin(angle) * radius}%`;
+        knob.style.setProperty("--knob-color", hslToHex(hsl.h, hsl.s, hsl.l));
+        if (core) core.style.background = hslToHex(hsl.h, hsl.s, hsl.l);
+        if (lightness) lightness.value = String(Math.round(hsl.l * 100));
+        scheduleColorWheel(wheel, hsl.l);
+      };
+
+      const colorFromPoint = (clientX, clientY) => {
+        const rect = wheel.getBoundingClientRect();
+        const radius = rect.width / 2;
+        if (!radius) return "";
+        const dx = clientX - (rect.left + radius);
+        const dy = clientY - (rect.top + radius);
+        const distance = Math.min(radius, Math.hypot(dx, dy));
+        let hue = (Math.atan2(dy, dx) * 180) / Math.PI;
+        if (hue < 0) hue += 360;
+        const light = lightness ? Number(lightness.value) / 100 : 0.5;
+        return hslToHex(hue, distance / radius, light);
+      };
+
+      const pick = (clientX, clientY) => {
+        const hex = colorFromPoint(clientX, clientY);
+        if (!hex) return;
+        applyColor(hex);
+      };
+
+      let dragging = false;
+      wheel.addEventListener("pointerdown", (event) => {
+        dragging = true;
+        try { wheel.setPointerCapture(event.pointerId); } catch (_) {}
+        event.preventDefault();
+        pick(event.clientX, event.clientY);
+      });
+      wheel.addEventListener("pointermove", (event) => {
+        if (!dragging) return;
+        event.preventDefault();
+        pick(event.clientX, event.clientY);
+      });
+      const stopDrag = () => { dragging = false; };
+      wheel.addEventListener("pointerup", stopDrag);
+      wheel.addEventListener("pointercancel", stopDrag);
+      wheel.addEventListener("pointerleave", (event) => {
+        if (dragging && event.buttons === 0) dragging = false;
+      });
+
+      if (lightness) {
+        lightness.addEventListener("input", () => {
+          const hsl = hexToHsl(getCustomAccentColor() || getAppliedAccentColor());
+          applyColor(hslToHex(hsl.h, hsl.s, Number(lightness.value) / 100));
+        });
+      }
+
+      if (hexInput) {
+        const commit = () => {
+          const hex = parseColorCode(hexInput.value);
+          const valid = Boolean(hex);
+          hexInput.classList.toggle("invalid", !valid);
+          hexInput.setAttribute("aria-invalid", String(!valid));
+          if (hexError) hexError.hidden = valid;
+          if (valid) applyColor(hex);
+          return valid;
+        };
+        hexInput.addEventListener("input", () => {
+          const hex = parseColorCode(hexInput.value);
+          const valid = Boolean(hex);
+          hexInput.classList.toggle("invalid", !valid && hexInput.value.trim().length > 0);
+          hexInput.setAttribute("aria-invalid", String(!valid && hexInput.value.trim().length > 0));
+          if (hexError) hexError.hidden = valid || !hexInput.value.trim();
+          if (valid) applyColor(hex);
+        });
+        hexInput.addEventListener("change", () => {
+          if (!commit()) return;
+          showToast(tr("toast_saved", lang));
+        });
+        hexInput.addEventListener("blur", () => {
+          // Normalize to the canonical #rrggbb form, or restore the live color
+          // when the typed code was not valid.
+          hexInput.value = parseColorCode(hexInput.value) || getCustomAccentColor() || getAppliedAccentColor();
+          hexInput.classList.remove("invalid");
+          hexInput.setAttribute("aria-invalid", "false");
+          if (hexError) hexError.hidden = true;
+        });
+      }
+
+      container.querySelectorAll(`[data-color-studio="${key}"] [data-color-preset]`).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const hex = normalizeHexColor(btn.getAttribute("data-color-preset"), "");
+          if (!hex) return;
+          applyColor(hex);
+          syncAppearanceControls(container);
+          showToast(tr("toast_saved", lang));
+        });
+      });
+
+      const refresh = () => {
+        if (!container.contains(wheel)) return;
+        const hex = getCustomAccentColor() || getAppliedAccentColor();
+        if (hexInput && document.activeElement !== hexInput) hexInput.value = hex;
+        const studio = container.querySelector(`[data-color-studio="${key}"]`);
+        if (studio && key === "accent") studio.setAttribute("data-active", String(isCustomPalette()));
+        placeKnob();
+      };
+
+      placeKnob();
+      colorStudioSync[key] = refresh;
+      return { placeKnob, refresh };
+    };
+
+    const applyAccentColor = (hex) => {
+      Store.updateSetting("ui_accent_color", hex);
+      applyAppearance();
+      syncAppearanceControls(container);
+      syncCustomPaletteHint();
+    };
+
+    setupColorStudio("accent", applyAccentColor);
 
     container.querySelectorAll("[data-ui-background]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -2287,7 +2701,9 @@
     if (btnResetAccent) {
       btnResetAccent.addEventListener("click", () => {
         Store.updateSetting("ui_accent_color", "");
+        if (isCustomPalette()) Store.updateSetting("ui_palette", "classic");
         refreshAppearance();
+        syncCustomPaletteHint();
       });
     }
 
@@ -2300,6 +2716,32 @@
       });
       customBackgroundInput.addEventListener("change", () => {
         showToast(tr("toast_saved", lang));
+      });
+    }
+
+    const customBackgroundHex = document.getElementById("customBackgroundHex");
+    if (customBackgroundHex) {
+      const applyBackgroundHex = () => {
+        const hex = parseColorCode(customBackgroundHex.value);
+        const typed = customBackgroundHex.value.trim().length > 0;
+        customBackgroundHex.classList.toggle("invalid", typed && !hex);
+        customBackgroundHex.setAttribute("aria-invalid", String(typed && !hex));
+        if (!hex) return false;
+        Store.updateSetting("ui_background_color", hex);
+        Store.updateSetting("ui_background", "custom");
+        applyAppearance();
+        syncAppearanceControls(container);
+        return true;
+      };
+      customBackgroundHex.addEventListener("input", applyBackgroundHex);
+      customBackgroundHex.addEventListener("change", () => {
+        if (applyBackgroundHex()) showToast(tr("toast_saved", lang));
+      });
+      customBackgroundHex.addEventListener("blur", () => {
+        if (parseColorCode(customBackgroundHex.value)) return;
+        customBackgroundHex.value = getCustomBackgroundColor() || resolveUiBackground(getPaletteById(getUiPaletteId()), getResolvedTheme());
+        customBackgroundHex.classList.remove("invalid");
+        customBackgroundHex.setAttribute("aria-invalid", "false");
       });
     }
 
