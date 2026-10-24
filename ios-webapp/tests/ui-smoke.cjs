@@ -98,7 +98,7 @@ async function main(){
  d.getElementById('btnCustomizeDash').click();assert(d.getElementById('custGoalSelect'));
 d.getElementById('btnCancelDashCust').click();
  // Biometric unlock is optional, PIN-backed, and retains the PIN fallback.
- const pinSetup=d.getElementById('pinSetupInput');pinSetup.value='2468';d.getElementById('btnSavePin').click();assert.equal(w.AppStore.getSettings().app_pin,'2468');assert(d.getElementById('btnBiometricToggle'));w.AppBiometric.isPlatformAuthenticatorAvailable=async()=>true;w.AppBiometric.createCredential=async()=>({version:1,id:'local-credential',publicKey:'public-key-only',algorithm:-7,rpId:w.location.hostname,origin:w.location.origin});d.getElementById('btnBiometricToggle').click();await new Promise(r=>setTimeout(r,20));await w.AppStore.flush();assert.equal(w.AppStore.getSettings().app_biometric.id,'local-credential');const bioCipher=w.localStorage.getItem('accounting_assistant_ios_v1');assert(!bioCipher.includes('local-credential'));assert(!bioCipher.includes('public-key-only'));assert(!w.AppStore.exportJsonBackup().includes('local-credential'));w.AppBiometric.authenticate=async()=>true;d.getElementById('btnLockNow').click();assert(d.getElementById('lockOverlay').classList.contains('locked'));assert.equal(d.getElementById('btnUnlockBiometric').style.display,'block');d.getElementById('btnUnlockBiometric').click();await new Promise(r=>setTimeout(r,0));assert(!d.getElementById('lockOverlay').classList.contains('locked'));d.getElementById('btnLockNow').click();d.getElementById('unlockPinInput').value='۲۴۶۸';d.getElementById('btnUnlockSubmit').click();assert(!d.getElementById('lockOverlay').classList.contains('locked'));d.getElementById('btnRemovePin').click();assert.equal(w.AppStore.getSettings().app_pin,'');assert.equal(w.AppStore.getSettings().app_biometric,null);
+ const pinSetup=d.getElementById('pinSetupInput');pinSetup.value='2468';d.getElementById('btnSavePin').click();assert.equal(w.AppStore.getSettings().app_pin,'2468');assert(d.getElementById('btnBiometricToggle'));w.AppBiometric.isPlatformAuthenticatorAvailable=async()=>true;w.AppBiometric.createCredential=async()=>({version:1,id:'local-credential',publicKey:'public-key-only',algorithm:-7,rpId:w.location.hostname,origin:w.location.origin});d.getElementById('btnBiometricToggle').click();await new Promise(r=>setTimeout(r,20));await w.AppStore.flush();assert.equal(w.AppStore.getSettings().app_biometric.id,'local-credential');const bioCipher=w.localStorage.getItem('accounting_assistant_ios_v1');assert(!bioCipher.includes('local-credential'));assert(!bioCipher.includes('public-key-only'));assert(!w.AppStore.exportJsonBackup().includes('local-credential'));w.AppBiometric.authenticate=async()=>true;d.getElementById('btnLockNow').click();assert(d.getElementById('lockOverlay').classList.contains('locked'));assert.equal(d.getElementById('btnUnlockBiometric').style.display,'block');d.getElementById('btnUnlockBiometric').click();await new Promise(r=>setTimeout(r,0));assert(!d.getElementById('lockOverlay').classList.contains('locked'));d.getElementById('btnLockNow').click();d.getElementById('unlockPinInput').value='۲۴۶۸';d.getElementById('btnUnlockSubmit').click();assert(!d.getElementById('lockOverlay').classList.contains('locked'));d.getElementById('btnRemovePin').click();assert.equal(d.getElementById('pinConfirmOverlay').hidden,false,'disabling the lock must ask for the passcode');assert.equal(w.AppStore.getSettings().app_pin,'2468');d.getElementById('pinConfirmInput').value='0000';d.getElementById('btnPinConfirmSubmit').click();assert(d.getElementById('pinConfirmStatus').textContent.length>0);assert.equal(w.AppStore.getSettings().app_pin,'2468');d.getElementById('btnPinConfirmCancel').click();assert.equal(d.getElementById('pinConfirmOverlay').hidden,true);assert.equal(w.AppStore.getSettings().app_pin,'2468');d.getElementById('btnRemovePin').click();d.getElementById('pinConfirmInput').value='۲۴۶۸';d.getElementById('btnPinConfirmSubmit').click();await new Promise(r=>setTimeout(r,0));assert.equal(w.AppStore.getSettings().app_pin,'');assert.equal(w.AppStore.getSettings().app_biometric,null);
  // Recovery code: created in Settings, redeemed from the lock screen when the PIN is forgotten.
  d.getElementById('pinSetupInput').value='1357';d.getElementById('btnSavePin').click();await new Promise(r=>setTimeout(r,0));
  assert(d.getElementById('btnCreateRecovery'),'recovery setup button should appear once a PIN exists');
@@ -113,20 +113,36 @@ d.getElementById('btnCancelDashCust').click();
  assert(d.getElementById('lockOverlay').classList.contains('locked'));
  assert(d.getElementById('btnForgotPin'));
  d.getElementById('btnForgotPin').click();
- assert.equal(d.getElementById('lockRecoveryPanel').hidden,false);
- d.getElementById('btnRecoveryUseCode').click();
- assert.equal(d.getElementById('recoveryCodeEntry').hidden,false);
+ // Recovery opens as its own window listing every available method.
+ const recoveryWindow=d.getElementById('recoveryOptionsOverlay');
+ assert.equal(recoveryWindow.hidden,false);
+ const methodButtons=[...d.querySelectorAll('#recoveryMethodList [data-recovery-method]')];
+ assert.deepEqual(methodButtons.map(b=>b.getAttribute('data-recovery-method')),['code','erase']);
+ methodButtons[0].click();
+ assert.equal(d.getElementById('recoveryCodeView').hidden,false);
  d.getElementById('recoveryCodeInput').value='WRNG-WRNG-WRNG-WRNG';
  d.getElementById('btnRecoveryUnlock').click();
  assert(d.getElementById('recoveryCodeStatus').textContent.length>0,'wrong code should explain itself');
  assert(d.getElementById('lockOverlay').classList.contains('locked'));
+ d.getElementById('btnRecoveryCodeBack').click();
+ assert.equal(d.getElementById('recoveryCodeView').hidden,true);
+ assert.equal(d.querySelectorAll('#recoveryMethodList [data-recovery-method]').length,2);
+ d.querySelector('#recoveryMethodList [data-recovery-method="code"]').click();
  d.getElementById('recoveryCodeInput').value=recoveryCode.toLowerCase();
  d.getElementById('btnRecoveryUnlock').click();
  await w.AppStore.flush();
  assert(!d.getElementById('lockOverlay').classList.contains('locked'),'a valid recovery code should unlock the app');
  assert.equal(w.AppStore.getSettings().app_pin,'');
  assert.equal(w.AppStore.getSettings().app_recovery_code,'');
- assert.equal(d.getElementById('lockRecoveryPanel').hidden,true);
+ assert.equal(recoveryWindow.hidden,true);
+ // Methods that are not usable yet say so instead of failing silently.
+ d.getElementById('pinSetupInput').value='4321';d.getElementById('btnSavePin').click();await new Promise(r=>setTimeout(r,0));
+ d.getElementById('btnLockNow').click();d.getElementById('btnForgotPin').click();
+ d.querySelector('#recoveryMethodList [data-recovery-method="code"]').click();
+ assert.equal(d.getElementById('recoveryMethodList').hidden,false,'no code set: stay on the method list');
+ assert(d.getElementById('recoveryOptionsOverlay').hidden===false);
+ d.getElementById('btnCloseRecoveryOptions').click();assert.equal(recoveryWindow.hidden,true);
+ d.getElementById('unlockPinInput').value='4321';d.getElementById('btnUnlockSubmit').click();
 
  // Bank cards live under More -> Cards.
  d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="cards"]').click();assert(d.getElementById('btnAddBankCard'));

@@ -108,18 +108,25 @@ test("transaction sheet keeps save and cancel in a sticky bottom bar", () => {
   assert.match(blockAfter(".ios-sheet.has-sticky-actions .form-group"), /margin-bottom:\s*var\(--space-5\)/);
 });
 
-test("lock screen offers a recovery code path", () => {
+test("lock screen opens a recovery window that lists every method", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   assert.match(html, /id="btnForgotPin"/);
-  assert.match(html, /id="lockRecoveryPanel"/);
+  assert.match(html, /id="recoveryOptionsOverlay"/);
+  assert.match(html, /id="recoveryMethodList"/);
   assert.match(html, /id="recoveryCodeInput"/);
-  assert.match(html, /id="btnRecoveryErase"/);
-  assert.match(html, /id="recoveryCodeOverlay"/);
+  assert.match(html, /id="pinConfirmOverlay"/);
+  // Methods are data, so adding one is a single entry.
+  assert.match(app, /const RECOVERY_METHODS = \[/);
+  assert.match(app, /function renderRecoveryMethods/);
+  assert.match(app, /data-recovery-method/);
   assert.match(app, /function generateRecoveryCode/);
   assert.match(app, /function normalizeRecoveryCode/);
   assert.match(app, /app_recovery_code/);
+  // Turning the lock off must ask for the current passcode.
+  assert.match(app, /pin_confirm_disable_title/);
   assert.match(css, /\.lock-forgot-btn/);
+  assert.match(css, /\.recovery-window/);
   assert.match(css, /\.recovery-option/);
   assert.match(css, /\.recovery-code-value/);
 });

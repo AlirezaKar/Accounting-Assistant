@@ -3065,7 +3065,7 @@ html[dir="ltr"] .switch.on::after {
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
 }
 
-/* "Forgot passcode" and the recovery options on the lock screen */
+/* "Forgot passcode" link on the lock screen */
 .lock-forgot-btn {
   display: block;
   width: 100%;
@@ -3082,38 +3082,58 @@ html[dir="ltr"] .switch.on::after {
   padding: var(--space-2);
 }
 
-.lock-recovery {
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border-color);
+/* Recovery window: one row per method, rendered from RECOVERY_METHODS */
+.recovery-window {
+  position: relative;
   text-align: start;
 }
 
-.lock-recovery[hidden],
-.recovery-code-entry[hidden] {
-  display: none;
+.recovery-window .recovery-badge {
+  margin-inline: auto;
 }
 
-.lock-recovery-title {
-  margin: 0 0 var(--space-3);
-  font-size: 13px;
-  font-weight: 800;
+.recovery-window h2,
+.recovery-window .recovery-hint {
   text-align: center;
+}
+
+.recovery-window-close {
+  position: absolute;
+  top: var(--space-2);
+  inset-inline-end: var(--space-2);
+  border: 0;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.recovery-hint {
+  margin: 0 0 var(--space-4);
+  font-size: 12.5px;
+  line-height: 1.7;
   color: var(--text-secondary);
 }
 
-.recovery-option-list {
+.recovery-method-list {
   display: grid;
   gap: var(--space-2);
 }
 
-.recovery-option-list[hidden] {
+.recovery-method-list[hidden],
+.recovery-method-view[hidden] {
   display: none;
 }
 
 .recovery-option {
   display: grid;
-  gap: 2px;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: var(--space-3);
   width: 100%;
   padding: var(--space-3);
   border: 1px solid var(--border-color);
@@ -3123,6 +3143,25 @@ html[dir="ltr"] .switch.on::after {
   font-family: inherit;
   text-align: start;
   cursor: pointer;
+}
+
+.recovery-option:active {
+  transform: scale(0.99);
+}
+
+.recovery-option-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.recovery-option-text {
+  display: grid;
+  gap: 2px;
 }
 
 .recovery-option strong {
@@ -3136,8 +3175,17 @@ html[dir="ltr"] .switch.on::after {
   color: var(--text-secondary);
 }
 
+.recovery-option[aria-disabled="true"] {
+  opacity: 0.62;
+}
+
 .recovery-option.is-danger {
   border-color: color-mix(in srgb, var(--expense) 40%, var(--border-color));
+  color: var(--expense);
+}
+
+.recovery-option.is-danger .recovery-option-icon {
+  background: color-mix(in srgb, var(--expense) 14%, transparent);
   color: var(--expense);
 }
 
@@ -3145,7 +3193,7 @@ html[dir="ltr"] .switch.on::after {
   color: color-mix(in srgb, var(--expense) 78%, var(--text-secondary));
 }
 
-.recovery-code-entry {
+.recovery-method-view {
   display: grid;
   gap: var(--space-2);
 }
