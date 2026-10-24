@@ -94,6 +94,18 @@ test("undo banner drains for 3s then glides up out of the phone", () => {
   assert.match(blockAfter(".undo-progress span"), /border-radius/);
 });
 
+test("transaction sheet keeps save and cancel in a sticky top bar", () => {
+  const bar = blockAfter("\n.sheet-topbar {");
+  assert.match(bar, /position:\s*sticky/);
+  assert.match(bar, /top:\s*0;/);
+  assert.match(bar, /margin:\s*calc\(-1 \* var\(--space-3\)\) calc\(-1 \* var\(--space-5\)\)/);
+  assert.match(bar, /background:\s*var\(--bg-app\)/);
+  assert.match(bar, /border-top-left-radius/);
+  assert.match(blockAfter("\n.ios-sheet.has-sticky-actions {"), /scroll-padding-top:\s*\d+px/);
+  assert.match(blockAfter(".ios-sheet.has-sticky-actions .form-group"), /margin-bottom:\s*var\(--space-5\)/);
+  assert.match(blockAfter(".ios-sheet.is-stuck .sheet-topbar"), /box-shadow/);
+});
+
 test("design tokens define one spacing, radius, icon and control system", () => {
   for (const token of ["--space-1:", "--space-2:", "--space-3:", "--space-4:", "--space-5:", "--space-6:", "--radius-sm:", "--radius-md:", "--radius-lg:", "--icon-size-md:", "--control-height:"]) {
     assert.ok(css.includes(token), `missing token ${token}`);
