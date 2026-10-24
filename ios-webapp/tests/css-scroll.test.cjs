@@ -85,6 +85,15 @@ test("native amount entry removes the in-sheet keypad; undo and draft banners st
   assert.match(blockAfter(".undo-progress span"), /width:\s*100%/);
   assert.match(blockAfter(".draft-banner"), /display:\s*flex/);
 });
+test("undo banner drains for 3s then glides up out of the phone", () => {
+  assert.match(blockAfter(".undo-banner {"), /transition:[^;]*transform/);
+  const leaving = blockAfter(".undo-banner.leaving");
+  assert.match(leaving, /opacity:\s*0/);
+  assert.match(leaving, /transform:\s*translate\(-50%,\s*-\d+%\)/);
+  assert.match(leaving, /transition:[^;]*cubic-bezier/);
+  assert.match(blockAfter(".undo-progress span"), /border-radius/);
+});
+
 test("design tokens define one spacing, radius, icon and control system", () => {
   for (const token of ["--space-1:", "--space-2:", "--space-3:", "--space-4:", "--space-5:", "--space-6:", "--radius-sm:", "--radius-md:", "--radius-lg:", "--icon-size-md:", "--control-height:"]) {
     assert.ok(css.includes(token), `missing token ${token}`);
