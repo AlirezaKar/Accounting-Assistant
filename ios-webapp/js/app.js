@@ -707,6 +707,7 @@
       lblLockTitle.textContent = tr("lock_screen_title", lang);
       document.getElementById("lblLockSub").textContent = tr(biometricCredential ? "lock_screen_biometric_sub" : "lock_screen_sub", lang);
       document.getElementById("btnUnlockSubmit").textContent = tr("btn_unlock", lang);
+      syncRecoveryLabels(lang);
       const btnUnlockBiometric = document.getElementById("btnUnlockBiometric");
       if (btnUnlockBiometric) {
         btnUnlockBiometric.textContent = tr("biometric_unlock", lang);
@@ -2381,6 +2382,7 @@
     const scrollTop = container.scrollTop;
     const lang = getLang();
     const settings = Store.getSettings();
+    const recoveryCode = String(settings.app_recovery_code || "");
     const currentFont = settings.font_choice || "vazir_nazanin";
     const themeMode = getThemeMode();
     const resolvedTheme = getResolvedTheme();
@@ -2509,11 +2511,27 @@
         ${settings.app_pin
           ? `<div class="biometric-setting"><p class="card-desc">${tr("biometric_setting_desc", lang)}</p><button type="button" class="btn-secondary" id="btnBiometricToggle">${getBiometricCredential() ? tr("biometric_disable", lang) : tr("biometric_enable", lang)}</button></div>`
           : `<p class="biometric-help">${tr("biometric_requires_pin", lang)}</p>`}
+
+        <div class="setting-block recovery-setting">
+          <div class="setting-block-head">
+            <strong>${tr("security_recovery_title", lang)}</strong>
+            <small>${recoveryCode ? tr("security_recovery_set", lang) : tr("security_recovery_unset", lang)}</small>
+          </div>
+          <p class="color-studio-hint">${tr("security_recovery_desc", lang)}</p>
+          ${
+            settings.app_pin
+              ? `<div class="recovery-setting-actions">
+                  <button type="button" class="btn-secondary btn-compact" id="btnCreateRecovery">${recoveryCode ? tr("btn_regenerate_recovery", lang) : tr("btn_create_recovery", lang)}</button>
+                  ${recoveryCode ? `<button type="button" class="btn-secondary btn-compact btn-danger-outline" id="btnRemoveRecovery">${tr("btn_remove_recovery", lang)}</button>` : ""}
+                </div>`
+              : `<p class="biometric-help">${tr("security_recovery_requires_pin", lang)}</p>`
+          }
+        </div>
       </section>
 
       <section class="ios-card settings-card" aria-label="${tr("settings_group_about", lang)}">
         <div class="section-label">${tr("settings_group_about", lang)}</div>
-        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به بالای صفحه منتقل شدند و هنگام اسکرول همیشه در دسترس می‌مانند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form now keeps Save and Cancel pinned at the top while you scroll, with roomier spacing so every field stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
+        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.8</strong><ul><li>${lang === "fa" ? "کد بازیابی: از تنظیمات → امنیت یک کد یک‌بارمصرف بساز؛ اگر رمز عبور را فراموش کردی، از صفحه قفل با «رمز عبورم را فراموش کرده‌ام» می‌توانی با همان کد وارد شوی یا در آخرین حالت همه داده‌ها را پاک کنی." : "Recovery code: create a single-use code in Settings → Security. If you forget your passcode, the lock screen\u2019s \u201cI forgot my passcode\u201d flow lets you get back in with it \u2014 or, as a last resort, erase the data."}</li></ul></div><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به پایین صفحه چسبیدند و هنگام اسکرول همیشه در دسترس می‌مانند و در پایان فرم سر جای خودشان می‌ایستند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form keeps Save and Cancel pinned to the bottom while you scroll; they settle into place at the end of the form, and fields are roomier so everything stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
       </section>
     `;
 
@@ -2824,6 +2842,28 @@
         Store.updateSetting("app_biometric", null);
         showToast(tr("toast_saved", lang));
         applyAppearance();
+        renderSettings(container);
+      });
+    }
+
+    const btnCreateRecovery = document.getElementById("btnCreateRecovery");
+    if (btnCreateRecovery) {
+      btnCreateRecovery.addEventListener("click", () => {
+        const code = generateRecoveryCode();
+        Store.updateSetting("app_recovery_code", code);
+        Store.updateSetting("app_recovery_created_at", new Date().toISOString());
+        showRecoveryCodeDialog(code);
+        showToast(tr("recovery_toast_created", lang));
+        renderSettings(container);
+      });
+    }
+
+    const btnRemoveRecovery = document.getElementById("btnRemoveRecovery");
+    if (btnRemoveRecovery) {
+      btnRemoveRecovery.addEventListener("click", () => {
+        Store.updateSetting("app_recovery_code", "");
+        Store.updateSetting("app_recovery_created_at", "");
+        showToast(tr("recovery_toast_removed", lang));
         renderSettings(container);
       });
     }
@@ -3359,6 +3399,7 @@
     const backdrop = document.getElementById("txModalBackdrop");
     const sheet = document.getElementById("txModalSheet");
     backdrop.classList.add("open", "sms-dialog-open");
+    sheet.classList.remove("has-sticky-actions");
     sheet.innerHTML = `<div class="sheet-handle"></div>
       <div class="card-header"><h3 class="card-title">${lang === "fa" ? "ثبت سریع تراکنش از پیامک" : "Import transaction from SMS"}</h3><button type="button" class="icon-pill-btn" id="btnCloseSmsImport" aria-label="${lang === "fa" ? "بستن" : "Close"}">✕</button></div>
       <p class="words-preview">${lang === "fa" ? "متن کامل پیامک را جای‌گذاری کنید تا تراکنش و مانده کارت استخراج شود." : "Paste the complete bank SMS to extract the transaction and card balance."}</p>
@@ -3559,6 +3600,7 @@
     const modal = document.getElementById("txModalBackdrop");
     const sheet = document.getElementById("txModalSheet");
     modal.classList.add("open");
+    sheet.classList.remove("has-sticky-actions");
 
     sheet.innerHTML = `
       <div class="sheet-handle"></div>
@@ -3691,6 +3733,64 @@
   }
 
   // --- Slide-up Add/Edit Transaction Modal ---
+  const RECOVERY_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+  function normalizeRecoveryCode(value) {
+    return String(value || "")
+      .toUpperCase()
+      .replace(/[^0-9A-Z]/g, "");
+  }
+
+  function formatRecoveryCode(value) {
+    return normalizeRecoveryCode(value).replace(/(.{4})(?=.)/g, "$1-");
+  }
+
+  function generateRecoveryCode() {
+    const bytes = new Uint8Array(16);
+    if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+      window.crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    let out = "";
+    for (let i = 0; i < bytes.length; i += 1) out += RECOVERY_ALPHABET[bytes[i] % RECOVERY_ALPHABET.length];
+    return formatRecoveryCode(out);
+  }
+
+  function syncRecoveryLabels(lang) {
+    const setText = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+    setText("btnForgotPin", tr("lock_forgot_pin", lang));
+    setText("lblRecoveryOptionsTitle", tr("recovery_options_title", lang));
+    setText("lblRecoveryOptionCode", tr("recovery_option_code", lang));
+    setText("lblRecoveryOptionCodeHint", tr("recovery_option_code_hint", lang));
+    setText("lblRecoveryOptionErase", tr("recovery_option_erase", lang));
+    setText("lblRecoveryOptionEraseHint", tr("recovery_option_erase_hint", lang));
+    setText("btnRecoveryUnlock", tr("btn_recovery_unlock", lang));
+    setText("btnRecoveryBack", tr("btn_back", lang));
+    setText("recoveryCodeTitle", tr("recovery_modal_title", lang));
+    setText("recoveryCodeBody", tr("recovery_modal_body", lang));
+    setText("btnCopyRecovery", tr("recovery_copy", lang));
+    setText("btnCloseRecovery", tr("recovery_done", lang));
+    const input = document.getElementById("recoveryCodeInput");
+    if (input) input.placeholder = tr("recovery_code_placeholder", lang);
+  }
+
+  function showRecoveryCodeDialog(code) {
+    const overlay = document.getElementById("recoveryCodeOverlay");
+    const value = document.getElementById("recoveryCodeValue");
+    if (!overlay || !value) return;
+    value.textContent = code;
+    overlay.hidden = false;
+  }
+
+  function hideRecoveryCodeDialog() {
+    const overlay = document.getElementById("recoveryCodeOverlay");
+    if (overlay) overlay.hidden = true;
+  }
+
   function openTransactionModal(defaultType = "expense", editId = null, prefillAmount = null, prefillNotes = "") {
     const lang = getLang();
     const existing = editId ? Store.getTransaction(editId) : null;
@@ -3756,18 +3856,12 @@
     const initNotes = formData ? formData.notes || "" : existing ? existing.notes : prefillNotes || "";
 
     sheet.innerHTML = `
-      <div class="sheet-topbar">
-        <div class="sheet-handle"></div>
-        <div class="card-header" style="margin-bottom:12px;">
-          <h3 class="card-title" style="font-size:16px;">
-            ${existing ? tr("modal_edit_title", lang) : tr("modal_add_title", lang)}
-          </h3>
-          <button class="icon-pill-btn" id="btnCloseModal">✕</button>
-        </div>
-        <div class="quick-actions-row sheet-actions">
-          <button type="button" class="btn-primary" id="btnSubmitTx">${tr("btn_save", lang)}</button>
-          <button type="button" class="btn-secondary" id="btnCancelTx">${tr("btn_cancel", lang)}</button>
-        </div>
+      <div class="sheet-handle"></div>
+      <div class="card-header" style="margin-bottom:12px;">
+        <h3 class="card-title" style="font-size:16px;">
+          ${existing ? tr("modal_edit_title", lang) : tr("modal_add_title", lang)}
+        </h3>
+        <button class="icon-pill-btn" id="btnCloseModal">✕</button>
       </div>
 
       ${showDraftBanner ? `<div class="draft-banner" role="status"><span>${tr("draft_restored", lang)} · ${tr("draft_expires_in", lang)} ${formatNumber(draftMinutesLeft, lang)} ${tr("draft_minute_unit", lang)}</span><button type="button" class="draft-discard-btn" id="btnDiscardDraft">${tr("draft_discard", lang)}</button></div>` : ""}
@@ -3914,6 +4008,12 @@
         <textarea class="ios-textarea" id="fNotes" rows="2" placeholder="${tr("ph_notes", lang)}">${escapeHtml(initNotes)}</textarea>
       </div>
 
+      <div class="sheet-footer">
+        <div class="quick-actions-row sheet-actions">
+          <button type="button" class="btn-primary" id="btnSubmitTx">${tr("btn_save", lang)}</button>
+          <button type="button" class="btn-secondary" id="btnCancelTx">${tr("btn_cancel", lang)}</button>
+        </div>
+      </div>
     `;
 
     const parseModalAmount = () => {
@@ -4057,19 +4157,10 @@
   }
 
   // --- Initialization ---
-  function bindSheetStickyState() {
-    const sheet = document.getElementById("txModalSheet");
-    if (!sheet) return;
-    const sync = () => sheet.classList.toggle("is-stuck", sheet.scrollTop > 4);
-    sheet.addEventListener("scroll", sync, { passive: true });
-    sheet.addEventListener("touchmove", sync, { passive: true });
-  }
-
   function initApp() {
     initAppNavigation();
     installSwipeBack();
     bindTutorialControls();
-    bindSheetStickyState();
 
     document.getElementById("btnLangToggle").addEventListener("click", () => {
       const next = getLang() === "fa" ? "en" : "fa";
@@ -4148,12 +4239,14 @@
       lockOverlay?.classList.remove("locked");
       if (unlockInput) unlockInput.value = "";
       setBiometricStatus("");
+      if (typeof closeRecoveryPanel === "function") closeRecoveryPanel();
     }
 
     function lockApp() {
       if (Store.getSettings().app_pin && lockOverlay) {
         unlockInput.value = "";
         setBiometricStatus("");
+        if (typeof closeRecoveryPanel === "function") closeRecoveryPanel();
         lockOverlay.classList.add("locked");
         const focusTarget = getBiometricCredential() ? btnUnlockBiometric : unlockInput;
         setTimeout(() => focusTarget?.focus(), 80);
@@ -4203,6 +4296,132 @@
       unlockInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter") tryUnlock();
       });
+    }
+
+    // --- Forgot passcode / recovery code ---
+    const btnForgotPin = document.getElementById("btnForgotPin");
+    const lockRecoveryPanel = document.getElementById("lockRecoveryPanel");
+    const recoveryOptionsList = document.getElementById("recoveryOptionsList");
+    const recoveryCodeEntry = document.getElementById("recoveryCodeEntry");
+    const recoveryCodeInput = document.getElementById("recoveryCodeInput");
+    const recoveryCodeStatus = document.getElementById("recoveryCodeStatus");
+    const btnRecoveryUseCode = document.getElementById("btnRecoveryUseCode");
+    const btnRecoveryUnlock = document.getElementById("btnRecoveryUnlock");
+    const btnRecoveryBack = document.getElementById("btnRecoveryBack");
+    const btnRecoveryErase = document.getElementById("btnRecoveryErase");
+
+    function setRecoveryStatus(message) {
+      if (!recoveryCodeStatus) return;
+      recoveryCodeStatus.textContent = message || "";
+      recoveryCodeStatus.hidden = !message;
+    }
+
+    function closeRecoveryPanel() {
+      if (lockRecoveryPanel) lockRecoveryPanel.hidden = true;
+      if (recoveryOptionsList) recoveryOptionsList.hidden = false;
+      if (recoveryCodeEntry) recoveryCodeEntry.hidden = true;
+      if (recoveryCodeInput) recoveryCodeInput.value = "";
+      setRecoveryStatus("");
+    }
+
+    function openRecoveryPanel() {
+      if (!lockRecoveryPanel) return;
+      lockRecoveryPanel.hidden = false;
+      if (recoveryOptionsList) recoveryOptionsList.hidden = false;
+      if (recoveryCodeEntry) recoveryCodeEntry.hidden = true;
+      setRecoveryStatus("");
+    }
+
+    function tryRecoveryUnlock() {
+      const lang = getLang();
+      const saved = normalizeRecoveryCode(Store.getSettings().app_recovery_code);
+      const entered = normalizeRecoveryCode(recoveryCodeInput ? recoveryCodeInput.value : "");
+      if (!saved) {
+        setRecoveryStatus(tr("recovery_not_set_hint", lang));
+        return;
+      }
+      if (!entered || entered !== saved) {
+        setRecoveryStatus(tr("recovery_code_wrong", lang));
+        if (recoveryCodeInput) {
+          markFieldError(recoveryCodeInput);
+          recoveryCodeInput.select();
+        }
+        return;
+      }
+      // The code is single-use: after a successful recovery the stale passcode
+      // and the used code are cleared so the user can set a fresh pair.
+      Store.updateSetting("app_pin", "");
+      Store.updateSetting("app_biometric", null);
+      Store.updateSetting("app_recovery_code", "");
+      Store.updateSetting("app_recovery_created_at", "");
+      Store.flush().catch(() => {});
+      closeRecoveryPanel();
+      finishUnlock();
+      showToast(tr("recovery_success_toast", lang));
+      applyAppearance();
+    }
+
+    function eraseEverythingFromLock() {
+      const lang = getLang();
+      if (!window.confirm(tr("recovery_erase_confirm", lang))) return;
+      if (!window.confirm(tr("recovery_erase_second_confirm", lang))) return;
+      Store.eraseEverything();
+      closeRecoveryPanel();
+      showToast(tr("recovery_erase_toast", lang));
+      window.location.reload();
+    }
+
+    if (btnForgotPin) {
+      btnForgotPin.addEventListener("click", () => {
+        if (lockRecoveryPanel && !lockRecoveryPanel.hidden) {
+          closeRecoveryPanel();
+        } else {
+          openRecoveryPanel();
+        }
+      });
+    }
+    if (btnRecoveryUseCode) {
+      btnRecoveryUseCode.addEventListener("click", () => {
+        if (!normalizeRecoveryCode(Store.getSettings().app_recovery_code)) {
+          setRecoveryStatus(tr("recovery_not_set_hint", getLang()));
+          return;
+        }
+        if (recoveryOptionsList) recoveryOptionsList.hidden = true;
+        if (recoveryCodeEntry) recoveryCodeEntry.hidden = false;
+        setRecoveryStatus("");
+        setTimeout(() => recoveryCodeInput?.focus(), 40);
+      });
+    }
+    if (btnRecoveryUnlock) {
+      btnRecoveryUnlock.addEventListener("click", tryRecoveryUnlock);
+    }
+    if (recoveryCodeInput) {
+      recoveryCodeInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") tryRecoveryUnlock();
+      });
+    }
+    if (btnRecoveryBack) {
+      btnRecoveryBack.addEventListener("click", closeRecoveryPanel);
+    }
+    if (btnRecoveryErase) {
+      btnRecoveryErase.addEventListener("click", eraseEverythingFromLock);
+    }
+
+    const btnCopyRecovery = document.getElementById("btnCopyRecovery");
+    if (btnCopyRecovery) {
+      btnCopyRecovery.addEventListener("click", async () => {
+        const value = document.getElementById("recoveryCodeValue");
+        try {
+          await navigator.clipboard.writeText(value ? value.textContent : "");
+          showToast(tr("recovery_copied", getLang()));
+        } catch (_) {
+          showToast(tr("recovery_copy_failed", getLang()));
+        }
+      });
+    }
+    const btnCloseRecovery = document.getElementById("btnCloseRecovery");
+    if (btnCloseRecovery) {
+      btnCloseRecovery.addEventListener("click", hideRecoveryCodeDialog);
     }
 
     if (Store.getSettings().app_pin) {

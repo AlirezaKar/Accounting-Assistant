@@ -2733,51 +2733,31 @@ html[dir="ltr"] .switch.on::after {
   margin: 0 auto var(--space-4);
 }
 
-/* Transaction sheet: Save / Cancel ride along at the top of the sheet while
-   the form scrolls underneath, so they stay one tap away at every position. */
-.sheet-topbar {
+/* Transaction sheet: Save / Cancel ride along at the bottom of the sheet while
+   the form scrolls above them, then settle into place at the end of the form. */
+.sheet-footer {
   position: sticky;
-  top: 0;
+  bottom: 0;
   z-index: 6;
-  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-5)) 0;
-  padding: var(--space-3) var(--space-5) var(--space-3);
+  margin: var(--space-4) calc(-1 * var(--space-5)) 0;
+  padding: var(--space-3) var(--space-5) calc(var(--space-3) + env(safe-area-inset-bottom, 10px));
   background: var(--bg-app);
-  border-top-left-radius: var(--radius-xl);
-  border-top-right-radius: var(--radius-xl);
-  box-shadow: 0 0 0 rgba(0, 0, 0, 0);
-  transition: box-shadow 0.18s ease;
+  box-shadow: 0 -16px 20px -18px rgba(0, 0, 0, 0.55);
 }
 
-/* Once the form starts scrolling under the bar, lift it with a soft shadow. */
-.ios-sheet.is-stuck .sheet-topbar {
-  box-shadow: 0 14px 18px -16px rgba(0, 0, 0, 0.6);
-}
-
-.sheet-topbar .sheet-handle {
-  margin-bottom: var(--space-2);
-}
-
-.sheet-topbar .card-header {
-  margin-bottom: var(--space-2);
-}
-
-.sheet-topbar .quick-actions-row {
+.sheet-footer .quick-actions-row {
   margin-top: 0;
 }
 
-.sheet-topbar .quick-actions-row > button {
-  min-height: 44px;
+.sheet-footer .quick-actions-row > button {
+  min-height: var(--control-height);
 }
 
-/* Keep focused fields clear of the sticky bar and leave breathing room above
-   the home indicator for the last field of the form. */
+/* The sticky bar owns the bottom edge of the sheet (including the home-indicator
+   safe area), so the sheet itself stops padding down there. */
 .ios-sheet.has-sticky-actions {
-  scroll-padding-top: 148px;
-  scroll-padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 10px));
-}
-
-.ios-sheet.has-sticky-actions > *:last-child {
-  margin-bottom: var(--space-4);
+  padding-bottom: 0;
+  scroll-padding-bottom: calc(var(--control-height) + var(--space-6) + env(safe-area-inset-bottom, 10px));
 }
 
 /* A touch more air between fields so every box stays readable and tappable. */
@@ -3083,6 +3063,178 @@ html[dir="ltr"] .switch.on::after {
   padding: var(--space-6) var(--space-5);
   text-align: center;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+/* "Forgot passcode" and the recovery options on the lock screen */
+.lock-forgot-btn {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  padding: var(--space-2);
+}
+
+.lock-recovery {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-color);
+  text-align: start;
+}
+
+.lock-recovery[hidden],
+.recovery-code-entry[hidden] {
+  display: none;
+}
+
+.lock-recovery-title {
+  margin: 0 0 var(--space-3);
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.recovery-option-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.recovery-option-list[hidden] {
+  display: none;
+}
+
+.recovery-option {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-card-elevated);
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.recovery-option strong {
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.recovery-option small {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.recovery-option.is-danger {
+  border-color: color-mix(in srgb, var(--expense) 40%, var(--border-color));
+  color: var(--expense);
+}
+
+.recovery-option.is-danger small {
+  color: color-mix(in srgb, var(--expense) 78%, var(--text-secondary));
+}
+
+.recovery-code-entry {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.recovery-code-input {
+  text-align: center;
+  letter-spacing: 2px;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+/* One-time recovery code reveal */
+.recovery-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 320;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--scrim);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.recovery-backdrop[hidden] {
+  display: none;
+}
+
+.recovery-card {
+  width: 100%;
+  max-width: 360px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  padding: var(--space-6) var(--space-5);
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  animation: recoveryCardIn 0.22s cubic-bezier(0.22, 0.9, 0.28, 1.06);
+}
+
+@keyframes recoveryCardIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.recovery-badge {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto var(--space-3);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.recovery-card h2 {
+  margin: 0 0 var(--space-2);
+  font-size: 17px;
+}
+
+.recovery-card p {
+  margin: 0 0 var(--space-4);
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+
+.recovery-code-value {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3);
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-card-elevated);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  word-break: break-all;
+}
+
+.recovery-card-actions {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.recovery-setting-actions {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
 }
 
 .biometric-setting {

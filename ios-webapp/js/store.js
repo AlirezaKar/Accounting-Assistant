@@ -330,6 +330,8 @@ window.AppStore = (() => {
         ui_background: "auto",
         ui_background_color: "",
         app_biometric: null,
+        app_recovery_code: "",
+        app_recovery_created_at: "",
         last_rate_update: "",
         onboarding_done: false
       },
@@ -392,6 +394,8 @@ window.AppStore = (() => {
                 ui_background: "auto",
                 ui_background_color: "",
                 app_biometric: null,
+                app_recovery_code: "",
+                app_recovery_created_at: "",
                 last_rate_update: "",
                 onboarding_done: false
               },
@@ -904,6 +908,14 @@ window.AppStore = (() => {
     saveState();
   }
 
+  // Last-resort wipe: deletes the encrypted vault from this device. Used from
+  // the lock screen when both the passcode and the recovery code are lost.
+  function eraseEverything() {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch (_) {}
+  }
+
   function getSummary() {
     const txs = state.transactions;
     let total_income = 0;
@@ -1092,6 +1104,7 @@ window.AppStore = (() => {
     loadSampleData,
     resetDemoData: loadSampleData,
     clearAllData,
+    eraseEverything,
     getSummary,
     exportJsonBackup,
     importJsonBackup,

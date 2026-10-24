@@ -94,16 +94,34 @@ test("undo banner drains for 3s then glides up out of the phone", () => {
   assert.match(blockAfter(".undo-progress span"), /border-radius/);
 });
 
-test("transaction sheet keeps save and cancel in a sticky top bar", () => {
-  const bar = blockAfter("\n.sheet-topbar {");
+test("transaction sheet keeps save and cancel in a sticky bottom bar", () => {
+  const bar = blockAfter("\n.sheet-footer {");
   assert.match(bar, /position:\s*sticky/);
-  assert.match(bar, /top:\s*0;/);
-  assert.match(bar, /margin:\s*calc\(-1 \* var\(--space-3\)\) calc\(-1 \* var\(--space-5\)\)/);
+  assert.match(bar, /bottom:\s*0;/);
+  assert.match(bar, /margin:[^;]*calc\(-1 \* var\(--space-5\)\)/);
   assert.match(bar, /background:\s*var\(--bg-app\)/);
-  assert.match(bar, /border-top-left-radius/);
-  assert.match(blockAfter("\n.ios-sheet.has-sticky-actions {"), /scroll-padding-top:\s*\d+px/);
+  assert.match(bar, /env\(safe-area-inset-bottom/);
+  assert.doesNotMatch(css, /\.sheet-topbar/);
+  const sheet = blockAfter("\n.ios-sheet.has-sticky-actions {");
+  assert.match(sheet, /padding-bottom:\s*0/);
+  assert.match(sheet, /scroll-padding-bottom:/);
   assert.match(blockAfter(".ios-sheet.has-sticky-actions .form-group"), /margin-bottom:\s*var\(--space-5\)/);
-  assert.match(blockAfter(".ios-sheet.is-stuck .sheet-topbar"), /box-shadow/);
+});
+
+test("lock screen offers a recovery code path", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.match(html, /id="btnForgotPin"/);
+  assert.match(html, /id="lockRecoveryPanel"/);
+  assert.match(html, /id="recoveryCodeInput"/);
+  assert.match(html, /id="btnRecoveryErase"/);
+  assert.match(html, /id="recoveryCodeOverlay"/);
+  assert.match(app, /function generateRecoveryCode/);
+  assert.match(app, /function normalizeRecoveryCode/);
+  assert.match(app, /app_recovery_code/);
+  assert.match(css, /\.lock-forgot-btn/);
+  assert.match(css, /\.recovery-option/);
+  assert.match(css, /\.recovery-code-value/);
 });
 
 test("design tokens define one spacing, radius, icon and control system", () => {
