@@ -2927,7 +2927,16 @@ html[dir="ltr"] .switch.on::after {
   box-shadow: var(--shadow-card);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity 0.24s ease, transform 0.34s cubic-bezier(0.22, 0.9, 0.28, 1.06);
+  will-change: opacity, transform;
+}
+
+/* Exit: the card lifts up and fades out past the top edge of the phone. */
+.undo-banner.leaving {
+  opacity: 0;
+  transform: translate(-50%, -170%) scale(0.96);
+  pointer-events: none;
+  transition: opacity 0.34s ease, transform 0.46s cubic-bezier(0.5, 0, 0.75, 0.35);
 }
 
 .undo-banner[hidden] {
@@ -2986,8 +2995,13 @@ html[dir="ltr"] .switch.on::after {
   display: block;
   width: 100%;
   height: 100%;
+  border-radius: 0 999px 999px 0;
   background: currentColor;
   opacity: 0.92;
+}
+
+.undo-banner.leaving .undo-progress span {
+  border-radius: 999px;
 }
 
 /* Fullscreen PIN Lock Overlay */
