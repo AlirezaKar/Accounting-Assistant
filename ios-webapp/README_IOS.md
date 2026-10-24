@@ -15,6 +15,7 @@ A standalone **iOS Progressive Web App (PWA)** designed specifically for **iPhon
 - **Currency → Toman Converter**: One amount and selected currency, API-only refresh, and numeric/words output. No manual rates or record-as-transaction action.
 - **Jalali Date Picker**: Day calendar → all 12 months → six-year grid, with arrows and Today.
 - **Settings Customization**: Home section/budget configuration lives in More → Settings, not on the Home page.
+- **Organized More hub & Settings**: More groups its tools into *Tools*, *Data & settings* and *About* cards with line icons, and Settings is sorted into labelled cards (Appearance, Typography, Home layout, App behavior, Security, About) with compact segmented controls, a radio list for typography and tidy in-card actions.
 - **Custom Color Palette**: More → Settings → Appearance offers the preset palettes plus a **Custom (color code)** option with a circular color-wheel picker (hue/saturation by touch, lightness slider), live **HEX / RGB color-code entry** (`#27765b`, `27f`, `rgb(39, 118, 91)`), and quick-color chips. The picked color drives the accent family and tints the app surfaces; the custom background field accepts color codes too.
 - **Encrypted Offline Storage**: AES-256-GCM app state in localStorage, with a non-extractable device key in IndexedDB. Password-protected JSON backups transfer to/from Windows; legacy plaintext imports remain supported. See [security and recovery notes](../README.md#-storage-migration--recovery).
 

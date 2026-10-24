@@ -24,8 +24,25 @@ async function main(){
  d.querySelector('[data-tab="goals"]').click();assert(d.getElementById('btnCreateNewGoal'));
  // More hub links to the seven sub-pages; Terms explains storage/backups; customization lives under Settings.
  d.querySelector('[data-tab="more"]').click();assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,7);
+ // More hub is grouped into Tools / Data & settings / About cards, each row with an icon.
+ const moreGroups=[...d.querySelectorAll('#iosContent .settings-group')];assert.equal(moreGroups.length,3);
+ assert.deepEqual(moreGroups.map(g=>g.querySelectorAll('[data-go-tab]').length),[4,2,1]);
+ assert(moreGroups.every(g=>g.querySelector('.section-label').textContent.trim().length>0));
+ assert(d.querySelectorAll('#iosContent .setting-row .setting-icon svg').length===7);
+ assert(d.querySelector('#iosContent .privacy-note'));assert(!d.querySelector('#iosContent .more-note-card'));
  d.querySelector('#iosContent [data-go-tab="terms"]').click();const termsText=d.getElementById('iosContent').textContent;assert(termsText.includes('AES-256-GCM'));assert(termsText.includes('PBKDF2-SHA256'));assert(termsText.includes('Nobitex'));
- const termsBack=d.querySelector('#iosContent [data-go-tab="more"]');const termsBackDone=new Promise(resolve=>{const timer=setTimeout(resolve,80);w.addEventListener('popstate',()=>{clearTimeout(timer);resolve();},{once:true});});termsBack.click();await termsBackDone;d.querySelector('#iosContent [data-go-tab="settings"]').click();assert(d.getElementById('btnCustomizeDash'));const draftTtl=d.getElementById('draftTtlSelect');assert(draftTtl);assert.equal(draftTtl.value,'5');draftTtl.value='10';draftTtl.dispatchEvent(new w.Event('change'));assert.equal(w.AppStore.getSettings().draft_ttl_minutes,10);draftTtl.value='5';draftTtl.dispatchEvent(new w.Event('change'));assert.equal(w.AppStore.getSettings().draft_ttl_minutes,5);
+ const termsBack=d.querySelector('#iosContent [data-go-tab="more"]');const termsBackDone=new Promise(resolve=>{const timer=setTimeout(resolve,80);w.addEventListener('popstate',()=>{clearTimeout(timer);resolve();},{once:true});});termsBack.click();await termsBackDone;d.querySelector('#iosContent [data-go-tab="settings"]').click();assert(d.getElementById('btnCustomizeDash'));
+ // Settings is sorted into labelled cards: appearance, typography, home, behavior, security, about.
+ const settingCards=[...d.querySelectorAll('#iosContent .settings-card')];
+ assert.equal(settingCards.length,6);
+ assert(settingCards.every(c=>c.querySelector('.section-label')));
+ // Typography is a radio list (long labels no longer squeezed into 3 pills).
+ const fontRows=[...d.querySelectorAll('#iosContent [data-font-choice]')];
+ assert.equal(fontRows.length,3);assert.equal(fontRows[0].getAttribute('role'),'radio');
+ assert.equal(d.querySelector('#iosContent [data-font-choice][aria-checked="true"]').getAttribute('data-font-choice'),'vazir_nazanin');
+ fontRows[2].click();assert.equal(w.AppStore.getSettings().font_choice,'vazir');
+ d.querySelector('#iosContent [data-font-choice="vazir_nazanin"]').click();assert.equal(w.AppStore.getSettings().font_choice,'vazir_nazanin');
+ const draftTtl=d.getElementById('draftTtlSelect');assert(draftTtl);assert.equal(draftTtl.value,'5');draftTtl.value='10';draftTtl.dispatchEvent(new w.Event('change'));assert.equal(w.AppStore.getSettings().draft_ttl_minutes,10);draftTtl.value='5';draftTtl.dispatchEvent(new w.Event('change'));assert.equal(w.AppStore.getSettings().draft_ttl_minutes,5);
  const cssVar=name=>d.documentElement.style.getPropertyValue(name).trim();assert.equal(w.AppStore.getSettings().ui_palette,'classic');assert.equal(w.AppStore.getSettings().ui_background,'auto');assert.equal(d.documentElement.dataset.uiPalette,'classic');assert.equal(cssVar('--accent'),'#27765b');assert.equal(cssVar('--bg-app'),'#f7f6f2');
  const content=d.getElementById('iosContent'),settingsHead=d.querySelector('#iosContent .page-head');content.scrollTop=120;d.querySelector('[data-theme-mode="dark"]').click();assert.equal(w.AppStore.getSettings().theme,'dark');assert.equal(d.documentElement.getAttribute('data-theme'),'dark');assert.equal(cssVar('--accent'),'#7bc6a1');assert.equal(cssVar('--bg-app'),'#101715');assert.strictEqual(d.querySelector('#iosContent .page-head'),settingsHead);assert.equal(content.scrollTop,120);
  d.querySelector('[data-ui-palette="ocean"]').click();assert.equal(w.AppStore.getSettings().ui_palette,'ocean');assert.equal(cssVar('--accent'),'#8ec5ea');assert.equal(cssVar('--bg-app'),'#0d151d');
