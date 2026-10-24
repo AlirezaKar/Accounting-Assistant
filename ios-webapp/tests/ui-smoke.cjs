@@ -132,17 +132,24 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('btnRecoveryUnlock').click();
  await w.AppStore.flush();
  assert(!d.getElementById('lockOverlay').classList.contains('locked'),'a valid recovery code should unlock the app');
- assert.equal(w.AppStore.getSettings().app_pin,'');
- assert.equal(w.AppStore.getSettings().app_recovery_code,'');
+ // Recovering only opens the app for this session: the passcode, biometrics
+ // and the recovery code itself must all survive, so the lock still works.
+ assert.equal(w.AppStore.getSettings().app_pin,'1357');
+ assert.equal(w.AppStore.getSettings().app_recovery_code,recoveryCode);
+ assert(w.AppStore.getSettings().app_recovery_used_at,'recovery use should be remembered for the regenerate nudge');
  assert.equal(recoveryWindow.hidden,true);
- // Methods that are not usable yet say so instead of failing silently.
- d.getElementById('pinSetupInput').value='4321';d.getElementById('btnSavePin').click();await new Promise(r=>setTimeout(r,0));
+ d.getElementById('btnLockNow').click();
+ assert(d.getElementById('lockOverlay').classList.contains('locked'),'the passcode must still lock the app afterwards');
+ d.getElementById('unlockPinInput').value='1357';d.getElementById('btnUnlockSubmit').click();
+ assert(!d.getElementById('lockOverlay').classList.contains('locked'));
+ // Turning the code off makes the recovery method unavailable instead of failing silently.
+ d.getElementById('btnRemoveRecovery').click();assert.equal(w.AppStore.getSettings().app_recovery_code,'');
  d.getElementById('btnLockNow').click();d.getElementById('btnForgotPin').click();
  d.querySelector('#recoveryMethodList [data-recovery-method="code"]').click();
  assert.equal(d.getElementById('recoveryMethodList').hidden,false,'no code set: stay on the method list');
  assert(d.getElementById('recoveryOptionsOverlay').hidden===false);
  d.getElementById('btnCloseRecoveryOptions').click();assert.equal(recoveryWindow.hidden,true);
- d.getElementById('unlockPinInput').value='4321';d.getElementById('btnUnlockSubmit').click();
+ d.getElementById('unlockPinInput').value='1357';d.getElementById('btnUnlockSubmit').click();
 
  // Bank cards live under More -> Cards.
  d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="cards"]').click();assert(d.getElementById('btnAddBankCard'));
