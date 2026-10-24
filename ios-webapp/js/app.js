@@ -2513,7 +2513,7 @@
 
       <section class="ios-card settings-card" aria-label="${tr("settings_group_about", lang)}">
         <div class="section-label">${tr("settings_group_about", lang)}</div>
-        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
+        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به بالای صفحه منتقل شدند و هنگام اسکرول همیشه در دسترس می‌مانند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form now keeps Save and Cancel pinned at the top while you scroll, with roomier spacing so every field stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
       </section>
     `;
 
@@ -3707,10 +3707,13 @@
     if (!suppressTxDraftCapture) captureTxDraftFromForm();
     window.JalaliPicker.close();
     document.getElementById("txModalBackdrop").classList.remove("open", "sms-dialog-open");
+    const sheet = document.getElementById("txModalSheet");
+    if (sheet) sheet.classList.remove("has-sticky-actions", "is-stuck");
   }
 
   function renderModalForm(existing, prefillAmount, prefillNotes, lang, formData = null) {
     const sheet = document.getElementById("txModalSheet");
+    sheet.classList.add("has-sticky-actions");
     const txType = modalState.tx_type;
     const relevantCats = CATEGORIES.filter((c) => c.type === txType);
     const validDraft = !existing ? getValidTxDraft() : null;
@@ -3753,12 +3756,18 @@
     const initNotes = formData ? formData.notes || "" : existing ? existing.notes : prefillNotes || "";
 
     sheet.innerHTML = `
-      <div class="sheet-handle"></div>
-      <div class="card-header" style="margin-bottom:12px;">
-        <h3 class="card-title" style="font-size:16px;">
-          ${existing ? tr("modal_edit_title", lang) : tr("modal_add_title", lang)}
-        </h3>
-        <button class="icon-pill-btn" id="btnCloseModal">✕</button>
+      <div class="sheet-topbar">
+        <div class="sheet-handle"></div>
+        <div class="card-header" style="margin-bottom:12px;">
+          <h3 class="card-title" style="font-size:16px;">
+            ${existing ? tr("modal_edit_title", lang) : tr("modal_add_title", lang)}
+          </h3>
+          <button class="icon-pill-btn" id="btnCloseModal">✕</button>
+        </div>
+        <div class="quick-actions-row sheet-actions">
+          <button type="button" class="btn-primary" id="btnSubmitTx">${tr("btn_save", lang)}</button>
+          <button type="button" class="btn-secondary" id="btnCancelTx">${tr("btn_cancel", lang)}</button>
+        </div>
       </div>
 
       ${showDraftBanner ? `<div class="draft-banner" role="status"><span>${tr("draft_restored", lang)} · ${tr("draft_expires_in", lang)} ${formatNumber(draftMinutesLeft, lang)} ${tr("draft_minute_unit", lang)}</span><button type="button" class="draft-discard-btn" id="btnDiscardDraft">${tr("draft_discard", lang)}</button></div>` : ""}
@@ -3905,10 +3914,6 @@
         <textarea class="ios-textarea" id="fNotes" rows="2" placeholder="${tr("ph_notes", lang)}">${escapeHtml(initNotes)}</textarea>
       </div>
 
-      <div class="quick-actions-row" style="margin-bottom:0;">
-        <button type="button" class="btn-primary" id="btnSubmitTx">${tr("btn_save", lang)}</button>
-        <button type="button" class="btn-secondary" id="btnCancelTx">${tr("btn_cancel", lang)}</button>
-      </div>
     `;
 
     const parseModalAmount = () => {
@@ -4052,10 +4057,19 @@
   }
 
   // --- Initialization ---
+  function bindSheetStickyState() {
+    const sheet = document.getElementById("txModalSheet");
+    if (!sheet) return;
+    const sync = () => sheet.classList.toggle("is-stuck", sheet.scrollTop > 4);
+    sheet.addEventListener("scroll", sync, { passive: true });
+    sheet.addEventListener("touchmove", sync, { passive: true });
+  }
+
   function initApp() {
     initAppNavigation();
     installSwipeBack();
     bindTutorialControls();
+    bindSheetStickyState();
 
     document.getElementById("btnLangToggle").addEventListener("click", () => {
       const next = getLang() === "fa" ? "en" : "fa";

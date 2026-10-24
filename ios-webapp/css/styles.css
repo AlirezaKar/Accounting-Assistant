@@ -2733,6 +2733,58 @@ html[dir="ltr"] .switch.on::after {
   margin: 0 auto var(--space-4);
 }
 
+/* Transaction sheet: Save / Cancel ride along at the top of the sheet while
+   the form scrolls underneath, so they stay one tap away at every position. */
+.sheet-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-5)) 0;
+  padding: var(--space-3) var(--space-5) var(--space-3);
+  background: var(--bg-app);
+  border-top-left-radius: var(--radius-xl);
+  border-top-right-radius: var(--radius-xl);
+  box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  transition: box-shadow 0.18s ease;
+}
+
+/* Once the form starts scrolling under the bar, lift it with a soft shadow. */
+.ios-sheet.is-stuck .sheet-topbar {
+  box-shadow: 0 14px 18px -16px rgba(0, 0, 0, 0.6);
+}
+
+.sheet-topbar .sheet-handle {
+  margin-bottom: var(--space-2);
+}
+
+.sheet-topbar .card-header {
+  margin-bottom: var(--space-2);
+}
+
+.sheet-topbar .quick-actions-row {
+  margin-top: 0;
+}
+
+.sheet-topbar .quick-actions-row > button {
+  min-height: 44px;
+}
+
+/* Keep focused fields clear of the sticky bar and leave breathing room above
+   the home indicator for the last field of the form. */
+.ios-sheet.has-sticky-actions {
+  scroll-padding-top: 148px;
+  scroll-padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 10px));
+}
+
+.ios-sheet.has-sticky-actions > *:last-child {
+  margin-bottom: var(--space-4);
+}
+
+/* A touch more air between fields so every box stays readable and tappable. */
+.ios-sheet.has-sticky-actions .form-group {
+  margin-bottom: var(--space-5);
+}
+
 .form-group {
   margin-bottom: var(--space-4);
 }
