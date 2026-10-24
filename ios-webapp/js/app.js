@@ -2306,49 +2306,49 @@
     const hsl = hexToHsl(color);
     const presets = COLOR_PRESETS.map((hex) => `<button type="button" class="color-preset${hex === color ? " active" : ""}" data-color-preset="${hex}" style="--preset-color:${hex}" aria-label="${tr("theme_color_preset_label", lang)} ${hex}"></button>`).join("");
     return `
-        <div class="theme-control-block color-studio" data-color-studio="${key}" data-active="${key === "accent" && isCustomPalette()}">
-          <div class="theme-control-head">
-            <strong>${tr("theme_custom_picker_title", lang)}</strong>
-            <small>${tr("theme_custom_picker_sub", lang)}</small>
+      <div class="color-studio" data-color-studio="${key}" data-active="${key === "accent" && isCustomPalette()}">
+        <div class="color-studio-head">
+          <strong>${tr("theme_custom_color_title", lang)}</strong>
+          <small>${tr("theme_custom_color_sub", lang)}</small>
+        </div>
+        <div class="color-picker">
+          <div class="color-wheel-wrap">
+            <canvas class="color-wheel" id="${key}Wheel" width="200" height="200" role="img" aria-label="${tr("theme_custom_picker_title", lang)}"></canvas>
+            <span class="color-wheel-knob" id="${key}WheelKnob" aria-hidden="true"></span>
           </div>
-          <div class="color-picker">
-            <div class="color-wheel-wrap">
-              <canvas class="color-wheel" id="${key}Wheel" width="200" height="200" role="img" aria-label="${tr("theme_custom_picker_title", lang)}"></canvas>
-              <span class="color-wheel-knob" id="${key}WheelKnob" aria-hidden="true"></span>
-            </div>
-            <div class="color-picker-fields">
-              <label class="color-hex-field" for="${key}Hex">
-                <span class="color-hex-label">${tr("theme_color_code", lang)}</span>
-                <span class="color-hex-line">
-                  <span class="color-hex-chip" id="${key}WheelCore" aria-hidden="true"></span>
-                  <input
-                    class="ios-input color-hex-input"
-                    id="${key}Hex"
-                    type="text"
-                    dir="ltr"
-                    inputmode="text"
-                    spellcheck="false"
-                    autocomplete="off"
-                    maxlength="19"
-                    placeholder="${tr("theme_color_code_placeholder", lang)}"
-                    aria-label="${tr("theme_color_code", lang)}"
-                    value="${color}"
-                  />
-                </span>
-              </label>
-              <div class="color-lightness-row">
-                <span class="color-lightness-label">${tr("theme_lightness", lang)}</span>
-                <input class="color-lightness-input" id="${key}Lightness" type="range" min="5" max="95" step="1" value="${Math.round(hsl.l * 100)}" aria-label="${tr("theme_lightness", lang)}" />
-              </div>
-              <p class="color-hex-error" id="${key}HexError" role="alert" hidden>${tr("theme_color_invalid", lang)}</p>
-              <div class="custom-color-actions">
-                <input class="color-input color-input-round" type="color" id="${nativeId}" value="${color}" aria-label="${tr("theme_accent_custom", lang)}" />
-                <button type="button" class="btn-secondary btn-compact" id="${resetId}" ${hasCustom ? "" : "disabled"}>${resetLabel}</button>
-              </div>
-            </div>
+          <div class="color-picker-fields">
+            <label class="color-hex-field" for="${key}Hex">
+              <span class="color-hex-label">${tr("theme_color_code", lang)}</span>
+              <span class="color-hex-line">
+                <span class="color-hex-chip" id="${key}WheelCore" aria-hidden="true"></span>
+                <input
+                  class="ios-input color-hex-input"
+                  id="${key}Hex"
+                  type="text"
+                  dir="ltr"
+                  inputmode="text"
+                  spellcheck="false"
+                  autocomplete="off"
+                  maxlength="19"
+                  placeholder="${tr("theme_color_code_placeholder", lang)}"
+                  aria-label="${tr("theme_color_code", lang)}"
+                  value="${color}"
+                />
+              </span>
+            </label>
+            <label class="color-lightness-row" for="${key}Lightness">
+              <span class="color-lightness-label">${tr("theme_lightness", lang)}</span>
+              <input class="color-lightness-input" id="${key}Lightness" type="range" min="5" max="95" step="1" value="${Math.round(hsl.l * 100)}" aria-label="${tr("theme_lightness", lang)}" />
+            </label>
+            <p class="color-hex-error" id="${key}HexError" role="alert" hidden>${tr("theme_color_invalid", lang)}</p>
           </div>
-          <div class="color-preset-row" role="group" aria-label="${tr("theme_color_presets", lang)}">${presets}</div>
-        </div>`;
+        </div>
+        <div class="color-preset-row" role="group" aria-label="${tr("theme_color_presets", lang)}">${presets}</div>
+        <div class="color-studio-actions">
+          <button type="button" class="btn-ghost btn-compact" id="${resetId}" ${hasCustom ? "" : "disabled"}>${resetLabel}</button>
+          <input class="color-input color-input-round" type="color" id="${nativeId}" value="${color}" aria-label="${tr("theme_accent_custom", lang)}" />
+        </div>
+      </div>`;
   }
 
   function renderSettings(container) {
@@ -2384,43 +2384,42 @@
     container.innerHTML = `
       ${pageHeadHtml({ title: tr("page_settings_title", lang), sub: tr("page_settings_sub", lang), backTo: "more", lang })}
 
-      <div class="ios-card">
+      <section class="ios-card settings-card" aria-label="${tr("appearance_title", lang)}">
         <div class="section-label">${tr("appearance_title", lang)}</div>
-        <div class="theme-control-block">
-          <div class="theme-control-head"><strong>${tr("theme_mode_title", lang)}</strong><small>${tr("dark_theme_sub", lang)}</small></div>
-          <div class="filter-pills theme-mode-pills" role="group" aria-label="${tr("theme_mode_title", lang)}">
-            <button type="button" class="pill-btn ${themeMode === "light" ? "active" : ""}" data-theme-mode="light" aria-pressed="${themeMode === "light"}">${tr("theme_light", lang)}</button>
-            <button type="button" class="pill-btn ${themeMode === "dark" ? "active" : ""}" data-theme-mode="dark" aria-pressed="${themeMode === "dark"}">${tr("theme_dark", lang)}</button>
-            <button type="button" class="pill-btn ${themeMode === "system" ? "active" : ""}" data-theme-mode="system" aria-pressed="${themeMode === "system"}">${tr("theme_system", lang)}</button>
+
+        <div class="setting-block">
+          <div class="setting-block-head"><strong>${tr("theme_mode_title", lang)}</strong><small>${tr("dark_theme_sub", lang)}</small></div>
+          <div class="segmented" role="group" aria-label="${tr("theme_mode_title", lang)}">
+            <button type="button" class="segmented-btn ${themeMode === "light" ? "active" : ""}" data-theme-mode="light" aria-pressed="${themeMode === "light"}">${tr("theme_light", lang)}</button>
+            <button type="button" class="segmented-btn ${themeMode === "dark" ? "active" : ""}" data-theme-mode="dark" aria-pressed="${themeMode === "dark"}">${tr("theme_dark", lang)}</button>
+            <button type="button" class="segmented-btn ${themeMode === "system" ? "active" : ""}" data-theme-mode="system" aria-pressed="${themeMode === "system"}">${tr("theme_system", lang)}</button>
           </div>
         </div>
 
-        <div class="theme-control-block">
-          <div class="theme-control-head"><strong>${tr("theme_palette_title", lang)}</strong><small>${tr("theme_palette_sub", lang)}</small></div>
+        <div class="setting-block">
+          <div class="setting-block-head"><strong>${tr("theme_accent_section_title", lang)}</strong><small>${tr("theme_accent_section_sub", lang)}</small></div>
           <div class="theme-swatch-grid">${paletteOptionsHtml}</div>
+          ${colorStudioHtml("accent", lang, {
+            color: customAccent || currentAccent,
+            hasCustom: Boolean(customAccent),
+            resetLabel: tr("theme_accent_reset", lang),
+            nativeId: "customAccentColor",
+            resetId: "btnResetAccent"
+          })}
+          <p class="color-studio-hint" id="customPaletteHint">${tr(paletteId === CUSTOM_PALETTE_ID ? "theme_custom_palette_active" : "theme_custom_palette_hint", lang)}</p>
         </div>
 
-        <div class="theme-control-block">
-          <div class="theme-control-head"><strong>${tr("theme_background_title", lang)}</strong><small>${tr("theme_background_sub", lang)}</small></div>
+        <div class="setting-block">
+          <div class="setting-block-head"><strong>${tr("theme_background_title", lang)}</strong><small>${tr("theme_background_section_sub", lang)}</small></div>
           <div class="theme-swatch-grid">${backgroundOptionsHtml}</div>
-        </div>
-
-        ${colorStudioHtml("accent", lang, {
-          color: customAccent || currentAccent,
-          hasCustom: Boolean(customAccent),
-          resetLabel: tr("theme_accent_reset", lang),
-          nativeId: "customAccentColor",
-          resetId: "btnResetAccent"
-        })}
-        <p class="color-studio-hint" id="customPaletteHint">${tr(paletteId === CUSTOM_PALETTE_ID ? "theme_custom_palette_active" : "theme_custom_palette_hint", lang)}</p>
-
-        <div class="custom-color-row">
-          <label for="customBackgroundColor"><strong>${tr("theme_background_custom", lang)}</strong><small>${tr("theme_background_sub", lang)}</small></label>
-          <span class="custom-color-actions">
-            <input class="ios-input color-hex-input color-hex-compact" id="customBackgroundHex" type="text" dir="ltr" inputmode="text" spellcheck="false" autocomplete="off" maxlength="19" value="${customBackground || currentBackground}" aria-label="${tr("theme_color_code", lang)}" />
-            <input class="color-input color-input-round" type="color" id="customBackgroundColor" value="${customBackground || currentBackground}" aria-label="${tr("theme_background_custom", lang)}" />
-            <button type="button" class="btn-secondary btn-compact" id="btnResetBackground" ${backgroundId === "auto" && !customBackground ? "disabled" : ""}>${tr("theme_background_reset", lang)}</button>
-          </span>
+          <div class="color-code-row">
+            <label class="color-hex-label" for="customBackgroundHex">${tr("theme_color_code", lang)}</label>
+            <span class="color-hex-line">
+              <input class="ios-input color-hex-input" id="customBackgroundHex" type="text" dir="ltr" inputmode="text" spellcheck="false" autocomplete="off" maxlength="19" value="${customBackground || currentBackground}" aria-label="${tr("theme_color_code", lang)}" />
+              <input class="color-input color-input-round" type="color" id="customBackgroundColor" value="${customBackground || currentBackground}" aria-label="${tr("theme_background_custom", lang)}" />
+            </span>
+            <button type="button" class="btn-ghost btn-compact" id="btnResetBackground" ${backgroundId === "auto" && !customBackground ? "disabled" : ""}>${tr("theme_background_reset", lang)}</button>
+          </div>
         </div>
 
         <div class="theme-preview" aria-label="${tr("theme_preview_title", lang)}">
@@ -2428,84 +2427,68 @@
           <small>${tr("theme_preview_muted", lang)}</small>
           <div class="theme-preview-actions"><span class="btn-primary">${tr("theme_preview_primary", lang)}</span><span class="btn-secondary">${tr("theme_preview_secondary", lang)}</span></div>
         </div>
-        <button type="button" class="btn-secondary theme-reset-btn" id="btnResetAppearance">${tr("theme_reset_appearance", lang)}</button>
+        <button type="button" class="btn-ghost theme-reset-btn" id="btnResetAppearance">${tr("theme_reset_appearance", lang)}</button>
+      </section>
+
+      <section class="ios-card settings-card" aria-label="${tr("settings_group_typography", lang)}">
+        <div class="section-label">${tr("settings_group_typography", lang)}</div>
+        <div class="option-list" role="radiogroup" aria-label="${tr("font_selector_title", lang)}">
+          ${[["vazir_nazanin", "font_vazir_nazanin"], ["b_nazanin", "font_b_nazanin"], ["vazir", "font_vazir"]]
+            .map(([id, key]) => `<button type="button" class="option-row ${currentFont === id ? "active" : ""}" data-font-choice="${id}" role="radio" aria-checked="${currentFont === id}"><span>${tr(key, lang)}</span><span class="option-check" aria-hidden="true">✓</span></button>`)
+            .join("")}
+        </div>
+      </section>
+
+      <section class="ios-card settings-card" aria-label="${tr("dash_customize_title", lang)}">
+        <div class="section-label">${tr("dash_customize_title", lang)}</div>
+        <button type="button" class="btn-secondary" id="btnCustomizeDash">${tr("dash_customize_btn", lang)}</button>
+      </section>
+
+      <section class="ios-card settings-card" aria-label="${tr("settings_group_behavior", lang)}">
+        <div class="section-label">${tr("settings_group_behavior", lang)}</div>
         <div class="setting-row">
-          <span class="setting-icon">◉</span>
+          <span class="setting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg></span>
           <span class="setting-info"><strong>${tr("mask_amounts", lang)}</strong><small>${tr("mask_amounts_sub", lang)}</small></span>
           <button type="button" class="switch ${masked ? "on" : ""}" id="switchMask" role="switch" aria-checked="${masked}" aria-label="${tr("mask_amounts", lang)}"></button>
         </div>
-      </div>
-
-      <div class="ios-card">
-        <div class="card-header">
-          <h3 class="card-title">${tr("font_selector_title", lang)}</h3>
-        </div>
-        <div class="filter-pills" style="margin:0;">
-          <button class="pill-btn ${currentFont === "vazir_nazanin" ? "active" : ""}" data-font-choice="vazir_nazanin">
-            ${tr("font_vazir_nazanin", lang)}
-          </button>
-          <button class="pill-btn ${currentFont === "b_nazanin" ? "active" : ""}" data-font-choice="b_nazanin">
-            ${tr("font_b_nazanin", lang)}
-          </button>
-          <button class="pill-btn ${currentFont === "vazir" ? "active" : ""}" data-font-choice="vazir">
-            ${tr("font_vazir", lang)}
-          </button>
-        </div>
-      </div>
-
-      <div class="ios-card">
-        <div class="card-header">
-          <h3 class="card-title">${tr("dash_customize_title", lang)}</h3>
-        </div>
-        <button class="btn-secondary" id="btnCustomizeDash">${tr("dash_customize_btn", lang)}</button>
-      </div>
-
-      <div class="ios-card">
-        <div class="card-header">
-          <h3 class="card-title">${tr("draft_section_title", lang)}</h3>
-        </div>
-        <div class="form-group" style="margin-bottom:0;">
-          <label class="form-label" for="draftTtlSelect">${tr("draft_ttl_label", lang)}</label>
-          <select class="ios-select" id="draftTtlSelect">
+        <div class="setting-block">
+          <div class="setting-block-head"><strong>${tr("draft_section_title", lang)}</strong><small>${tr("draft_ttl_label", lang)}</small></div>
+          <select class="ios-select" id="draftTtlSelect" aria-label="${tr("draft_ttl_label", lang)}">
             ${DRAFT_TTL_OPTIONS.map((minutes) => `<option value="${minutes}" ${minutes === draftTtl ? "selected" : ""}>${minutes === 0 ? tr("draft_ttl_off", lang) : `${formatNumber(minutes, lang)} ${tr("draft_minute_unit", lang)}`}</option>`).join("")}
           </select>
-          <p class="words-preview">${tr("draft_ttl_sub", lang)}</p>
+          <p class="color-studio-hint">${tr("draft_ttl_sub", lang)}</p>
         </div>
-      </div>
+      </section>
 
-      <div class="ios-card">
-        <div class="card-header">
-          <h3 class="card-title">${tr("security_title", lang)}</h3>
-        </div>
-        <p style="font-size:12.5px;color:var(--text-secondary);margin-top:0;">
-          ${tr("security_desc", lang)}
-        </p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <section class="ios-card settings-card" aria-label="${tr("security_title", lang)}">
+        <div class="section-label">${tr("security_title", lang)}</div>
+        <p class="card-desc">${tr("security_desc", lang)}</p>
+        <div class="pin-row">
           <input
             type="password"
             inputmode="numeric"
             pattern="[0-9]*"
             autocomplete="off"
             class="ios-input"
-            style="flex:1;min-width:150px;"
             id="pinSetupInput"
             placeholder="${tr("pin_placeholder", lang)}"
           />
-          <button class="btn-primary" style="width:auto;white-space:nowrap;" id="btnSavePin">
-            ${tr("btn_set_pin", lang)}
-          </button>
-          ${
-            Store.getSettings().app_pin
-              ? `<button class="btn-secondary" style="width:auto;white-space:nowrap;color:var(--expense);" id="btnRemovePin">${tr("btn_remove_pin", lang)}</button>`
-              : ""
-          }
+          <button type="button" class="btn-primary btn-compact" id="btnSavePin">${tr("btn_set_pin", lang)}</button>
         </div>
+        ${
+          Store.getSettings().app_pin
+            ? `<button type="button" class="btn-secondary btn-compact btn-danger-outline" id="btnRemovePin">${tr("btn_remove_pin", lang)}</button>`
+            : ""
+        }
         ${settings.app_pin
-          ? `<div class="biometric-setting"><p>${tr("biometric_setting_desc", lang)}</p><button type="button" class="btn-secondary" id="btnBiometricToggle">${getBiometricCredential() ? tr("biometric_disable", lang) : tr("biometric_enable", lang)}</button></div>`
+          ? `<div class="biometric-setting"><p class="card-desc">${tr("biometric_setting_desc", lang)}</p><button type="button" class="btn-secondary" id="btnBiometricToggle">${getBiometricCredential() ? tr("biometric_disable", lang) : tr("biometric_enable", lang)}</button></div>`
           : `<p class="biometric-help">${tr("biometric_requires_pin", lang)}</p>`}
-      </div>
+      </section>
 
-      <details class="ios-card patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی (کد رنگ)» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom (color code)” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
+      <section class="ios-card settings-card" aria-label="${tr("settings_group_about", lang)}">
+        <div class="section-label">${tr("settings_group_about", lang)}</div>
+        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
+      </section>
     `;
 
     bindGoTabs(container);
@@ -2857,41 +2840,77 @@
   }
 
   // --- 9. More hub (dock tab) ---
+  // Line icons for the More hub rows (stroke-based, currentColor).
+  const MORE_ICONS = {
+    cms: '<path d="M4 5h16M4 12h16M4 19h10"/><circle cx="19" cy="19" r="2"/>',
+    converter: '<path d="M4 8h13m0 0-3-3m3 3-3 3M20 16H7m0 0 3-3m-3 3 3 3"/>',
+    cards: '<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6 15h4"/>',
+    reports: '<path d="M4 20V9m5 11V5m5 15v-7m5 7V8"/>',
+    backup: '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/><path d="M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
+    settings: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/>',
+    terms: '<path d="M7 3h7l4 4v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>'
+  };
+
+  function moreIconSvg(name) {
+    const paths = MORE_ICONS[name] || MORE_ICONS.settings;
+    return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  }
+
+  function moreRowHtml(tab, icon, title, sub, lang) {
+    return `
+      <button type="button" class="setting-row" data-go-tab="${tab}" aria-label="${title}">
+        <span class="setting-icon" aria-hidden="true">${moreIconSvg(icon)}</span>
+        <span class="setting-info"><strong>${title}</strong><small>${sub}</small></span>
+        <span class="chev" aria-hidden="true">${lang === "fa" ? "‹" : "›"}</span>
+      </button>`;
+  }
+
   function renderMore(container) {
     const lang = getLang();
-    const rows = [
-      ["cms", "▤", tr("cms_title", lang), tr("more_cms_sub", lang)],
-      ["converter", "⇄", tr("tab_converter", lang), tr("more_converter_sub", lang)],
-      ["cards", "▣", tr("bank_cards", lang), tr("more_cards_sub", lang)],
-      ["reports", "▦", tr("reports_title", lang), tr("more_reports_sub", lang)],
-      ["backup", "⇅", tr("backup_title", lang), tr("more_backup_sub", lang)],
-      ["settings", "⚙", tr("page_settings_title", lang), tr("more_settings_sub", lang)],
-      ["terms", "§", tr("terms_title", lang), tr("more_terms_sub", lang)]
+    const groups = [
+      {
+        key: "tools",
+        label: tr("more_group_tools", lang),
+        rows: [
+          ["cms", "cms", tr("cms_title", lang), tr("more_cms_sub", lang)],
+          ["converter", "converter", tr("tab_converter", lang), tr("more_converter_sub", lang)],
+          ["cards", "cards", tr("bank_cards", lang), tr("more_cards_sub", lang)],
+          ["reports", "reports", tr("reports_title", lang), tr("more_reports_sub", lang)]
+        ]
+      },
+      {
+        key: "data",
+        label: tr("more_group_data", lang),
+        rows: [
+          ["backup", "backup", tr("backup_title", lang), tr("more_backup_sub", lang)],
+          ["settings", "settings", tr("page_settings_title", lang), tr("more_settings_sub", lang)]
+        ]
+      },
+      {
+        key: "about",
+        label: tr("more_group_about", lang),
+        rows: [["terms", "terms", tr("terms_title", lang), tr("more_terms_sub", lang)]]
+      }
     ];
 
     container.innerHTML = `
       ${pageHeadHtml({ title: tr("more_title", lang), sub: tr("more_subtitle", lang), lang })}
-      <div class="ios-card">
-        ${rows
-          .map(
-            ([tab, icon, title, sub]) => `
-          <button type="button" class="setting-row" data-go-tab="${tab}">
-            <span class="setting-icon">${icon}</span>
-            <span class="setting-info"><strong>${title}</strong><small>${sub}</small></span>
-            <span class="chev">‹</span>
-          </button>`
-          )
-          .join("")}
-      </div>
-      <div class="ios-card more-note-card">
-        <div style="display:flex;gap:12px;align-items:flex-start">
-          <span class="setting-icon" style="background:var(--bg-card)">${lockIconSvg()}</span>
-          <div>
-            <h3 class="card-title">${tr("privacy_local_title", lang)}</h3>
-            <p class="note-text" style="color:var(--text-primary);margin:4px 0 0">${tr("privacy_local_desc", lang)}</p>
-          </div>
+      ${groups
+        .map(
+          (group) => `
+        <section class="ios-card settings-group" aria-label="${group.label}">
+          <div class="section-label">${group.label}</div>
+          ${group.rows.map(([tab, icon, title, sub]) => moreRowHtml(tab, icon, title, sub, lang)).join("")}
+        </section>`
+        )
+        .join("")}
+      <section class="ios-card privacy-note">
+        <span class="privacy-note-icon" aria-hidden="true">${lockIconSvg()}</span>
+        <div class="privacy-note-body">
+          <h3 class="card-title">${tr("privacy_local_title", lang)}</h3>
+          <p class="note-text">${tr("privacy_local_desc", lang)}</p>
         </div>
-      </div>
+      </section>
     `;
 
     bindGoTabs(container);

@@ -115,3 +115,35 @@ test("custom palette ships a circular color picker with color-code input", () =>
   assert.match(blockAfter(".theme-swatch-dot-custom"), /conic-gradient/);
   assert.match(blockAfter(".color-lightness-input::-webkit-slider-runnable-track"), /linear-gradient/);
 });
+
+test("settings layout: compact button modifiers win over full-width base buttons", () => {
+  // .btn-primary/.btn-secondary are width:100%; a later compact modifier must
+  // override that or in-card actions render as giant full-width bars.
+  const base = css.indexOf("\n.btn-primary {");
+  const modifier = css.indexOf(".btn-primary.btn-compact,");
+  assert.notEqual(base, -1, "missing .btn-primary base");
+  assert.notEqual(modifier, -1, "missing compact button modifier");
+  assert.ok(modifier > base, "compact modifier must be declared after the base buttons");
+  const block = css.slice(css.indexOf("{", modifier), css.indexOf("}", modifier));
+  assert.match(block, /width:\s*auto/);
+  assert.match(block, /min-height:\s*var\(--control-height-sm\)/);
+});
+
+test("settings sections and color panels share one tidy layout", () => {
+  assert.match(blockAfter("\n.settings-card {"), /display:\s*grid/);
+  const block = blockAfter("\n.setting-block {");
+  assert.match(block, /border-top:\s*1px solid var\(--border-color\)/, "blocks separate with hairlines");
+  assert.match(blockAfter("\n.segmented {"), /grid-auto-flow:\s*column/);
+  assert.match(blockAfter("\n.option-row {"), /min-height:\s*var\(--control-height\)/);
+  assert.match(blockAfter("\n.option-row.active .option-check"), /background:\s*var\(--accent\)/);
+  assert.match(blockAfter("\n.color-studio {"), /border:\s*1px solid var\(--border-color\)/);
+  assert.match(blockAfter("\n.color-code-row {"), /border-top:\s*1px solid var\(--border-color\)/);
+});
+
+test("more hub and dock labels never break words mid-way", () => {
+  assert.match(blockAfter("\n.settings-group {"), /display:\s*grid/);
+  assert.match(blockAfter("\n.setting-row + .setting-row"), /border-top:\s*1px solid var\(--border-color\)/);
+  const labels = blockAfter("\n.tab-item span:last-child,");
+  assert.match(labels, /word-break:\s*normal/);
+  assert.doesNotMatch(labels, /overflow-wrap:\s*anywhere/, "dock labels must not break mid-word");
+});
