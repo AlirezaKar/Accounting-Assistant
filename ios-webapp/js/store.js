@@ -332,6 +332,7 @@ window.AppStore = (() => {
         app_biometric: null,
         app_recovery_code: "",
         app_recovery_created_at: "",
+        app_recovery_used_at: "",
         last_rate_update: "",
         onboarding_done: false
       },
@@ -396,6 +397,7 @@ window.AppStore = (() => {
                 app_biometric: null,
                 app_recovery_code: "",
                 app_recovery_created_at: "",
+                app_recovery_used_at: "",
                 last_rate_update: "",
                 onboarding_done: false
               },
