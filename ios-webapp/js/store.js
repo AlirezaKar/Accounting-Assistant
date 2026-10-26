@@ -864,9 +864,12 @@ window.AppStore = (() => {
   }
 
   function saveTransaction(data) {
-    const parsedDates = window.AppI18n.parseDateInput(
-      data.date || data.jalali_date || data.iso_date || ""
-    );
+    // Editing keeps the date it already had unless the caller passes a new one:
+    // a missing/blank date must never silently move an old transaction to today.
+    const previous = data.id ? state.transactions.find((item) => item.id === data.id) : null;
+    const incomingDate = data.date || data.jalali_date || data.iso_date || "";
+    const previousDate = previous ? previous.jalali_date || previous.iso_date || "" : "";
+    const parsedDates = window.AppI18n.parseDateInput(incomingDate, previousDate);
     const txType = window.AppI18n.normalizeTxType(data.tx_type);
     const tx = {
       id: data.id || generateId("tx"),

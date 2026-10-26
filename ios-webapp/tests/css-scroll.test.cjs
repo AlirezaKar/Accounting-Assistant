@@ -193,6 +193,41 @@ test("fa and en dictionaries define the same keys", () => {
   assert.doesNotMatch(enBlock, /[\u0600-\u06FF]/);
 });
 
+test("dropdowns can create a new category/account; tags save themselves", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  // The trailing row is part of the select and always rendered last.
+  assert.match(app, /sel_add_category/);
+  assert.match(app, /sel_add_account/);
+  assert.match(app, /value="__create__"/);
+  assert.match(app, /function bindSelectCreate/);
+  assert.match(app, /function refreshTxSelect/);
+  // Empty groups say so instead of showing an empty dropdown.
+  assert.match(app, /sel_empty_category/);
+  assert.match(app, /sel_empty_account/);
+  // One window serves category, account and tag creation.
+  assert.match(app, /function openQuickCreate/);
+  assert.match(app, /group_type: groupType/);
+  assert.match(i18n, /quick_create_tag/);
+  // Typed tags are persisted to the CMS list.
+  assert.match(app, /function persistNewTags|const persistNewTags/);
+  assert.match(app, /group_type: "tag"/);
+  assert.match(css, /\.quick-create-card/);
+  assert.match(css, /\.tag-add-chip/);
+});
+
+test("updating a transaction never re-dates it", () => {
+  const store = fs.readFileSync(path.join(__dirname, "..", "js", "store.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  // parseDateInput accepts a fallback and only defaults to today when nothing
+  // usable is available at all.
+  assert.match(i18n, /function parseDateInput\(dateStr, fallbackStr = ""\)/);
+  assert.match(i18n, /return parseDateInput\(fallback, ""\)/);
+  // saveTransaction feeds the record's previous date in as that fallback.
+  assert.match(store, /const previousDate = previous \? previous\.jalali_date \|\| previous\.iso_date/);
+  assert.match(store, /parseDateInput\(incomingDate, previousDate\)/);
+});
+
 test("design tokens define one spacing, radius, icon and control system", () => {
   for (const token of ["--space-1:", "--space-2:", "--space-3:", "--space-4:", "--space-5:", "--space-6:", "--radius-sm:", "--radius-md:", "--radius-lg:", "--icon-size-md:", "--control-height:"]) {
     assert.ok(css.includes(token), `missing token ${token}`);

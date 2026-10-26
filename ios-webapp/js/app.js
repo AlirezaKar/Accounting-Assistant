@@ -28,7 +28,8 @@
     tomanToWords,
     getCategoryMeta,
     getAccountMeta,
-    getNecessityMeta
+    getNecessityMeta,
+    parseDateInput
   } = window.AppI18n;
 
   const Store = window.AppStore;
@@ -2533,7 +2534,7 @@
 
       <section class="ios-card settings-card" aria-label="${tr("settings_group_about", lang)}">
         <div class="section-label">${tr("settings_group_about", lang)}</div>
-        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.12</strong><ul><li>${lang === "fa" ? "رفع آفست لمس روی گوشی: حالا هر جا را که می‌زنی همان‌جا کار می‌کند (بدون نیاز به چند میلی‌متر پایین‌تر). پیش‌فرض‌های خرد هم فشرده‌تر شدند و می‌توانند همه فیلدهای تراکنش را نگه دارند؛ فقط عنوان و مبلغ لازم است." : "Fixed the on-phone touch offset - taps now register exactly where you press. Micro presets are more compact and can store every transaction field; only title and amount are required."}</li></ul></div><div class="patch-version"><strong>v1.11</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، نوع «خرد» حالا پیش‌فرض‌های خودش را دارد: یک‌بار نام و مبلغ را بساز (مثلاً قهوه ۲۵٬۰۰۰) و بعد با یک ضربه مبلغ و عنوان را پر کن. پیش‌فرض‌ها فقط برای تراکنش خرد نمایش داده می‌شوند و از همان بخش قابل حذف‌اند." : "The micro transaction form now has its own presets: save a name and amount once (e.g. Coffee 25,000) and fill both with a single tap. They only appear for micro transactions and can be removed from the same panel."}</li></ul></div><div class="patch-version"><strong>v1.10</strong><ul><li>${lang === "fa" ? "کد بازیابی فقط همان یک بار تو را وارد برنامه می‌کند و چیزی را پاک نمی‌کند: رمز عبور، Face ID و خود کد بازیابی سر جایشان می‌مانند. اگر کد استفاده شود، تنظیمات → امنیت یادآوری می‌کند که کد تازه‌ای بسازی." : "A recovery code now only signs you in that once \u2014 it no longer clears anything, so the passcode, biometrics and the code itself all stay. When a code has been used, Settings \u2192 Security reminds you to create a fresh one."}</li></ul></div><div class="patch-version"><strong>v1.9</strong><ul><li>${lang === "fa" ? "پنجره «بازیابی دسترسی» حالا یک پنجره مستقل با فهرست روش‌هاست (کد بازیابی، پاک‌کردن داده‌ها) و روش‌های تازه را می‌توان به همین فهرست اضافه کرد. غیرفعال‌کردن قفل برنامه هم پیش از انجام، رمز عبور فعلی را می‌خواهد." : "Recovery now opens its own window listing the available methods (recovery code, erase data), so more can be added to the same list. Turning the app lock off now asks for the current passcode first."}</li></ul></div><div class="patch-version"><strong>v1.8</strong><ul><li>${lang === "fa" ? "کد بازیابی: از تنظیمات → امنیت یک کد بازیابی بساز؛ اگر رمز عبور را فراموش کردی، از صفحه قفل با «رمز عبورم را فراموش کرده‌ام» می‌توانی با همان کد وارد شوی یا در آخرین حالت همه داده‌ها را پاک کنی." : "Recovery code: create one in Settings → Security. If you forget your passcode, the lock screen\u2019s \u201cI forgot my passcode\u201d flow lets you get back in with it \u2014 or, as a last resort, erase the data."}</li></ul></div><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به پایین صفحه چسبیدند و هنگام اسکرول همیشه در دسترس می‌مانند و در پایان فرم سر جای خودشان می‌ایستند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form keeps Save and Cancel pinned to the bottom while you scroll; they settle into place at the end of the form, and fields are roomier so everything stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
+        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.13</strong><ul><li>${lang === "fa" ? "ویرایش یک تراکنش دیگر تاریخش را به امروز تغییر نمی‌دهد؛ تاریخ قبلی حفظ می‌شود." : "Editing a transaction no longer moves it to today \u2014 its own date is kept."}</li><li>${lang === "fa" ? "در فهرست دسته‌بندی و حساب، آخرین گزینه «افزودن جدید» است و پنجره‌ای برای ساختن همان‌جا باز می‌کند؛ فهرست خالی هم پیام «چیزی نیست» می‌دهد." : "The category and account lists end with an \u201cadd new\u201d row that opens a create window; empty lists say so instead of showing nothing."}</li><li>${lang === "fa" ? "برچسب‌هایی که در فرم می‌نویسی خودکار ذخیره می‌شوند و دفعه بعد به‌صورت چیپ می‌بینی؛ دکمه «افزودن برچسب» هم پنجره خودش را دارد." : "Tags typed in the form are saved automatically and show up as chips next time; the \u201cadd tag\u201d chip has its own window."}</li></ul></div><div class="patch-version"><strong>v1.12</strong><ul><li>${lang === "fa" ? "رفع آفست لمس روی گوشی: حالا هر جا را که می‌زنی همان‌جا کار می‌کند (بدون نیاز به چند میلی‌متر پایین‌تر). پیش‌فرض‌های خرد هم فشرده‌تر شدند و می‌توانند همه فیلدهای تراکنش را نگه دارند؛ فقط عنوان و مبلغ لازم است." : "Fixed the on-phone touch offset - taps now register exactly where you press. Micro presets are more compact and can store every transaction field; only title and amount are required."}</li></ul></div><div class="patch-version"><strong>v1.11</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، نوع «خرد» حالا پیش‌فرض‌های خودش را دارد: یک‌بار نام و مبلغ را بساز (مثلاً قهوه ۲۵٬۰۰۰) و بعد با یک ضربه مبلغ و عنوان را پر کن. پیش‌فرض‌ها فقط برای تراکنش خرد نمایش داده می‌شوند و از همان بخش قابل حذف‌اند." : "The micro transaction form now has its own presets: save a name and amount once (e.g. Coffee 25,000) and fill both with a single tap. They only appear for micro transactions and can be removed from the same panel."}</li></ul></div><div class="patch-version"><strong>v1.10</strong><ul><li>${lang === "fa" ? "کد بازیابی فقط همان یک بار تو را وارد برنامه می‌کند و چیزی را پاک نمی‌کند: رمز عبور، Face ID و خود کد بازیابی سر جایشان می‌مانند. اگر کد استفاده شود، تنظیمات → امنیت یادآوری می‌کند که کد تازه‌ای بسازی." : "A recovery code now only signs you in that once \u2014 it no longer clears anything, so the passcode, biometrics and the code itself all stay. When a code has been used, Settings \u2192 Security reminds you to create a fresh one."}</li></ul></div><div class="patch-version"><strong>v1.9</strong><ul><li>${lang === "fa" ? "پنجره «بازیابی دسترسی» حالا یک پنجره مستقل با فهرست روش‌هاست (کد بازیابی، پاک‌کردن داده‌ها) و روش‌های تازه را می‌توان به همین فهرست اضافه کرد. غیرفعال‌کردن قفل برنامه هم پیش از انجام، رمز عبور فعلی را می‌خواهد." : "Recovery now opens its own window listing the available methods (recovery code, erase data), so more can be added to the same list. Turning the app lock off now asks for the current passcode first."}</li></ul></div><div class="patch-version"><strong>v1.8</strong><ul><li>${lang === "fa" ? "کد بازیابی: از تنظیمات → امنیت یک کد بازیابی بساز؛ اگر رمز عبور را فراموش کردی، از صفحه قفل با «رمز عبورم را فراموش کرده‌ام» می‌توانی با همان کد وارد شوی یا در آخرین حالت همه داده‌ها را پاک کنی." : "Recovery code: create one in Settings → Security. If you forget your passcode, the lock screen\u2019s \u201cI forgot my passcode\u201d flow lets you get back in with it \u2014 or, as a last resort, erase the data."}</li></ul></div><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به پایین صفحه چسبیدند و هنگام اسکرول همیشه در دسترس می‌مانند و در پایان فرم سر جای خودشان می‌ایستند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form keeps Save and Cancel pinned to the bottom while you scroll; they settle into place at the end of the form, and fields are roomier so everything stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
       </section>
     `;
 
@@ -3795,6 +3796,216 @@
     return formatRecoveryCode(out);
   }
 
+  // --- Quick create (category / account / tag from the transaction form) ----
+  // The dropdowns end with an "add new" row; picking it opens this window so a
+  // field can be created without leaving the half-filled form.
+  const QUICK_CREATE_GLYPHS = ["◍", "▤", "◈", "⌂", "⇄", "✚", "▷", "◆", "▥", "○", "▣", "▭"];
+  const QUICK_CREATE_COLORS = ["#10B981", "#F59E0B", "#3B82F6", "#8B5CF6", "#EC4899", "#14B8A6", "#EF4444", "#64748B"];
+
+  let quickCreateState = { kind: "", icon: QUICK_CREATE_GLYPHS[0], color: QUICK_CREATE_COLORS[0], onSaved: null };
+
+  function quickCreateGroupType(kind) {
+    return {
+      category: modalState.tx_type === "micro" ? "micro_category" : modalState.tx_type === "income" ? "income_category" : "expense_category",
+      account: "account",
+      tag: "tag"
+    }[kind] || "expense_category";
+  }
+
+  function quickCreateTitleKey(kind) {
+    return kind === "account" ? "quick_create_account" : kind === "tag" ? "quick_create_tag" : "quick_create_category";
+  }
+
+  function renderQuickCreateChoices() {
+    const icons = document.getElementById("quickCreateIcons");
+    if (icons) {
+      icons.innerHTML = QUICK_CREATE_GLYPHS.map(
+        (glyph) =>
+          `<button type="button" class="quick-create-swatch${glyph === quickCreateState.icon ? " active" : ""}" data-quick-icon="${escapeHtml(glyph)}" aria-pressed="${glyph === quickCreateState.icon}">${glyph}</button>`
+      ).join("");
+      icons.querySelectorAll("[data-quick-icon]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          quickCreateState.icon = btn.getAttribute("data-quick-icon");
+          renderQuickCreateChoices();
+        });
+      });
+    }
+    const colors = document.getElementById("quickCreateColors");
+    if (colors) {
+      colors.innerHTML = QUICK_CREATE_COLORS.map(
+        (color) =>
+          `<button type="button" class="quick-create-dot${color === quickCreateState.color ? " active" : ""}" style="--dot:${color}" data-quick-color="${color}" aria-label="${color}" aria-pressed="${color === quickCreateState.color}"></button>`
+      ).join("");
+      colors.querySelectorAll("[data-quick-color]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          quickCreateState.color = btn.getAttribute("data-quick-color");
+          renderQuickCreateChoices();
+        });
+      });
+    }
+  }
+
+  function closeQuickCreate() {
+    const overlay = document.getElementById("quickCreateOverlay");
+    if (overlay) overlay.hidden = true;
+    quickCreateState = { kind: "", icon: QUICK_CREATE_GLYPHS[0], color: QUICK_CREATE_COLORS[0], onSaved: null };
+  }
+
+  // Opens the window; onSaved receives the freshly created CMS item.
+  function openQuickCreate(kind, onSaved) {
+    const overlay = document.getElementById("quickCreateOverlay");
+    const input = document.getElementById("quickCreateName");
+    const error = document.getElementById("quickCreateError");
+    if (!overlay || !input) return;
+    const lang = getLang();
+    quickCreateState = {
+      kind,
+      icon: QUICK_CREATE_GLYPHS[0],
+      color: QUICK_CREATE_COLORS[0],
+      onSaved: typeof onSaved === "function" ? onSaved : null
+    };
+    const title = document.getElementById("quickCreateTitle");
+    const hint = document.getElementById("quickCreateHint");
+    const save = document.getElementById("btnQuickCreateSave");
+    const cancel = document.getElementById("btnQuickCreateCancel");
+    if (title) title.textContent = tr(quickCreateTitleKey(kind), lang);
+    if (hint) hint.textContent = tr("quick_create_hint", lang);
+    if (save) save.textContent = tr("btn_save", lang);
+    if (cancel) cancel.textContent = tr("btn_cancel", lang);
+    if (error) {
+      error.hidden = true;
+      error.textContent = "";
+    }
+    input.value = "";
+    input.placeholder = tr("quick_create_name_ph", lang);
+    // Tags are plain text, so the glyph/colour pickers only clutter them.
+    const iconsRow = document.getElementById("quickCreateIcons");
+    const colorsRow = document.getElementById("quickCreateColors");
+    if (iconsRow) iconsRow.hidden = kind === "tag";
+    if (colorsRow) colorsRow.hidden = kind === "tag";
+    renderQuickCreateChoices();
+    overlay.hidden = false;
+    setTimeout(() => input.focus(), 60);
+  }
+
+  async function submitQuickCreate() {
+    const lang = getLang();
+    const input = document.getElementById("quickCreateName");
+    const error = document.getElementById("quickCreateError");
+    const name = input ? input.value.trim() : "";
+    if (!name) {
+      if (error) {
+        error.textContent = tr("err_quick_name", lang);
+        error.hidden = false;
+      }
+      if (input) {
+        markFieldError(input);
+        input.focus();
+      }
+      return;
+    }
+    const kind = quickCreateState.kind || "category";
+    const groupType = quickCreateGroupType(kind);
+    const item = Store.saveCmsItem({
+      group_type: groupType,
+      name_fa: name,
+      name_en: name,
+      icon: quickCreateState.icon,
+      color: quickCreateState.color
+    });
+    const onSaved = quickCreateState.onSaved;
+    try { await Store.flush(); } catch (_) {}
+    closeQuickCreate();
+    showToast(tr("quick_create_saved", lang));
+    if (onSaved) onSaved(item);
+  }
+
+  function bindQuickCreate() {
+    const save = document.getElementById("btnQuickCreateSave");
+    const cancel = document.getElementById("btnQuickCreateCancel");
+    const input = document.getElementById("quickCreateName");
+    const overlay = document.getElementById("quickCreateOverlay");
+    if (save) save.addEventListener("click", submitQuickCreate);
+    if (cancel) cancel.addEventListener("click", closeQuickCreate);
+    if (input) {
+      input.addEventListener("input", () => {
+        const error = document.getElementById("quickCreateError");
+        if (error) error.hidden = true;
+      });
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          submitQuickCreate();
+        }
+      });
+    }
+    if (overlay) {
+      overlay.addEventListener("click", (event) => {
+        if (event.target === overlay) closeQuickCreate();
+      });
+    }
+  }
+
+  // "Add new" row that sits at the end of a native <select>.
+  function appendCreateOption(select, label) {
+    if (!select) return;
+    const option = document.createElement("option");
+    option.value = "__create__";
+    option.textContent = label;
+    option.className = "select-create-option";
+    select.append(option);
+  }
+
+  // Rebuilds a transaction-form <select>, optionally selecting a fresh code.
+  function refreshTxSelect(kind, selectNewCode) {
+    const lang = getLang();
+    const select = document.getElementById(kind === "account" ? "fAccount" : "fCategory");
+    if (!select) return;
+    const current = selectNewCode || select.value;
+    if (kind === "account") {
+      select.innerHTML = ACCOUNTS.map(
+        (account) => `<option value="${escapeHtml(account.id)}">${account.icon} ${escapeHtml(account[lang])}</option>`
+      ).join("");
+      if (!ACCOUNTS.length) {
+        select.innerHTML = `<option value="" disabled>${tr("sel_empty_account", lang)}</option>`;
+      }
+      if ([...select.options].some((option) => option.value === current)) select.value = current;
+      appendCreateOption(select, tr("sel_add_account", lang));
+      return;
+    }
+    const relevant = CATEGORIES.filter((category) => category.type === modalState.tx_type);
+    select.innerHTML = relevant
+      .map((category) => `<option value="${escapeHtml(category.id)}">${category.icon} ${category[lang]}</option>`)
+      .join("");
+    if (!relevant.length) {
+      select.innerHTML = `<option value="" disabled>${tr("sel_empty_category", lang)}</option>`;
+    }
+    if ([...select.options].some((option) => option.value === current)) select.value = current;
+    appendCreateOption(select, tr("sel_add_category", lang));
+  }
+
+  // Selecting the trailing "add new" row opens the window and restores the
+  // previous choice so the form never ends up on a fake value.
+  function bindSelectCreate(select, kind) {
+    if (!select) return;
+    let previous = select.value;
+    select.addEventListener("change", () => {
+      if (select.value !== "__create__") {
+        previous = select.value;
+        return;
+      }
+      if ([...select.options].some((option) => option.value === previous)) select.value = previous;
+      openQuickCreate(kind, (item) => {
+        refreshTxSelect(kind, item.code);
+        const refreshed = document.getElementById(kind === "account" ? "fAccount" : "fCategory");
+        if (refreshed) {
+          refreshed.value = item.code;
+          refreshed.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      });
+    });
+  }
+
   // --- Recovery window ------------------------------------------------------
   // The lock screen's "forgot passcode" button opens this window. Methods are a
   // list so a new way back in is one entry plus its run() action.
@@ -4125,10 +4336,15 @@
       const options = relevantCats.map(
         (c) => `<option value="${c.id}" ${c.id === selectedCat ? "selected" : ""}>${c.icon} ${c[lang]}</option>`
       );
-      if (!relevantCats.some((c) => c.id === selectedCat)) {
+      if (!relevantCats.some((c) => c.id === selectedCat) && selectedCat) {
         const meta = getCategoryMeta(selectedCat);
         options.unshift(`<option value="${escapeHtml(selectedCat)}" selected>${meta.icon} ${meta[lang]}</option>`);
       }
+      if (!options.length) {
+        options.push(`<option value="" disabled selected>${tr("sel_empty_category", lang)}</option>`);
+      }
+      // Always last: a way to add a category without leaving the form.
+      options.push(`<option value="__create__">${tr("sel_add_category", lang)}</option>`);
       return options.join("");
     })();
     const savedCard = Store.listCmsItems("account").find((item) => item.code.startsWith("card") || item.card_number || item.iban || item.account_number);
@@ -4141,7 +4357,10 @@
       : prefillAmount !== null
       ? prefillAmount
       : "";
-    const initDate = formData?.date || (existing ? existing.jalali_date || existing.iso_date : todayJalaliStr());
+    const existingDate = existing
+      ? existing.jalali_date || parseDateInput(existing.iso_date || "").jalali_date
+      : "";
+    const initDate = formData?.date || (existing ? existingDate : todayJalaliStr());
     const initNotes = formData ? formData.notes || "" : existing ? existing.notes : prefillNotes || "";
     const microPresets = txType === "micro" ? getMicroPresets() : [];
 
@@ -4309,10 +4528,13 @@
         <div>
           <label class="form-label">${tr("lbl_account", lang)}</label>
           <select class="ios-select" id="fAccount">
-            ${ACCOUNTS.map(
-              (a) =>
-                `<option value="${escapeHtml(a.id)}" ${a.id === selectedAcc ? "selected" : ""}>${a.icon} ${escapeHtml(a[lang])}</option>`
-            ).join("")}
+            ${ACCOUNTS.length
+              ? ACCOUNTS.map(
+                  (a) =>
+                    `<option value="${escapeHtml(a.id)}" ${a.id === selectedAcc ? "selected" : ""}>${a.icon} ${escapeHtml(a[lang])}</option>`
+                ).join("")
+              : `<option value="" disabled selected>${tr("sel_empty_account", lang)}</option>`}
+            <option value="__create__">${tr("sel_add_account", lang)}</option>
           </select>
         </div>
       </div>
@@ -4360,11 +4582,12 @@
           placeholder="${tr("ph_tags", lang)}"
           value="${escapeHtml(formData ? formData.tags || "" : existing ? existing.tags : "")}"
         />
-        <div class="chip-row">
+        <div class="chip-row" id="fTagChips">
           ${CUSTOM_TAGS.map(
             (tg) =>
               `<button type="button" class="chip-btn" data-add-tag="${escapeHtml(tg[lang] || tg.fa)}">${tg.icon ? tg.icon + " " : ""}${escapeHtml(tg[lang] || tg.fa)}</button>`
           ).join("")}
+          <button type="button" class="chip-btn tag-add-chip" id="btnAddTagChip">${tr("sel_add_tag", lang)}</button>
         </div>
       </div>
 
@@ -4415,19 +4638,82 @@
       });
     });
 
-    sheet.querySelectorAll("[data-add-tag]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const tg = btn.getAttribute("data-add-tag");
-        const tagsEl = document.getElementById("fTags");
-        const parts = tagsEl.value
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean);
-        if (!parts.includes(tg)) parts.push(tg);
-        tagsEl.value = parts.join(", ");
-        tagsEl.dispatchEvent(new Event("input", { bubbles: true }));
+    // ---- Tags: chips + implicit saving of anything newly typed ----
+    const readTagParts = () => {
+      const tagsEl = document.getElementById("fTags");
+      return (tagsEl ? tagsEl.value : "")
+        .split(",")
+        .map((part) => part.trim())
+        .filter(Boolean);
+    };
+
+    const persistNewTags = async () => {
+      const parts = readTagParts();
+      if (!parts.length) return;
+      const known = new Set(CUSTOM_TAGS.map((tag) => String(tag[lang] || tag.fa).trim().toLowerCase()));
+      const fresh = parts.filter((part) => !known.has(part.toLowerCase()));
+      if (!fresh.length) return;
+      fresh.forEach((name) => {
+        Store.saveCmsItem({ group_type: "tag", name_fa: name, name_en: name, icon: "", color: QUICK_CREATE_COLORS[0] });
+        known.add(name.toLowerCase());
       });
-    });
+      try { await Store.flush(); } catch (_) {}
+      renderTagChips();
+    };
+
+    const renderTagChips = () => {
+      const row = document.getElementById("fTagChips");
+      if (!row) return;
+      row.innerHTML =
+        CUSTOM_TAGS.map(
+          (tag) =>
+            `<button type="button" class="chip-btn" data-add-tag="${escapeHtml(tag[lang] || tag.fa)}">${tag.icon ? tag.icon + " " : ""}${escapeHtml(tag[lang] || tag.fa)}</button>`
+        ).join("") +
+        `<button type="button" class="chip-btn tag-add-chip" id="btnAddTagChip">${tr("sel_add_tag", lang)}</button>`;
+      bindTagChipRow();
+    };
+
+    const addTagToField = (tag) => {
+      const tagsEl = document.getElementById("fTags");
+      if (!tagsEl || !tag) return;
+      const parts = readTagParts();
+      if (!parts.some((part) => part.toLowerCase() === tag.toLowerCase())) parts.push(tag);
+      tagsEl.value = parts.join(", ");
+      tagsEl.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+
+    function bindTagChipRow() {
+      const row = document.getElementById("fTagChips");
+      if (!row) return;
+      row.querySelectorAll("[data-add-tag]").forEach((btn) => {
+        btn.addEventListener("click", () => addTagToField(btn.getAttribute("data-add-tag")));
+      });
+      const addChip = document.getElementById("btnAddTagChip");
+      if (addChip) {
+        addChip.addEventListener("click", () => {
+          openQuickCreate("tag", (item) => {
+            renderTagChips();
+            addTagToField(item.name_fa || item.name_en || "");
+          });
+        });
+      }
+    }
+    bindTagChipRow();
+
+    // Anything typed into the tags field joins the saved list, so it shows up
+    // as a chip next time (no extra save step for the user).
+    const tagsField = document.getElementById("fTags");
+    if (tagsField) {
+      tagsField.addEventListener("change", () => { persistNewTags(); });
+      tagsField.addEventListener("blur", () => { persistNewTags(); });
+      tagsField.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === ",") setTimeout(persistNewTags, 0);
+      });
+    }
+
+    // ---- Dropdowns end with "add new" ----
+    bindSelectCreate(document.getElementById("fCategory"), "category");
+    bindSelectCreate(document.getElementById("fAccount"), "account");
 
     // --- Micro presets -----------------------------------------------------
     const microPresetEditor = document.getElementById("microPresetEditor");
@@ -4693,6 +4979,11 @@
         return;
       }
 
+      // Not awaited on purpose: the CMS writes happen synchronously, and saving
+      // the transaction must stay immediate for the rest of this handler.
+      persistNewTags();
+      const dateField = document.getElementById("fDate");
+      const dateValue = (dateField ? dateField.value : "").trim() || initDate || existingDate;
       const savedTx = Store.saveTransaction({
         id: modalState.editingId,
         tx_type: modalState.tx_type,
@@ -4701,7 +4992,7 @@
         category: document.getElementById("fCategory").value,
         account: document.getElementById("fAccount").value,
         merchant: document.getElementById("fMerchant").value.trim(),
-        date: document.getElementById("fDate").value.trim(),
+        date: dateValue,
         necessity: document.getElementById("fNecessity").value,
         tags: document.getElementById("fTags").value.trim(),
         notes: document.getElementById("fNotes").value.trim()
@@ -4760,6 +5051,7 @@
     installSwipeBack();
     lockDocumentScroll();
     bindTutorialControls();
+    bindQuickCreate();
     bindPinConfirmation();
     bindRecoveryWindow();
 
