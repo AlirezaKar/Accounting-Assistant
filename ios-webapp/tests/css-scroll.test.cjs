@@ -216,6 +216,37 @@ test("dropdowns can create a new category/account; tags save themselves", () => 
   assert.match(css, /\.tag-add-chip/);
 });
 
+test("item windows render their own model and the CMS page opens them", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  // One declarative field list per model: accounts carry more than a name.
+  assert.match(app, /const CMS_MODEL_FIELDS = \{/);
+  assert.match(app, /function cmsModelFields/);
+  assert.match(app, /function cmsModelHasVisuals/);
+  assert.match(app, /bank_name|card_holder/);
+  assert.match(app, /id="qc_\$\{field\.key\}"/);
+  // The transaction form and the CMS page share that window.
+  assert.match(app, /function openCmsItemForm/);
+  assert.match(app, /function openQuickCreate/);
+  // CMS page = one "new item" button above the list, no permanently parked form.
+  assert.match(app, /id="btnAddCmsItem"/);
+  assert.match(app, /function cmsItemDetail/);
+  assert.ok(!/id="btnSaveCmsItem"/.test(app), "the parked CMS form is gone");
+  assert.ok(!/id="cmsNameFa"/.test(app), "the parked CMS name fields are gone");
+  assert.match(i18n, /cms_btn_new_item/);
+  assert.match(i18n, /cms_empty_group/);
+  // CMS now sits in the same More group as Backup and Settings.
+  const dataGroup = app.slice(app.indexOf('key: "data"'), app.indexOf('key: "about"'));
+  assert.match(dataGroup, /\["cms", "cms"/);
+  // Security owns a page reached from Settings.
+  assert.match(app, /function renderSecurity/);
+  assert.match(app, /else if \(currentTab === "security"\)/);
+  assert.match(app, /MORE_SUBPAGES = new Set\(\[[^\]]*"security"/);
+  assert.match(app, /moreRowHtml\("security"/);
+  assert.match(i18n, /page_security_title/);
+  assert.match(css, /\.quick-create-fields/);
+});
+
 test("updating a transaction never re-dates it", () => {
   const store = fs.readFileSync(path.join(__dirname, "..", "js", "store.js"), "utf8");
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");

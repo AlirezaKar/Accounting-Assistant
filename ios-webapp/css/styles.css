@@ -3446,6 +3446,10 @@ html[dir="ltr"] .switch.on::after {
   text-align: start;
   display: grid;
   gap: var(--space-2);
+  /* Accounts carry eight fields, so the window scrolls instead of overflowing. */
+  max-height: min(88vh, 700px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .quick-create-card .recovery-badge {
@@ -3507,6 +3511,33 @@ html[dir="ltr"] .switch.on::after {
 
 .quick-create-dot.active {
   border-color: var(--text-primary);
+}
+
+/* The model fields inside the window (accounts have several). */
+.quick-create-fields {
+  display: grid;
+  gap: var(--space-3);
+  text-align: start;
+}
+
+.quick-create-fields .form-group {
+  margin: 0;
+}
+
+.quick-create-visual[hidden] {
+  display: none;
+}
+
+.quick-create-visual .form-label {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.quick-create-hint {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-secondary);
 }
 
 /* The trailing "add new" row inside the native selects. */

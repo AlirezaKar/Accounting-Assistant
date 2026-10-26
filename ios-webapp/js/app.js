@@ -52,7 +52,7 @@
   };
 
   const DRAFT_TTL_OPTIONS = [0, 1, 5, 10, 15, 30, 60];
-  const MORE_SUBPAGES = new Set(["cms", "converter", "cards", "reports", "backup", "settings", "terms", "guide"]);
+  const MORE_SUBPAGES = new Set(["cms", "converter", "cards", "reports", "backup", "settings", "security", "terms", "guide"]);
 
   // Personalization palettes: one primary accent per palette. Semantic
   // income/expense/warning colors stay separate so meaning does not change
@@ -398,6 +398,7 @@
     reports: "more",
     backup: "more",
     settings: "more",
+    security: "more",
     terms: "more"
   };
 
@@ -745,8 +746,14 @@
     if (container) container.scrollTop = 0;
   }
 
+  // Security is nested one level deeper: its back target is Settings.
+  function parentTabFor(tabName) {
+    return tabName === "security" ? "settings" : "more";
+  }
+
   function goBackToMore() {
     if (!MORE_SUBPAGES.has(currentTab)) return;
+    const parent = parentTabFor(currentTab);
     const state = window.history && window.history.state;
     if (state && state.accountingAssistantApp && state.tab === currentTab && state.parent === "more" && window.history.length > 1) {
       const fromTab = currentTab;
@@ -754,14 +761,14 @@
       // Fall back if a browser exposes History but does not dispatch popstate.
       setTimeout(() => {
         if (currentTab === fromTab) {
-          replaceAppHistory("more");
-          switchTab("more", { fromHistory: true });
+          replaceAppHistory(parent);
+          switchTab(parent, { fromHistory: true });
         }
       }, 350);
       return;
     }
-    replaceAppHistory("more");
-    switchTab("more", { fromHistory: true });
+    replaceAppHistory(parent);
+    switchTab(parent, { fromHistory: true });
   }
 
   function navigateToTab(tabName) {
@@ -852,6 +859,8 @@
       renderBackup(container);
     } else if (currentTab === "settings") {
       renderSettings(container);
+    } else if (currentTab === "security") {
+      renderSecurity(container);
     } else if (currentTab === "terms") {
       renderTerms(container);
     } else if (currentTab === "guide") {
@@ -1280,8 +1289,21 @@
   }
 
   // --- CMS (Categories & Custom Data Manager) View ---
-  let cmsEditingId = null;
+  // Each tab is one model. Instead of a form permanently parked on the page,
+  // the tab shows a single "new item" button (plus the list of saved items);
+  // the button opens the same field-aware window the transaction form uses.
   let cmsGroupFilter = "expense_category";
+
+  const CMS_GROUP_TYPES = [
+    "expense_category",
+    "income_category",
+    "micro_category",
+    "account",
+    "necessity",
+    "merchant",
+    "tag",
+    "quick_title"
+  ];
 
   function getCmsGroupLabel(gtype, lang) {
     const map = {
@@ -1297,131 +1319,72 @@
     return tr(map[gtype] || gtype, lang);
   }
 
+  // Short model summary shown under each saved row (accounts carry the most).
+  function cmsItemDetail(item, lang) {
+    if (item.group_type !== "account") return "";
+    const parts = [];
+    if (item.bank_name) parts.push(item.bank_name);
+    const digits = item.card_number || item.account_number || "";
+    if (digits) parts.push(`•••• ${String(digits).slice(-4)}`);
+    if (item.iban) parts.push(`IR•••• ${String(item.iban).slice(-4)}`);
+    if (item.balance_rial !== undefined && item.balance_rial !== "") {
+      parts.push(`${getMasked() ? "••••••" : formatNumber(Number(item.balance_rial) || 0, lang)} ${lang === "fa" ? "ریال" : "Rial"}`);
+    }
+    return parts.join(" · ");
+  }
+
   function renderCms(container) {
     const lang = getLang();
     const allItems = Store.listCmsItems();
-    const editingItem = cmsEditingId ? allItems.find((x) => x.id === cmsEditingId) : null;
-    const filtered =
-      cmsGroupFilter === "all"
-        ? allItems
-        : allItems.filter((x) => x.group_type === cmsGroupFilter);
-
-    const groups = [
-      "expense_category",
-      "income_category",
-      "micro_category",
-      "account",
-      "necessity",
-      "merchant",
-      "tag",
-      "quick_title"
-    ];
-
     const curGroup = cmsGroupFilter;
-    const curIcon = editingItem ? editingItem.icon || "" : "";
-    const curColor = editingItem ? editingItem.color || "#10B981" : "#10B981";
+    const filtered = allItems.filter((x) => x.group_type === curGroup);
 
     container.innerHTML = `
       ${pageHeadHtml({ title: tr("cms_title", lang), sub: tr("more_cms_sub", lang), backTo: "more", lang })}
       <div class="cms-subnav" role="tablist" aria-label="${tr("cms_title", lang)}">
-        ${groups.map((g) => `<button type="button" role="tab" aria-selected="${g === cmsGroupFilter}" class="chip-btn ${g === cmsGroupFilter ? "active" : ""}" data-cms-page="${g}">${getCmsGroupLabel(g, lang)}</button>`).join("")}
+        ${CMS_GROUP_TYPES.map((g) => `<button type="button" role="tab" aria-selected="${g === curGroup}" class="chip-btn ${g === curGroup ? "active" : ""}" data-cms-page="${g}">${getCmsGroupLabel(g, lang)}</button>`).join("")}
       </div>
       <div class="ios-card">
         <div class="card-header">
-          <h3 class="card-title">${tr("cms_title", lang)}</h3>
+          <h3 class="card-title">${getCmsGroupLabel(curGroup, lang)}</h3>
           <button class="icon-pill-btn" id="btnResetCmsDefaults">${tr("cms_btn_reset_defaults", lang)}</button>
         </div>
-        <p style="font-size:12.5px;color:var(--text-secondary);margin-top:0;">
-          ${tr("cms_subtitle", lang)}
-        </p>
-
-        <h4>${getCmsGroupLabel(curGroup, lang)}</h4>
-        <input type="hidden" id="cmsGroupInput" value="${curGroup}" />
-        <div class="filter-selects-row form-group">
-          <div>
-            <label class="form-label">${tr("cms_lbl_name_fa", lang)}</label>
-            <input
-              type="text"
-              class="ios-input"
-              id="cmsNameFa"
-              placeholder="${tr("cms_ph_name_fa", lang)}"
-              value="${escapeHtml(editingItem ? editingItem.name_fa : "")}"
-            />
-          </div>
-          <div>
-            <label class="form-label">${tr("cms_lbl_name_en", lang)}</label>
-            <input
-              type="text"
-              class="ios-input"
-              id="cmsNameEn"
-              value="${escapeHtml(editingItem ? editingItem.name_en : "")}"
-            />
-          </div>
-        </div>
-
-        <div class="filter-selects-row form-group">
-          <div>
-            <label class="form-label">${tr("cms_lbl_icon", lang)}</label>
-            <select class="ios-select" id="cmsIconSelect">
-              ${CMS_ICON_CHOICES.map(
-                (ic) =>
-                  `<option value="${ic}" ${ic === curIcon ? "selected" : ""}>${
-                    ic === "" ? tr("cms_icon_optional_none", lang) : ic
-                  }</option>`
-              ).join("")}
-            </select>
-          </div>
-          <div>
-            <label class="form-label">${tr("cms_lbl_color", lang)}</label>
-            <select class="ios-select" id="cmsColorSelect">
-              ${CMS_COLOR_CHOICES.map(
-                (c) =>
-                  `<option value="${c.hex}" ${c.hex === curColor ? "selected" : ""}>${c[lang]}</option>`
-              ).join("")}
-            </select>
-          </div>
-        </div>
-
-        <div class="quick-actions-row" style="margin-bottom:0;">
-          <button type="button" class="btn-primary" id="btnSaveCmsItem">
-            ${editingItem ? tr("cms_btn_update", lang) : tr("cms_btn_add", lang)}
-          </button>
-          ${
-            editingItem
-              ? `<button type="button" class="btn-secondary" id="btnCancelCmsEdit">${tr("btn_cancel", lang)}</button>`
-              : ""
-          }
-        </div>
+        <p class="card-desc">${tr("cms_subtitle", lang)}</p>
+        <button type="button" class="btn-primary" id="btnAddCmsItem">＋ ${tr("cms_btn_new_item", lang)}</button>
       </div>
 
       <div class="ios-card">
-        <div class="fx-grid">
-          ${filtered
-            .map(
-              (item) => `
+        <div class="section-label">${getCmsGroupLabel(curGroup, lang)}</div>
+        ${
+          filtered.length
+            ? `<div class="fx-grid">${filtered
+                .map((item) => {
+                  const detail = cmsItemDetail(item, lang);
+                  const subline = detail
+                    ? `<div class="fx-rate-sub" style="color:${item.color || "var(--text-secondary)"}">${escapeHtml(detail)}</div>`
+                    : "";
+                  return `
               <div class="fx-row-card">
                 <div class="fx-left">
                   <span class="fx-flag" style="font-size:20px;">${item.icon || "—"}</span>
                   <div>
                     <div class="fx-name">${escapeHtml(item.name_fa)} ${
-                item.name_en && item.name_en !== item.name_fa
-                  ? `<small style="color:var(--text-secondary)">(${escapeHtml(item.name_en)})</small>`
-                  : ""
-              }</div>
-                    <div class="fx-rate-sub" style="color:${item.color || "var(--text-secondary)"}">
-                      ${getCmsGroupLabel(item.group_type, lang)}
-                    </div>
+                      item.name_en && item.name_en !== item.name_fa
+                        ? `<small style="color:var(--text-secondary)">(${escapeHtml(item.name_en)})</small>`
+                        : ""
+                    }</div>
+                    ${subline}
                   </div>
                 </div>
                 <div class="tx-icon-actions">
                   <button type="button" class="icon-action-btn" data-edit-cms="${item.id}" title="${tr("btn_edit", lang)}" aria-label="${tr("btn_edit", lang)}">${editIconSvg()}</button>
                   <button type="button" class="icon-action-btn danger" data-del-cms="${item.id}" title="${tr("btn_delete", lang)}" aria-label="${tr("btn_delete", lang)}">${deleteIconSvg()}</button>
                 </div>
-              </div>
-            `
-            )
-            .join("")}
-        </div>
+              </div>`;
+                })
+                .join("")}</div>`
+            : `<p class="card-desc" id="cmsEmptyGroup">${tr("cms_empty_group", lang)}</p>`
+        }
       </div>
     `;
 
@@ -1433,53 +1396,22 @@
       renderCms(container);
     });
 
-    document.getElementById("btnSaveCmsItem").addEventListener("click", async () => {
-      const fa = document.getElementById("cmsNameFa").value.trim();
-      const en = document.getElementById("cmsNameEn").value.trim();
-      if (!fa && !en) {
-        markFieldError(document.getElementById("cmsNameFa"));
-        alert(tr("err_title", lang));
-        document.getElementById("cmsNameFa").focus();
-        return;
-      }
-      Store.saveCmsItem({
-        id: editingItem ? editingItem.id : undefined,
-        code: editingItem ? editingItem.code : undefined,
-        group_type: document.getElementById("cmsGroupInput").value,
-        name_fa: fa || en,
-        name_en: en || fa,
-        icon: document.getElementById("cmsIconSelect").value,
-        color: document.getElementById("cmsColorSelect").value
-      });
-      const saveButton = document.getElementById("btnSaveCmsItem");
-      setButtonLoading(saveButton, true);
-      try { await Store.flush(); } catch (_) { setButtonLoading(saveButton, false); return; }
-      cmsEditingId = null;
-      showToast(tr("toast_saved", lang));
-      renderCms(container);
+    document.getElementById("btnAddCmsItem").addEventListener("click", () => {
+      openCmsItemForm({ groupType: curGroup, onSaved: () => renderCms(container) });
     });
-
-    const btnCancel = document.getElementById("btnCancelCmsEdit");
-    if (btnCancel) {
-      btnCancel.addEventListener("click", () => {
-        cmsEditingId = null;
-        renderCms(container);
-      });
-    }
 
     container.querySelectorAll("[data-cms-page]").forEach((button) => {
       button.addEventListener("click", () => {
         cmsGroupFilter = button.dataset.cmsPage;
-        cmsEditingId = null;
         renderCms(container);
       });
     });
 
     container.querySelectorAll("[data-edit-cms]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        cmsEditingId = btn.getAttribute("data-edit-cms");
-        renderCms(container);
-        container.scrollTop = 0;
+        const item = Store.listCmsItems("all").find((x) => x.id === btn.getAttribute("data-edit-cms"));
+        if (!item) return;
+        openCmsItemForm({ groupType: item.group_type, item, onSaved: () => renderCms(container) });
       });
     });
 
@@ -2383,8 +2315,6 @@
     const scrollTop = container.scrollTop;
     const lang = getLang();
     const settings = Store.getSettings();
-    const recoveryCode = String(settings.app_recovery_code || "");
-    const recoveryCodeUsed = Boolean(recoveryCode && settings.app_recovery_used_at);
     const currentFont = settings.font_choice || "vazir_nazanin";
     const themeMode = getThemeMode();
     const resolvedTheme = getResolvedTheme();
@@ -2493,48 +2423,12 @@
       <section class="ios-card settings-card" aria-label="${tr("security_title", lang)}">
         <div class="section-label">${tr("security_title", lang)}</div>
         <p class="card-desc">${tr("security_desc", lang)}</p>
-        <div class="pin-row">
-          <input
-            type="password"
-            inputmode="numeric"
-            pattern="[0-9]*"
-            autocomplete="off"
-            class="ios-input"
-            id="pinSetupInput"
-            placeholder="${tr("pin_placeholder", lang)}"
-          />
-          <button type="button" class="btn-primary btn-compact" id="btnSavePin">${tr("btn_set_pin", lang)}</button>
-        </div>
-        ${
-          Store.getSettings().app_pin
-            ? `<button type="button" class="btn-secondary btn-compact btn-danger-outline" id="btnRemovePin">${tr("btn_remove_pin", lang)}</button>`
-            : ""
-        }
-        ${settings.app_pin
-          ? `<div class="biometric-setting"><p class="card-desc">${tr("biometric_setting_desc", lang)}</p><button type="button" class="btn-secondary" id="btnBiometricToggle">${getBiometricCredential() ? tr("biometric_disable", lang) : tr("biometric_enable", lang)}</button></div>`
-          : `<p class="biometric-help">${tr("biometric_requires_pin", lang)}</p>`}
-
-        <div class="setting-block recovery-setting">
-          <div class="setting-block-head">
-            <strong>${tr("security_recovery_title", lang)}</strong>
-            <small>${recoveryCode ? tr("security_recovery_set", lang) : tr("security_recovery_unset", lang)}</small>
-          </div>
-          <p class="color-studio-hint">${tr("security_recovery_desc", lang)}</p>
-          ${recoveryCodeUsed ? `<p class="recovery-used-hint">${tr("security_recovery_used_hint", lang)}</p>` : ""}
-          ${
-            settings.app_pin
-              ? `<div class="recovery-setting-actions">
-                  <button type="button" class="btn-secondary btn-compact" id="btnCreateRecovery">${recoveryCode ? tr("btn_regenerate_recovery", lang) : tr("btn_create_recovery", lang)}</button>
-                  ${recoveryCode ? `<button type="button" class="btn-secondary btn-compact btn-danger-outline" id="btnRemoveRecovery">${tr("btn_remove_recovery", lang)}</button>` : ""}
-                </div>`
-              : `<p class="biometric-help">${tr("security_recovery_requires_pin", lang)}</p>`
-          }
-        </div>
+        ${moreRowHtml("security", "security", tr("page_security_title", lang), tr("page_security_sub", lang), lang)}
       </section>
 
       <section class="ios-card settings-card" aria-label="${tr("settings_group_about", lang)}">
         <div class="section-label">${tr("settings_group_about", lang)}</div>
-        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.13</strong><ul><li>${lang === "fa" ? "ویرایش یک تراکنش دیگر تاریخش را به امروز تغییر نمی‌دهد؛ تاریخ قبلی حفظ می‌شود." : "Editing a transaction no longer moves it to today \u2014 its own date is kept."}</li><li>${lang === "fa" ? "در فهرست دسته‌بندی و حساب، آخرین گزینه «افزودن جدید» است و پنجره‌ای برای ساختن همان‌جا باز می‌کند؛ فهرست خالی هم پیام «چیزی نیست» می‌دهد." : "The category and account lists end with an \u201cadd new\u201d row that opens a create window; empty lists say so instead of showing nothing."}</li><li>${lang === "fa" ? "برچسب‌هایی که در فرم می‌نویسی خودکار ذخیره می‌شوند و دفعه بعد به‌صورت چیپ می‌بینی؛ دکمه «افزودن برچسب» هم پنجره خودش را دارد." : "Tags typed in the form are saved automatically and show up as chips next time; the \u201cadd tag\u201d chip has its own window."}</li></ul></div><div class="patch-version"><strong>v1.12</strong><ul><li>${lang === "fa" ? "رفع آفست لمس روی گوشی: حالا هر جا را که می‌زنی همان‌جا کار می‌کند (بدون نیاز به چند میلی‌متر پایین‌تر). پیش‌فرض‌های خرد هم فشرده‌تر شدند و می‌توانند همه فیلدهای تراکنش را نگه دارند؛ فقط عنوان و مبلغ لازم است." : "Fixed the on-phone touch offset - taps now register exactly where you press. Micro presets are more compact and can store every transaction field; only title and amount are required."}</li></ul></div><div class="patch-version"><strong>v1.11</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، نوع «خرد» حالا پیش‌فرض‌های خودش را دارد: یک‌بار نام و مبلغ را بساز (مثلاً قهوه ۲۵٬۰۰۰) و بعد با یک ضربه مبلغ و عنوان را پر کن. پیش‌فرض‌ها فقط برای تراکنش خرد نمایش داده می‌شوند و از همان بخش قابل حذف‌اند." : "The micro transaction form now has its own presets: save a name and amount once (e.g. Coffee 25,000) and fill both with a single tap. They only appear for micro transactions and can be removed from the same panel."}</li></ul></div><div class="patch-version"><strong>v1.10</strong><ul><li>${lang === "fa" ? "کد بازیابی فقط همان یک بار تو را وارد برنامه می‌کند و چیزی را پاک نمی‌کند: رمز عبور، Face ID و خود کد بازیابی سر جایشان می‌مانند. اگر کد استفاده شود، تنظیمات → امنیت یادآوری می‌کند که کد تازه‌ای بسازی." : "A recovery code now only signs you in that once \u2014 it no longer clears anything, so the passcode, biometrics and the code itself all stay. When a code has been used, Settings \u2192 Security reminds you to create a fresh one."}</li></ul></div><div class="patch-version"><strong>v1.9</strong><ul><li>${lang === "fa" ? "پنجره «بازیابی دسترسی» حالا یک پنجره مستقل با فهرست روش‌هاست (کد بازیابی، پاک‌کردن داده‌ها) و روش‌های تازه را می‌توان به همین فهرست اضافه کرد. غیرفعال‌کردن قفل برنامه هم پیش از انجام، رمز عبور فعلی را می‌خواهد." : "Recovery now opens its own window listing the available methods (recovery code, erase data), so more can be added to the same list. Turning the app lock off now asks for the current passcode first."}</li></ul></div><div class="patch-version"><strong>v1.8</strong><ul><li>${lang === "fa" ? "کد بازیابی: از تنظیمات → امنیت یک کد بازیابی بساز؛ اگر رمز عبور را فراموش کردی، از صفحه قفل با «رمز عبورم را فراموش کرده‌ام» می‌توانی با همان کد وارد شوی یا در آخرین حالت همه داده‌ها را پاک کنی." : "Recovery code: create one in Settings → Security. If you forget your passcode, the lock screen\u2019s \u201cI forgot my passcode\u201d flow lets you get back in with it \u2014 or, as a last resort, erase the data."}</li></ul></div><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به پایین صفحه چسبیدند و هنگام اسکرول همیشه در دسترس می‌مانند و در پایان فرم سر جای خودشان می‌ایستند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form keeps Save and Cancel pinned to the bottom while you scroll; they settle into place at the end of the form, and fields are roomier so everything stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
+        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.14</strong><ul><li>${lang === "fa" ? "پنجره ساخت مورد تازه حالا فیلدهای همان مدل را نشان می‌دهد: حساب علاوه بر نام، بانک، صاحب حساب، شماره کارت، شبا، شماره حساب و موجودی را هم می‌پرسد و ورودی‌ها را بررسی می‌کند." : "The create window now shows the fields of the model it creates: an account also asks for bank, holder, card number, Sheba, account number and balance, and validates them before saving."}</li><li>${lang === "fa" ? "در صفحه مدیریت داده‌ها به‌جای فرم همیشه‌باز، یک دکمه «مورد تازه» بالای فهرست موارد ساخته‌شده است و همان پنجره کامل را باز می‌کند؛ ویرایش هم از همان پنجره انجام می‌شود." : "The Categories & Custom Data page now keeps one \u201cNew item\u201d button above the list of saved items instead of a permanently open form, and edit re-opens the same full window."}</li><li>${lang === "fa" ? "بخش قفل، Face ID و کد بازیابی از پایین تنظیمات جدا شد و صفحه اختصاصی «تنظیمات ← امنیت» را دارد؛ همچنین «مدیریت داده‌ها» به گروه داده و تنظیمات صفحه «بیشتر» منتقل شد." : "The lock, Face ID and recovery code moved off the bottom of Settings onto their own Settings \u2192 Security page, and Categories & Custom Data now sits in the Data & settings group of More."}</li></ul></div><div class="patch-version"><strong>v1.13</strong><ul><li>${lang === "fa" ? "ویرایش یک تراکنش دیگر تاریخش را به امروز تغییر نمی‌دهد؛ تاریخ قبلی حفظ می‌شود." : "Editing a transaction no longer moves it to today \u2014 its own date is kept."}</li><li>${lang === "fa" ? "در فهرست دسته‌بندی و حساب، آخرین گزینه «افزودن جدید» است و پنجره‌ای برای ساختن همان‌جا باز می‌کند؛ فهرست خالی هم پیام «چیزی نیست» می‌دهد." : "The category and account lists end with an \u201cadd new\u201d row that opens a create window; empty lists say so instead of showing nothing."}</li><li>${lang === "fa" ? "برچسب‌هایی که در فرم می‌نویسی خودکار ذخیره می‌شوند و دفعه بعد به‌صورت چیپ می‌بینی؛ دکمه «افزودن برچسب» هم پنجره خودش را دارد." : "Tags typed in the form are saved automatically and show up as chips next time; the \u201cadd tag\u201d chip has its own window."}</li></ul></div><div class="patch-version"><strong>v1.12</strong><ul><li>${lang === "fa" ? "رفع آفست لمس روی گوشی: حالا هر جا را که می‌زنی همان‌جا کار می‌کند (بدون نیاز به چند میلی‌متر پایین‌تر). پیش‌فرض‌های خرد هم فشرده‌تر شدند و می‌توانند همه فیلدهای تراکنش را نگه دارند؛ فقط عنوان و مبلغ لازم است." : "Fixed the on-phone touch offset - taps now register exactly where you press. Micro presets are more compact and can store every transaction field; only title and amount are required."}</li></ul></div><div class="patch-version"><strong>v1.11</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، نوع «خرد» حالا پیش‌فرض‌های خودش را دارد: یک‌بار نام و مبلغ را بساز (مثلاً قهوه ۲۵٬۰۰۰) و بعد با یک ضربه مبلغ و عنوان را پر کن. پیش‌فرض‌ها فقط برای تراکنش خرد نمایش داده می‌شوند و از همان بخش قابل حذف‌اند." : "The micro transaction form now has its own presets: save a name and amount once (e.g. Coffee 25,000) and fill both with a single tap. They only appear for micro transactions and can be removed from the same panel."}</li></ul></div><div class="patch-version"><strong>v1.10</strong><ul><li>${lang === "fa" ? "کد بازیابی فقط همان یک بار تو را وارد برنامه می‌کند و چیزی را پاک نمی‌کند: رمز عبور، Face ID و خود کد بازیابی سر جایشان می‌مانند. اگر کد استفاده شود، تنظیمات → امنیت یادآوری می‌کند که کد تازه‌ای بسازی." : "A recovery code now only signs you in that once \u2014 it no longer clears anything, so the passcode, biometrics and the code itself all stay. When a code has been used, Settings \u2192 Security reminds you to create a fresh one."}</li></ul></div><div class="patch-version"><strong>v1.9</strong><ul><li>${lang === "fa" ? "پنجره «بازیابی دسترسی» حالا یک پنجره مستقل با فهرست روش‌هاست (کد بازیابی، پاک‌کردن داده‌ها) و روش‌های تازه را می‌توان به همین فهرست اضافه کرد. غیرفعال‌کردن قفل برنامه هم پیش از انجام، رمز عبور فعلی را می‌خواهد." : "Recovery now opens its own window listing the available methods (recovery code, erase data), so more can be added to the same list. Turning the app lock off now asks for the current passcode first."}</li></ul></div><div class="patch-version"><strong>v1.8</strong><ul><li>${lang === "fa" ? "کد بازیابی: از تنظیمات → امنیت یک کد بازیابی بساز؛ اگر رمز عبور را فراموش کردی، از صفحه قفل با «رمز عبورم را فراموش کرده‌ام» می‌توانی با همان کد وارد شوی یا در آخرین حالت همه داده‌ها را پاک کنی." : "Recovery code: create one in Settings → Security. If you forget your passcode, the lock screen\u2019s \u201cI forgot my passcode\u201d flow lets you get back in with it \u2014 or, as a last resort, erase the data."}</li></ul></div><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به پایین صفحه چسبیدند و هنگام اسکرول همیشه در دسترس می‌مانند و در پایان فرم سر جای خودشان می‌ایستند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form keeps Save and Cancel pinned to the bottom while you scroll; they settle into place at the end of the form, and fields are roomier so everything stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
       </section>
     `;
 
@@ -2820,6 +2714,66 @@
       });
     }
 
+    container.scrollTop = scrollTop;
+  }
+
+  // --- Security page (own tab under Settings) ------------------------------
+  // The lock, biometrics and recovery code used to sit at the bottom of the
+  // long Settings page; they now own a page reached from Settings -> Security.
+  function renderSecurity(container) {
+    const scrollTop = container.scrollTop;
+    const lang = getLang();
+    const settings = Store.getSettings();
+    const recoveryCode = String(settings.app_recovery_code || "");
+    const recoveryCodeUsed = Boolean(recoveryCode && settings.app_recovery_used_at);
+
+    container.innerHTML = `
+      ${pageHeadHtml({ title: tr("page_security_title", lang), sub: tr("page_security_sub", lang), backTo: "settings", lang })}
+      <section class="ios-card settings-card" aria-label="${tr("security_title", lang)}">
+        <div class="section-label">${tr("security_title", lang)}</div>
+        <p class="card-desc">${tr("security_desc", lang)}</p>
+        <div class="pin-row">
+          <input
+            type="password"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            autocomplete="off"
+            class="ios-input"
+            id="pinSetupInput"
+            placeholder="${tr("pin_placeholder", lang)}"
+          />
+          <button type="button" class="btn-primary btn-compact" id="btnSavePin">${tr("btn_set_pin", lang)}</button>
+        </div>
+        ${
+          Store.getSettings().app_pin
+            ? `<button type="button" class="btn-secondary btn-compact btn-danger-outline" id="btnRemovePin">${tr("btn_remove_pin", lang)}</button>`
+            : ""
+        }
+        ${settings.app_pin
+          ? `<div class="biometric-setting"><p class="card-desc">${tr("biometric_setting_desc", lang)}</p><button type="button" class="btn-secondary" id="btnBiometricToggle">${getBiometricCredential() ? tr("biometric_disable", lang) : tr("biometric_enable", lang)}</button></div>`
+          : `<p class="biometric-help">${tr("biometric_requires_pin", lang)}</p>`}
+
+        <div class="setting-block recovery-setting">
+          <div class="setting-block-head">
+            <strong>${tr("security_recovery_title", lang)}</strong>
+            <small>${recoveryCode ? tr("security_recovery_set", lang) : tr("security_recovery_unset", lang)}</small>
+          </div>
+          <p class="color-studio-hint">${tr("security_recovery_desc", lang)}</p>
+          ${recoveryCodeUsed ? `<p class="recovery-used-hint">${tr("security_recovery_used_hint", lang)}</p>` : ""}
+          ${
+            settings.app_pin
+              ? `<div class="recovery-setting-actions">
+                  <button type="button" class="btn-secondary btn-compact" id="btnCreateRecovery">${recoveryCode ? tr("btn_regenerate_recovery", lang) : tr("btn_create_recovery", lang)}</button>
+                  ${recoveryCode ? `<button type="button" class="btn-secondary btn-compact btn-danger-outline" id="btnRemoveRecovery">${tr("btn_remove_recovery", lang)}</button>` : ""}
+                </div>`
+              : `<p class="biometric-help">${tr("security_recovery_requires_pin", lang)}</p>`
+          }
+        </div>
+      </section>
+    `;
+
+    bindGoTabs(container);
+
     const btnSavePin = document.getElementById("btnSavePin");
     if (btnSavePin) {
       btnSavePin.addEventListener("click", () => {
@@ -2834,7 +2788,7 @@
         Store.updateSetting("app_pin", rawPin);
         showToast(tr("toast_saved", lang));
         applyAppearance();
-        renderSettings(container);
+        renderSecurity(container);
       });
     }
 
@@ -2853,7 +2807,7 @@
         Store.updateSetting("app_biometric", null);
         showToast(tr("pin_disabled_toast", getLang()));
         applyAppearance();
-        renderSettings(container);
+        renderSecurity(container);
       });
     }
 
@@ -2866,7 +2820,7 @@
         Store.updateSetting("app_recovery_used_at", "");
         showRecoveryCodeDialog(code);
         showToast(tr("recovery_toast_created", lang));
-        renderSettings(container);
+        renderSecurity(container);
       });
     }
 
@@ -2877,7 +2831,7 @@
         Store.updateSetting("app_recovery_created_at", "");
         Store.updateSetting("app_recovery_used_at", "");
         showToast(tr("recovery_toast_removed", lang));
-        renderSettings(container);
+        renderSecurity(container);
       });
     }
 
@@ -2902,7 +2856,7 @@
             showToast(tr("biometric_enabled_toast", lang));
           }
           applyAppearance();
-          renderSettings(container);
+          renderSecurity(container);
         } catch (error) {
           const message = error && error.name === "NotAllowedError"
             ? "biometric_setup_cancelled"
@@ -3105,6 +3059,7 @@
     cards: '<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6 15h4"/>',
     reports: '<path d="M4 20V9m5 11V5m5 15v-7m5 7V8"/>',
     backup: '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/><path d="M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
+    security: '<path d="M12 3.2 20 6v6c0 4.4-3.2 7.9-8 8.8-4.8-.9-8-4.4-8-8.8V6Z"/><path d="M9.2 12.2l2 2 3.6-3.8"/>',
     settings: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/>',
     terms: '<path d="M7 3h7l4 4v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
     guide: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1 1-1.1 1.8v.4"/><path d="M12 17.2h.01"/>'
@@ -3131,7 +3086,6 @@
         key: "tools",
         label: tr("more_group_tools", lang),
         rows: [
-          ["cms", "cms", tr("cms_title", lang), tr("more_cms_sub", lang)],
           ["converter", "converter", tr("tab_converter", lang), tr("more_converter_sub", lang)],
           ["cards", "cards", tr("bank_cards", lang), tr("more_cards_sub", lang)],
           ["reports", "reports", tr("reports_title", lang), tr("more_reports_sub", lang)]
@@ -3141,6 +3095,7 @@
         key: "data",
         label: tr("more_group_data", lang),
         rows: [
+          ["cms", "cms", tr("cms_title", lang), tr("more_cms_sub", lang)],
           ["backup", "backup", tr("backup_title", lang), tr("more_backup_sub", lang)],
           ["settings", "settings", tr("page_settings_title", lang), tr("more_settings_sub", lang)]
         ]
@@ -3796,13 +3751,44 @@
     return formatRecoveryCode(out);
   }
 
-  // --- Quick create (category / account / tag from the transaction form) ----
-  // The dropdowns end with an "add new" row; picking it opens this window so a
-  // field can be created without leaving the half-filled form.
+  // --- Shared item window (category / account / tag / any CMS list) ---------
+  // Each list owns its own model: a category is just a name, icon and colour,
+  // while an account also carries bank, holder, card, IBAN, account number and
+  // balance. The window renders the fields for the type it is handed, so the
+  // transaction form and the CMS manager both create full records.
   const QUICK_CREATE_GLYPHS = ["◍", "▤", "◈", "⌂", "⇄", "✚", "▷", "◆", "▥", "○", "▣", "▭"];
   const QUICK_CREATE_COLORS = ["#10B981", "#F59E0B", "#3B82F6", "#8B5CF6", "#EC4899", "#14B8A6", "#EF4444", "#64748B"];
 
-  let quickCreateState = { kind: "", icon: QUICK_CREATE_GLYPHS[0], color: QUICK_CREATE_COLORS[0], onSaved: null };
+  // Extra model fields, per list type. Kept declarative so adding a field to a
+  // model is one entry here (rendered, filled, validated and saved generically).
+  const CMS_MODEL_FIELDS = {
+    account: [
+      { key: "bank_name", labelKey: "bank_name", type: "text" },
+      { key: "card_holder", labelKey: "card_holder", type: "text" },
+      { key: "card_number", labelKey: "card_number", type: "text", ltr: true, numeric: true, maxlength: 16 },
+      { key: "iban", labelKey: "iban", type: "text", ltr: true, maxlength: 26 },
+      { key: "account_number", labelKey: "account_number", type: "text", ltr: true, numeric: true, maxlength: 34 },
+      { key: "balance_rial", labelKey: "card_balance", type: "amount", hintKey: "card_balance_hint" }
+    ]
+  };
+
+  function cmsModelFields(groupType) {
+    return CMS_MODEL_FIELDS[groupType] || [];
+  }
+
+  // Tags are free-text labels, so glyph/colour pickers only clutter them.
+  function cmsModelHasVisuals(groupType) {
+    return groupType !== "tag";
+  }
+
+  let quickCreateState = {
+    groupType: "expense_category",
+    editing: null,
+    icon: QUICK_CREATE_GLYPHS[0],
+    color: QUICK_CREATE_COLORS[0],
+    titleKey: "",
+    onSaved: null
+  };
 
   function quickCreateGroupType(kind) {
     return {
@@ -3845,76 +3831,187 @@
     }
   }
 
+  // Renders the extra inputs that belong to the model being created/edited.
+  function renderQuickCreateModelFields(values) {
+    const lang = getLang();
+    const host = document.getElementById("quickCreateExtraFields");
+    if (!host) return;
+    const fields = cmsModelFields(quickCreateState.groupType);
+    host.innerHTML = fields
+      .map((field) => {
+        const label = tr(field.labelKey, lang);
+        const attrs = [
+          field.ltr ? 'dir="ltr"' : "",
+          field.numeric ? 'inputmode="numeric"' : "",
+          field.maxlength ? `maxlength="${field.maxlength}"` : ""
+        ].filter(Boolean).join(" ");
+        const raw = values && values[field.key] !== undefined && values[field.key] !== null ? String(values[field.key]) : "";
+        const shown = field.type === "amount" && raw !== "" ? Number(raw).toLocaleString("en-US") : raw;
+        const input = `<input class="ios-input${field.type === "amount" ? " nazanin-num" : ""}" id="qc_${field.key}" type="text" autocomplete="off" value="${escapeHtml(shown)}" placeholder="${escapeHtml(label)}" ${attrs} />`;
+        return `<div class="form-group quick-create-field"><label class="form-label" for="qc_${field.key}">${label}</label>${input}${
+          field.hintKey ? `<div class="quick-create-hint">${tr(field.hintKey, lang)}</div>` : ""
+        }</div>`;
+      })
+      .join("");
+    const amountInput = host.querySelector("#qc_balance_rial");
+    if (amountInput) amountInput.addEventListener("input", () => formatAmountTyping(amountInput));
+  }
+
   function closeQuickCreate() {
     const overlay = document.getElementById("quickCreateOverlay");
     if (overlay) overlay.hidden = true;
-    quickCreateState = { kind: "", icon: QUICK_CREATE_GLYPHS[0], color: QUICK_CREATE_COLORS[0], onSaved: null };
-  }
-
-  // Opens the window; onSaved receives the freshly created CMS item.
-  function openQuickCreate(kind, onSaved) {
-    const overlay = document.getElementById("quickCreateOverlay");
-    const input = document.getElementById("quickCreateName");
-    const error = document.getElementById("quickCreateError");
-    if (!overlay || !input) return;
-    const lang = getLang();
     quickCreateState = {
-      kind,
+      groupType: "expense_category",
+      editing: null,
       icon: QUICK_CREATE_GLYPHS[0],
       color: QUICK_CREATE_COLORS[0],
+      titleKey: "",
+      onSaved: null
+    };
+  }
+
+  // Opens the window. `item` fills it for editing; `onSaved` receives the saved
+  // CMS item. Every caller (transaction form, CMS page) goes through here.
+  function openCmsItemForm({ groupType, item = null, titleKey = "", onSaved = null }) {
+    const overlay = document.getElementById("quickCreateOverlay");
+    const nameInput = document.getElementById("quickCreateName");
+    if (!overlay || !nameInput) return;
+    const lang = getLang();
+    const type = groupType || "expense_category";
+    quickCreateState = {
+      groupType: type,
+      editing: item || null,
+      icon: item && item.icon ? item.icon : QUICK_CREATE_GLYPHS[0],
+      color: item && item.color ? item.color : QUICK_CREATE_COLORS[0],
+      titleKey,
       onSaved: typeof onSaved === "function" ? onSaved : null
     };
     const title = document.getElementById("quickCreateTitle");
     const hint = document.getElementById("quickCreateHint");
     const save = document.getElementById("btnQuickCreateSave");
     const cancel = document.getElementById("btnQuickCreateCancel");
-    if (title) title.textContent = tr(quickCreateTitleKey(kind), lang);
-    if (hint) hint.textContent = tr("quick_create_hint", lang);
+    const error = document.getElementById("quickCreateError");
+    if (title) {
+      title.textContent = titleKey
+        ? tr(titleKey, lang)
+        : `${item ? tr("cms_form_edit_title", lang) : tr("cms_form_add_title", lang)} · ${getCmsGroupLabel(type, lang)}`;
+    }
+    if (hint) hint.textContent = item ? tr("cms_form_edit_hint", lang) : titleKey ? tr("quick_create_hint", lang) : tr("cms_form_add_hint", lang);
     if (save) save.textContent = tr("btn_save", lang);
     if (cancel) cancel.textContent = tr("btn_cancel", lang);
     if (error) {
       error.hidden = true;
       error.textContent = "";
     }
-    input.value = "";
-    input.placeholder = tr("quick_create_name_ph", lang);
-    // Tags are plain text, so the glyph/colour pickers only clutter them.
+    nameInput.value = item ? item.name_fa || "" : "";
+    nameInput.placeholder = tr("quick_create_name_ph", lang);
+    const nameLabel = document.getElementById("quickCreateNameLabel");
+    if (nameLabel) nameLabel.textContent = tr(item ? "cms_lbl_name_fa" : "quick_create_name", lang);
+    const nameEnInput = document.getElementById("quickCreateNameEn");
+    if (nameEnInput) nameEnInput.value = item ? item.name_en || "" : "";
+    const nameEnLabel = document.getElementById("quickCreateNameEnLabel");
+    if (nameEnLabel) nameEnLabel.textContent = tr("cms_lbl_name_en", lang);
+    const iconLabel = document.getElementById("quickCreateIconLabel");
+    if (iconLabel) iconLabel.textContent = tr("quick_create_icon", lang);
+    const colorLabel = document.getElementById("quickCreateColorLabel");
+    if (colorLabel) colorLabel.textContent = tr("quick_create_color", lang);
+    const visuals = cmsModelHasVisuals(type);
+    ["quickCreateIconBlock", "quickCreateColorBlock"].forEach((id) => {
+      const block = document.getElementById(id);
+      if (block) block.hidden = !visuals;
+    });
     const iconsRow = document.getElementById("quickCreateIcons");
     const colorsRow = document.getElementById("quickCreateColors");
-    if (iconsRow) iconsRow.hidden = kind === "tag";
-    if (colorsRow) colorsRow.hidden = kind === "tag";
+    if (iconsRow) iconsRow.hidden = !visuals;
+    if (colorsRow) colorsRow.hidden = !visuals;
+    renderQuickCreateModelFields(item || {});
     renderQuickCreateChoices();
     overlay.hidden = false;
-    setTimeout(() => input.focus(), 60);
+    setTimeout(() => nameInput.focus(), 60);
+  }
+
+  // Transaction form callers keep the small "new category/account/tag" entry.
+  function openQuickCreate(kind, onSaved) {
+    openCmsItemForm({
+      groupType: quickCreateGroupType(kind),
+      titleKey: quickCreateTitleKey(kind),
+      onSaved
+    });
+  }
+
+  function quickCreateError(message) {
+    const error = document.getElementById("quickCreateError");
+    if (error) {
+      error.textContent = message;
+      error.hidden = false;
+    }
+    showToast(message);
   }
 
   async function submitQuickCreate() {
     const lang = getLang();
-    const input = document.getElementById("quickCreateName");
-    const error = document.getElementById("quickCreateError");
-    const name = input ? input.value.trim() : "";
-    if (!name) {
-      if (error) {
-        error.textContent = tr("err_quick_name", lang);
-        error.hidden = false;
+    const nameInput = document.getElementById("quickCreateName");
+    const nameFa = nameInput ? nameInput.value.trim() : "";
+    const nameEnInput = document.getElementById("quickCreateNameEn");
+    const nameEn = nameEnInput ? nameEnInput.value.trim() : "";
+    if (!nameFa && !nameEn) {
+      if (nameInput) {
+        markFieldError(nameInput);
+        nameInput.focus();
       }
-      if (input) {
-        markFieldError(input);
-        input.focus();
-      }
+      quickCreateError(tr("err_quick_name", lang));
       return;
     }
-    const kind = quickCreateState.kind || "category";
-    const groupType = quickCreateGroupType(kind);
+    const groupType = quickCreateState.groupType || "expense_category";
+    const extra = {};
+    for (const field of cmsModelFields(groupType)) {
+      const el = document.getElementById(`qc_${field.key}`);
+      extra[field.key] = el ? el.value.trim() : "";
+    }
+    if (groupType === "account") {
+      const cardNumber = toEnglishDigits(extra.card_number || "").replace(/[\s-]/g, "").toUpperCase();
+      const iban = toEnglishDigits(extra.iban || "").replace(/[\s-]/g, "").toUpperCase();
+      const accountNumber = toEnglishDigits(extra.account_number || "").replace(/[\s-]/g, "").toUpperCase();
+      if (
+        (cardNumber && !/^\d{16}$/.test(cardNumber)) ||
+        (iban && !/^IR\d{24}$/.test(iban)) ||
+        (accountNumber && !/^\d{1,34}$/.test(accountNumber))
+      ) {
+        quickCreateError(tr("card_invalid", lang));
+        return;
+      }
+      const rawBalance = toEnglishDigits(extra.balance_rial || "").replace(/,/g, "").trim();
+      if (rawBalance !== "") {
+        const balance = Number(rawBalance);
+        if (!Number.isFinite(balance) || balance < 0) {
+          quickCreateError(tr("card_balance_invalid", lang));
+          return;
+        }
+        extra.balance_rial = Math.round(balance);
+      } else {
+        delete extra.balance_rial;
+      }
+      extra.card_number = cardNumber;
+      extra.iban = iban;
+      extra.account_number = accountNumber;
+    }
+    const editing = quickCreateState.editing;
+    const visuals = cmsModelHasVisuals(groupType);
     const item = Store.saveCmsItem({
+      ...extra,
+      id: editing ? editing.id : undefined,
+      code: editing ? editing.code : undefined,
       group_type: groupType,
-      name_fa: name,
-      name_en: name,
-      icon: quickCreateState.icon,
-      color: quickCreateState.color
+      name_fa: nameFa || nameEn,
+      name_en: nameEn || nameFa,
+      icon: visuals ? quickCreateState.icon : "",
+      color: visuals ? quickCreateState.color : "#8B5CF6"
     });
     const onSaved = quickCreateState.onSaved;
+    const saveButton = document.getElementById("btnQuickCreateSave");
+    if (saveButton) setButtonLoading(saveButton, true);
     try { await Store.flush(); } catch (_) {}
+    if (saveButton) setButtonLoading(saveButton, false);
     closeQuickCreate();
     showToast(tr("quick_create_saved", lang));
     if (onSaved) onSaved(item);
@@ -3923,11 +4020,11 @@
   function bindQuickCreate() {
     const save = document.getElementById("btnQuickCreateSave");
     const cancel = document.getElementById("btnQuickCreateCancel");
-    const input = document.getElementById("quickCreateName");
+    const inputs = [document.getElementById("quickCreateName"), document.getElementById("quickCreateNameEn")].filter(Boolean);
     const overlay = document.getElementById("quickCreateOverlay");
     if (save) save.addEventListener("click", submitQuickCreate);
     if (cancel) cancel.addEventListener("click", closeQuickCreate);
-    if (input) {
+    for (const input of inputs) {
       input.addEventListener("input", () => {
         const error = document.getElementById("quickCreateError");
         if (error) error.hidden = true;
