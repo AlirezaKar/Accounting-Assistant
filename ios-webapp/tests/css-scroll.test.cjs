@@ -146,6 +146,51 @@ test("micro transactions get a preset picker of their own", () => {
   assert.match(css, /\.micro-presets \{/);
   assert.match(css, /\.preset-chip/);
   assert.match(css, /\.micro-preset-editor/);
+  // Compact layout: name + amount share a row, optional fields fold away.
+  assert.match(blockAfter(".micro-preset-row"), /grid-template-columns:\s*1\.4fr 1fr/);
+  assert.match(blockAfter(".micro-preset-grid"), /grid-template-columns:\s*1fr 1fr/);
+  assert.match(css, /\.micro-preset-more/);
+});
+
+test("phones never get a tap-target deadzone", () => {
+  // Only the inner scroller may move; the document is pinned to the viewport so
+  // the painted app can never drift away from its hit areas.
+  const phoneStart = css.indexOf("@media (max-width: 599px)");
+  const phone = css.slice(phoneStart);
+  assert.match(phone, /html,\s*body\s*\{[^}]*position:\s*fixed/s);
+  assert.match(phone, /\.app-shell\s*\{[^}]*position:\s*fixed[^}]*inset:\s*0/s);
+
+  // The scroll container keeps native momentum scrolling but drops the legacy
+  // compositing layer that used to offset touches, and never re-anchors content
+  // under a finger.
+  const scroller = blockAfter("\n.ios-content {");
+  assert.doesNotMatch(scroller, /-webkit-overflow-scrolling/);
+  assert.match(scroller, /touch-action:\s*pan-y/);
+  assert.match(scroller, /overflow-anchor:\s*none/);
+
+  // No transform on freshly rendered rows, and no sticky header inside a
+  // non-scrolling flex parent (both leave stale composited hit layers on iOS).
+  const appear = css.slice(css.indexOf("@keyframes appear"), css.indexOf("@keyframes appear") + 120);
+  assert.doesNotMatch(appear, /transform/);
+  assert.match(blockAfter("\n.ios-header {"), /position:\s*relative/);
+
+  // Nothing hidden may intercept a tap.
+  assert.match(css, /\[hidden\]\s*\{[^}]*pointer-events:\s*none/s);
+  assert.match(css, /\.modal-backdrop:not\(\.open\)/);
+});
+
+test("fa and en dictionaries define the same keys", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  const faBlock = src.slice(src.indexOf("    fa: {"), src.indexOf("    en: {"));
+  const enStart = src.indexOf("    en: {");
+  const enBlock = src.slice(enStart, src.indexOf("  };", enStart));
+  const keysOf = (block) => new Set([...block.matchAll(/^\s{6}([a-zA-Z0-9_]+):/gm)].map((m) => m[1]));
+  const fa = keysOf(faBlock);
+  const en = keysOf(enBlock);
+  assert.deepEqual([...fa].filter((k) => !en.has(k)), [], "keys missing from en");
+  assert.deepEqual([...en].filter((k) => !fa.has(k)), [], "keys missing from fa");
+  // And no Persian copy may leak into the English dictionary.
+  assert.doesNotMatch(enBlock, /[\u0600-\u06FF]/);
 });
 
 test("design tokens define one spacing, radius, icon and control system", () => {
