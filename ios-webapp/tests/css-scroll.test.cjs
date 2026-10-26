@@ -209,11 +209,42 @@ test("dropdowns can create a new category/account; tags save themselves", () => 
   assert.match(app, /function openQuickCreate/);
   assert.match(app, /group_type: groupType/);
   assert.match(i18n, /quick_create_tag/);
-  // Typed tags are persisted to the CMS list.
+  // Typed tags are persisted to the CMS list...
   assert.match(app, /function persistNewTags|const persistNewTags/);
   assert.match(app, /group_type: "tag"/);
+  // ...but a word that already exists in a slightly different spelling is
+  // recognised instead of being saved twice.
+  assert.match(app, /function normalizeTagKey/);
+  assert.match(app, /function findSavedTag/);
+  assert.match(app, /replace\(\/\[أإآٱ\]\/g, "ا"\)/);
   assert.match(css, /\.quick-create-card/);
-  assert.match(css, /\.tag-add-chip/);
+  // The manual "new label" button is gone: typing is enough.
+  assert.ok(!/tag-add-chip/.test(css), "no add-tag chip styling");
+  assert.ok(!/btnAddTagChip/.test(app), "no add-tag chip button");
+  assert.ok(!/sel_add_tag/.test(i18n), "no add-tag copy");
+});
+
+test("presets are managed from the CMS page and the preset box has an edit mode", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  // A micro-preset tab lives next to the other CMS models.
+  assert.match(app, /"micro_preset",/);
+  assert.match(app, /function presetToCmsItem/);
+  assert.match(app, /function cmsGroupItems/);
+  assert.match(i18n, /cms_group_micro_preset/);
+  // The window renders the preset model (amount + optional transaction fields).
+  assert.match(app, /micro_preset: \[/);
+  assert.match(app, /key: "amount_toman"/);
+  assert.match(app, /type: "select", source: "micro_category"/);
+  assert.match(app, /function cmsFieldOptions/);
+  // Presets are edited through settings, not as CMS rows.
+  assert.match(app, /saveMicroPresets\(getMicroPresets\(\)\.filter/);
+  // The preset box button turns on an editing mode instead of just opening a form.
+  assert.match(app, /function startPresetEdit|const startPresetEdit/);
+  assert.match(app, /const presetEditorIsEditing/);
+  assert.match(app, /data-micro-preset-edit/);
+  assert.match(i18n, /micro_preset_save_changes/);
+  assert.match(css, /\.micro-preset-edit/);
 });
 
 test("item windows render their own model and the CMS page opens them", () => {
