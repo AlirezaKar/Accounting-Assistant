@@ -2533,7 +2533,7 @@
 
       <section class="ios-card settings-card" aria-label="${tr("settings_group_about", lang)}">
         <div class="section-label">${tr("settings_group_about", lang)}</div>
-        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.10</strong><ul><li>${lang === "fa" ? "کد بازیابی فقط همان یک بار تو را وارد برنامه می‌کند و چیزی را پاک نمی‌کند: رمز عبور، Face ID و خود کد بازیابی سر جایشان می‌مانند. اگر کد استفاده شود، تنظیمات → امنیت یادآوری می‌کند که کد تازه‌ای بسازی." : "A recovery code now only signs you in that once \u2014 it no longer clears anything, so the passcode, biometrics and the code itself all stay. When a code has been used, Settings \u2192 Security reminds you to create a fresh one."}</li></ul></div><div class="patch-version"><strong>v1.9</strong><ul><li>${lang === "fa" ? "پنجره «بازیابی دسترسی» حالا یک پنجره مستقل با فهرست روش‌هاست (کد بازیابی، پاک‌کردن داده‌ها) و روش‌های تازه را می‌توان به همین فهرست اضافه کرد. غیرفعال‌کردن قفل برنامه هم پیش از انجام، رمز عبور فعلی را می‌خواهد." : "Recovery now opens its own window listing the available methods (recovery code, erase data), so more can be added to the same list. Turning the app lock off now asks for the current passcode first."}</li></ul></div><div class="patch-version"><strong>v1.8</strong><ul><li>${lang === "fa" ? "کد بازیابی: از تنظیمات → امنیت یک کد بازیابی بساز؛ اگر رمز عبور را فراموش کردی، از صفحه قفل با «رمز عبورم را فراموش کرده‌ام» می‌توانی با همان کد وارد شوی یا در آخرین حالت همه داده‌ها را پاک کنی." : "Recovery code: create one in Settings → Security. If you forget your passcode, the lock screen\u2019s \u201cI forgot my passcode\u201d flow lets you get back in with it \u2014 or, as a last resort, erase the data."}</li></ul></div><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به پایین صفحه چسبیدند و هنگام اسکرول همیشه در دسترس می‌مانند و در پایان فرم سر جای خودشان می‌ایستند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form keeps Save and Cancel pinned to the bottom while you scroll; they settle into place at the end of the form, and fields are roomier so everything stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
+        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.11</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، نوع «خرد» حالا پیش‌فرض‌های خودش را دارد: یک‌بار نام و مبلغ را بساز (مثلاً قهوه ۲۵٬۰۰۰) و بعد با یک ضربه مبلغ و عنوان را پر کن. پیش‌فرض‌ها فقط برای تراکنش خرد نمایش داده می‌شوند و از همان بخش قابل حذف‌اند." : "The micro transaction form now has its own presets: save a name and amount once (e.g. Coffee 25,000) and fill both with a single tap. They only appear for micro transactions and can be removed from the same panel."}</li></ul></div><div class="patch-version"><strong>v1.10</strong><ul><li>${lang === "fa" ? "کد بازیابی فقط همان یک بار تو را وارد برنامه می‌کند و چیزی را پاک نمی‌کند: رمز عبور، Face ID و خود کد بازیابی سر جایشان می‌مانند. اگر کد استفاده شود، تنظیمات → امنیت یادآوری می‌کند که کد تازه‌ای بسازی." : "A recovery code now only signs you in that once \u2014 it no longer clears anything, so the passcode, biometrics and the code itself all stay. When a code has been used, Settings \u2192 Security reminds you to create a fresh one."}</li></ul></div><div class="patch-version"><strong>v1.9</strong><ul><li>${lang === "fa" ? "پنجره «بازیابی دسترسی» حالا یک پنجره مستقل با فهرست روش‌هاست (کد بازیابی، پاک‌کردن داده‌ها) و روش‌های تازه را می‌توان به همین فهرست اضافه کرد. غیرفعال‌کردن قفل برنامه هم پیش از انجام، رمز عبور فعلی را می‌خواهد." : "Recovery now opens its own window listing the available methods (recovery code, erase data), so more can be added to the same list. Turning the app lock off now asks for the current passcode first."}</li></ul></div><div class="patch-version"><strong>v1.8</strong><ul><li>${lang === "fa" ? "کد بازیابی: از تنظیمات → امنیت یک کد بازیابی بساز؛ اگر رمز عبور را فراموش کردی، از صفحه قفل با «رمز عبورم را فراموش کرده‌ام» می‌توانی با همان کد وارد شوی یا در آخرین حالت همه داده‌ها را پاک کنی." : "Recovery code: create one in Settings → Security. If you forget your passcode, the lock screen\u2019s \u201cI forgot my passcode\u201d flow lets you get back in with it \u2014 or, as a last resort, erase the data."}</li></ul></div><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به پایین صفحه چسبیدند و هنگام اسکرول همیشه در دسترس می‌مانند و در پایان فرم سر جای خودشان می‌ایستند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form keeps Save and Cancel pinned to the bottom while you scroll; they settle into place at the end of the form, and fields are roomier so everything stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
       </section>
     `;
 
@@ -3745,6 +3745,25 @@
   }
 
   // --- Slide-up Add/Edit Transaction Modal ---
+  // Micro-transaction presets: saved one-tap amounts (label + amount + the
+  // category they were created with). Only the micro form shows them.
+  function getMicroPresets() {
+    const list = Store.getSettings().micro_presets;
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((p) => p && p.id && p.label && Number(p.amount_toman) > 0)
+      .map((p) => ({
+        id: String(p.id),
+        label: String(p.label),
+        amount_toman: Number(p.amount_toman),
+        category: p.category ? String(p.category) : ""
+      }));
+  }
+
+  function saveMicroPresets(list) {
+    Store.updateSetting("micro_presets", list);
+  }
+
   const RECOVERY_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
   function normalizeRecoveryCode(value) {
@@ -4117,6 +4136,7 @@
       : "";
     const initDate = formData?.date || (existing ? existing.jalali_date || existing.iso_date : todayJalaliStr());
     const initNotes = formData ? formData.notes || "" : existing ? existing.notes : prefillNotes || "";
+    const microPresets = txType === "micro" ? getMicroPresets() : [];
 
     sheet.innerHTML = `
       <div class="sheet-handle"></div>
@@ -4142,6 +4162,46 @@
         </button>
       </div>
       ${txType === "micro" ? `<div class="micro-hint">${tr("micro_hint", lang)}</div>` : ""}
+      ${
+        txType === "micro"
+          ? `<div class="form-group micro-presets" id="microPresets">
+        <div class="micro-presets-head">
+          <div>
+            <span class="form-label">${tr("micro_presets_title", lang)}</span>
+            <small class="micro-presets-sub">${tr("micro_presets_hint", lang)}</small>
+          </div>
+          <button type="button" class="mini-link-btn" id="btnManageMicroPresets">${tr("micro_preset_manage", lang)}</button>
+        </div>
+        <div class="chip-row micro-preset-chips" id="microPresetChips">
+          ${microPresets
+            .map(
+              (preset) =>
+                `<button type="button" class="chip-btn preset-chip" data-micro-preset="${escapeHtml(preset.id)}">${escapeHtml(preset.label)}<span class="preset-amount">${formatNumber(preset.amount_toman, lang)}</span></button>`
+            )
+            .join("")}
+          <button type="button" class="chip-btn preset-chip preset-chip-add" data-micro-preset-add="1">+ ${tr("micro_preset_add", lang)}</button>
+        </div>
+        <p class="micro-presets-empty" id="microPresetsEmpty" ${microPresets.length ? "hidden" : ""}>${tr("micro_presets_empty", lang)}</p>
+        <div class="micro-preset-editor" id="microPresetEditor" hidden>
+          <input type="text" class="ios-input" id="microPresetLabel" placeholder="${tr("micro_preset_label_ph", lang)}" autocomplete="off" />
+          <input type="text" class="ios-input nazanin-num" id="microPresetAmount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="${tr("micro_preset_amount_ph", lang)}" />
+          <p class="micro-preset-error" id="microPresetError" role="status" aria-live="polite" hidden></p>
+          <div class="micro-preset-editor-actions">
+            <button type="button" class="btn-primary btn-compact" id="btnSaveMicroPreset">${tr("micro_preset_save", lang)}</button>
+            <button type="button" class="btn-secondary btn-compact" id="btnUseCurrentMicroPreset">${tr("micro_preset_use_current", lang)}</button>
+          </div>
+          <ul class="micro-preset-manage-list" id="microPresetManageList" ${microPresets.length ? "" : "hidden"}>
+            ${microPresets
+              .map(
+                (preset) =>
+                  `<li><span>${escapeHtml(preset.label)} · ${formatNumber(preset.amount_toman, lang)}</span><button type="button" class="micro-preset-delete" data-micro-preset-delete="${escapeHtml(preset.id)}">${tr("micro_preset_delete", lang)}</button></li>`
+              )
+              .join("")}
+          </ul>
+        </div>
+      </div>`
+          : ""
+      }
 
       <div class="form-group">
         <div class="amount-entry">
@@ -4326,6 +4386,171 @@
         tagsEl.dispatchEvent(new Event("input", { bubbles: true }));
       });
     });
+
+    // --- Micro presets -----------------------------------------------------
+    const microPresetEditor = document.getElementById("microPresetEditor");
+    const microPresetLabel = document.getElementById("microPresetLabel");
+    const microPresetAmount = document.getElementById("microPresetAmount");
+    const microPresetError = document.getElementById("microPresetError");
+
+    const showPresetError = (message) => {
+      if (!microPresetError) return;
+      microPresetError.textContent = message || "";
+      microPresetError.hidden = !message;
+    };
+
+    const setPresetEditorOpen = (open) => {
+      if (!microPresetEditor) return;
+      microPresetEditor.hidden = !open;
+      const manageBtn = document.getElementById("btnManageMicroPresets");
+      if (manageBtn) manageBtn.textContent = tr(open ? "micro_preset_done" : "micro_preset_manage", lang);
+      if (open) {
+        showPresetError("");
+        if (microPresetAmount) formatAmountTyping(microPresetAmount);
+        setTimeout(() => microPresetLabel && microPresetLabel.focus(), 40);
+      }
+    };
+
+    const applyMicroPreset = (preset) => {
+      if (!preset) return;
+      amountEl.value = Number(preset.amount_toman).toLocaleString("en-US");
+      amountEl.dispatchEvent(new Event("input", { bubbles: true }));
+      const titleEl = document.getElementById("fTitle");
+      if (titleEl) {
+        titleEl.value = preset.label;
+        titleEl.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      const catEl = document.getElementById("fCategory");
+      if (catEl && preset.category && [...catEl.options].some((o) => o.value === preset.category)) {
+        catEl.value = preset.category;
+        catEl.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      showToast(tr("micro_preset_applied_toast", lang));
+    };
+
+    if (microPresetAmount) {
+      microPresetAmount.addEventListener("input", () => formatAmountTyping(microPresetAmount));
+    }
+
+    // Redraw just the chips (and the manage list) after adding/removing, so the
+    // rest of the half-filled form is left untouched.
+    const renderMicroPresetChips = () => {
+      const presets = getMicroPresets();
+      const chips = document.getElementById("microPresetChips");
+      if (chips) {
+        chips.innerHTML =
+          presets
+            .map(
+              (preset) =>
+                `<button type="button" class="chip-btn preset-chip" data-micro-preset="${escapeHtml(preset.id)}">${escapeHtml(preset.label)}<span class="preset-amount">${formatNumber(preset.amount_toman, lang)}</span></button>`
+            )
+            .join("") +
+          `<button type="button" class="chip-btn preset-chip preset-chip-add" data-micro-preset-add="1">+ ${tr("micro_preset_add", lang)}</button>`;
+        chips.querySelectorAll("[data-micro-preset]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const preset = getMicroPresets().find((p) => p.id === btn.getAttribute("data-micro-preset"));
+            applyMicroPreset(preset);
+          });
+        });
+        const addBtn = chips.querySelector("[data-micro-preset-add]");
+        if (addBtn) addBtn.addEventListener("click", () => setPresetEditorOpen(true));
+      }
+      const emptyHint = document.getElementById("microPresetsEmpty");
+      if (emptyHint) emptyHint.hidden = presets.length > 0;
+      const manageList = document.getElementById("microPresetManageList");
+      if (manageList) {
+        manageList.hidden = presets.length === 0;
+        manageList.innerHTML = presets
+          .map(
+            (preset) =>
+              `<li><span>${escapeHtml(preset.label)} · ${formatNumber(preset.amount_toman, lang)}</span><button type="button" class="micro-preset-delete" data-micro-preset-delete="${escapeHtml(preset.id)}">${tr("micro_preset_delete", lang)}</button></li>`
+          )
+          .join("");
+        manageList.querySelectorAll("[data-micro-preset-delete]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            saveMicroPresets(getMicroPresets().filter((p) => p.id !== btn.getAttribute("data-micro-preset-delete")));
+            showToast(tr("micro_preset_removed_toast", lang));
+            renderMicroPresetChips();
+          });
+        });
+      }
+    };
+
+    if (document.getElementById("microPresetChips")) renderMicroPresetChips();
+
+    sheet.querySelectorAll("[data-micro-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const preset = getMicroPresets().find((p) => p.id === btn.getAttribute("data-micro-preset"));
+        applyMicroPreset(preset);
+      });
+    });
+
+    const btnMicroPresetAdd = sheet.querySelector("[data-micro-preset-add]");
+    if (btnMicroPresetAdd) {
+      btnMicroPresetAdd.addEventListener("click", () => {
+        setPresetEditorOpen(true);
+        const titleEl = document.getElementById("fTitle");
+        if (microPresetLabel && !microPresetLabel.value && titleEl && titleEl.value.trim()) {
+          microPresetLabel.value = titleEl.value.trim();
+        }
+      });
+    }
+
+    const btnManageMicroPresets = document.getElementById("btnManageMicroPresets");
+    if (btnManageMicroPresets) {
+      btnManageMicroPresets.addEventListener("click", () => {
+        setPresetEditorOpen(!microPresetEditor || microPresetEditor.hidden);
+      });
+    }
+
+    const btnUseCurrentMicroPreset = document.getElementById("btnUseCurrentMicroPreset");
+    if (btnUseCurrentMicroPreset) {
+      btnUseCurrentMicroPreset.addEventListener("click", () => {
+        const titleEl = document.getElementById("fTitle");
+        if (microPresetLabel && titleEl) microPresetLabel.value = titleEl.value.trim();
+        if (microPresetAmount) {
+          const current = parseModalAmount();
+          microPresetAmount.value = current > 0 ? current.toLocaleString("en-US") : "";
+        }
+        showPresetError("");
+        microPresetLabel && microPresetLabel.focus();
+      });
+    }
+
+    const btnSaveMicroPreset = document.getElementById("btnSaveMicroPreset");
+    if (btnSaveMicroPreset) {
+      btnSaveMicroPreset.addEventListener("click", async () => {
+        const label = microPresetLabel ? microPresetLabel.value.trim() : "";
+        const amount = microPresetAmount
+          ? Number(toEnglishDigits(microPresetAmount.value).replace(/,/g, "").trim())
+          : 0;
+        if (!label) {
+          markFieldError(microPresetLabel);
+          showPresetError(tr("err_preset_label", lang));
+          return;
+        }
+        if (!amount || amount <= 0) {
+          markFieldError(microPresetAmount);
+          showPresetError(tr("err_preset_amount", lang));
+          return;
+        }
+        const catEl = document.getElementById("fCategory");
+        const presets = getMicroPresets();
+        presets.push({
+          id: `mp_${Date.now()}_${presets.length}`,
+          label,
+          amount_toman: Math.round(amount),
+          category: catEl ? catEl.value : ""
+        });
+        saveMicroPresets(presets);
+        try { await Store.flush(); } catch (_) {}
+        showToast(tr("micro_preset_saved_toast", lang));
+        if (microPresetLabel) microPresetLabel.value = "";
+        if (microPresetAmount) microPresetAmount.value = "";
+        showPresetError("");
+        renderMicroPresetChips();
+      });
+    }
 
     const switchTxType = (nextType) => {
       const currentForm = readTxFormData();

@@ -131,6 +131,23 @@ test("lock screen opens a recovery window that lists every method", () => {
   assert.match(css, /\.recovery-code-value/);
 });
 
+test("micro transactions get a preset picker of their own", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  const store = fs.readFileSync(path.join(__dirname, "..", "js", "store.js"), "utf8");
+  // Presets are stored in settings and only rendered for the micro type.
+  assert.match(store, /micro_presets: \[\]/);
+  assert.match(app, /function getMicroPresets/);
+  assert.match(app, /txType === "micro" \? getMicroPresets\(\) : \[\]/);
+  assert.match(app, /data-micro-preset-add/);
+  assert.match(app, /data-micro-preset-delete/);
+  assert.match(app, /function saveMicroPresets|const saveMicroPresets/);
+  assert.match(i18n, /micro_presets_title/);
+  assert.match(css, /\.micro-presets \{/);
+  assert.match(css, /\.preset-chip/);
+  assert.match(css, /\.micro-preset-editor/);
+});
+
 test("design tokens define one spacing, radius, icon and control system", () => {
   for (const token of ["--space-1:", "--space-2:", "--space-3:", "--space-4:", "--space-5:", "--space-6:", "--radius-sm:", "--radius-md:", "--radius-lg:", "--icon-size-md:", "--control-height:"]) {
     assert.ok(css.includes(token), `missing token ${token}`);

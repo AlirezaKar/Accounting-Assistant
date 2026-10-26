@@ -171,6 +171,43 @@ d.getElementById('btnCancelDashCust').click();
  // The undo banner carries a 3-second drain bar, then lifts up and fades out of the phone.
  const undoCard=[...d.querySelectorAll('[data-tx-card]')].find(el=>el.textContent.includes('Format Test'));assert(undoCard);undoCard.querySelector('[data-del-id]').click();const undoEl=d.getElementById('undoBanner');assert(undoEl.classList.contains('show'));assert(!undoEl.classList.contains('leaving'));assert.equal(undoEl.hidden,false);assert.equal(d.getElementById('undoProgressBar').style.transition,'width 3000ms linear');await new Promise(r=>setTimeout(r,3050));assert(undoEl.classList.contains('leaving'),'banner should animate away once the timer ends');assert(!undoEl.classList.contains('show'));await new Promise(r=>setTimeout(r,600));assert.equal(undoEl.hidden,true);assert(!undoEl.classList.contains('leaving'));
   // Save/Cancel live in a sticky top bar so they stay reachable while the form scrolls.
+ // Micro transactions get their own one-tap presets: add, apply and delete them.
+ d.getElementById('btnFabAdd').click();
+ assert.equal(d.getElementById('microPresets'),null,'presets are only for the micro type');
+ d.getElementById('segMicro').click();await new Promise(r=>setTimeout(r,0));
+ const microBlock=d.getElementById('microPresets');assert(microBlock,'micro form should offer presets');
+ assert(d.getElementById('microPresetChips'));
+ assert.equal(d.getElementById('microPresetsEmpty').hidden,false);
+ d.getElementById('microPresetChips').querySelector('[data-micro-preset-add]').click();
+ assert.equal(d.getElementById('microPresetEditor').hidden,false);
+ d.getElementById('microPresetLabel').value='';
+ d.getElementById('microPresetAmount').value='25000';
+ d.getElementById('btnSaveMicroPreset').click();
+ assert.equal(d.getElementById('microPresetError').hidden,false,'name is required');
+ d.getElementById('microPresetLabel').value='Espresso';
+ d.getElementById('btnSaveMicroPreset').click();
+ await new Promise(r=>setTimeout(r,10));
+ assert.equal(w.AppStore.getSettings().micro_presets.length,1);
+ assert.equal(w.AppStore.getSettings().micro_presets[0].label,'Espresso');
+ assert.equal(w.AppStore.getSettings().micro_presets[0].amount_toman,25000);
+ const presetChip=d.querySelector('#microPresetChips [data-micro-preset]');assert(presetChip);
+ assert(presetChip.textContent.includes('Espresso'));
+ assert.equal(d.getElementById('microPresetsEmpty').hidden,true);
+ // Applying a preset fills the amount and the title in one tap.
+ d.getElementById('fTitle').value='';
+ d.getElementById('fAmount').value='';
+ presetChip.click();
+ assert.equal(d.getElementById('fTitle').value,'Espresso');
+ assert.equal(d.getElementById('fAmount').value,'25,000');
+ // Presets can be removed again from the manage list.
+ d.getElementById('btnManageMicroPresets').click();
+ const presetDelete=d.querySelector('[data-micro-preset-delete]');assert(presetDelete);
+ presetDelete.click();
+ await new Promise(r=>setTimeout(r,10));
+ assert.equal(w.AppStore.getSettings().micro_presets.length,0);
+ assert.equal(d.querySelectorAll('#microPresetChips [data-micro-preset]').length,0);
+ assert.equal(d.getElementById('microPresetsEmpty').hidden,false);
+ d.getElementById('btnCancelTx').click();
  d.getElementById('btnFabAdd').click();const txSheet=d.getElementById('txModalSheet');assert(txSheet.classList.contains('has-sticky-actions'));const sheetFooter=txSheet.querySelector('.sheet-footer');assert(sheetFooter);assert.equal(txSheet.lastElementChild,sheetFooter);const stickyActions=sheetFooter.querySelector('.quick-actions-row.sheet-actions');assert(stickyActions);assert(stickyActions.querySelector('#btnSubmitTx'));assert(stickyActions.querySelector('#btnCancelTx'));assert.equal(txSheet.querySelectorAll('.quick-actions-row').length,1);assert.deepEqual([...sheetFooter.children].map(el=>el.className),['quick-actions-row sheet-actions']);assert(txSheet.querySelector('.card-header #btnCloseModal'));assert.equal(txSheet.querySelector('.card-header #btnSubmitTx'),null);d.getElementById('btnCancelTx').click();assert(!txSheet.classList.contains('has-sticky-actions'));
  d.getElementById('btnFabAdd').click();const date=d.getElementById('fDate');assert(date.readOnly);date.value='1405/07/23';date.click();
  assert.equal(d.querySelectorAll('.jalali-calendar-grid.days [data-value]').length,30);
