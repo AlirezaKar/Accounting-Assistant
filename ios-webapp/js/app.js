@@ -2533,7 +2533,7 @@
 
       <section class="ios-card settings-card" aria-label="${tr("settings_group_about", lang)}">
         <div class="section-label">${tr("settings_group_about", lang)}</div>
-        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.11</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، نوع «خرد» حالا پیش‌فرض‌های خودش را دارد: یک‌بار نام و مبلغ را بساز (مثلاً قهوه ۲۵٬۰۰۰) و بعد با یک ضربه مبلغ و عنوان را پر کن. پیش‌فرض‌ها فقط برای تراکنش خرد نمایش داده می‌شوند و از همان بخش قابل حذف‌اند." : "The micro transaction form now has its own presets: save a name and amount once (e.g. Coffee 25,000) and fill both with a single tap. They only appear for micro transactions and can be removed from the same panel."}</li></ul></div><div class="patch-version"><strong>v1.10</strong><ul><li>${lang === "fa" ? "کد بازیابی فقط همان یک بار تو را وارد برنامه می‌کند و چیزی را پاک نمی‌کند: رمز عبور، Face ID و خود کد بازیابی سر جایشان می‌مانند. اگر کد استفاده شود، تنظیمات → امنیت یادآوری می‌کند که کد تازه‌ای بسازی." : "A recovery code now only signs you in that once \u2014 it no longer clears anything, so the passcode, biometrics and the code itself all stay. When a code has been used, Settings \u2192 Security reminds you to create a fresh one."}</li></ul></div><div class="patch-version"><strong>v1.9</strong><ul><li>${lang === "fa" ? "پنجره «بازیابی دسترسی» حالا یک پنجره مستقل با فهرست روش‌هاست (کد بازیابی، پاک‌کردن داده‌ها) و روش‌های تازه را می‌توان به همین فهرست اضافه کرد. غیرفعال‌کردن قفل برنامه هم پیش از انجام، رمز عبور فعلی را می‌خواهد." : "Recovery now opens its own window listing the available methods (recovery code, erase data), so more can be added to the same list. Turning the app lock off now asks for the current passcode first."}</li></ul></div><div class="patch-version"><strong>v1.8</strong><ul><li>${lang === "fa" ? "کد بازیابی: از تنظیمات → امنیت یک کد بازیابی بساز؛ اگر رمز عبور را فراموش کردی، از صفحه قفل با «رمز عبورم را فراموش کرده‌ام» می‌توانی با همان کد وارد شوی یا در آخرین حالت همه داده‌ها را پاک کنی." : "Recovery code: create one in Settings → Security. If you forget your passcode, the lock screen\u2019s \u201cI forgot my passcode\u201d flow lets you get back in with it \u2014 or, as a last resort, erase the data."}</li></ul></div><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به پایین صفحه چسبیدند و هنگام اسکرول همیشه در دسترس می‌مانند و در پایان فرم سر جای خودشان می‌ایستند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form keeps Save and Cancel pinned to the bottom while you scroll; they settle into place at the end of the form, and fields are roomier so everything stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
+        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.12</strong><ul><li>${lang === "fa" ? "رفع آفست لمس روی گوشی: حالا هر جا را که می‌زنی همان‌جا کار می‌کند (بدون نیاز به چند میلی‌متر پایین‌تر). پیش‌فرض‌های خرد هم فشرده‌تر شدند و می‌توانند همه فیلدهای تراکنش را نگه دارند؛ فقط عنوان و مبلغ لازم است." : "Fixed the on-phone touch offset - taps now register exactly where you press. Micro presets are more compact and can store every transaction field; only title and amount are required."}</li></ul></div><div class="patch-version"><strong>v1.11</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، نوع «خرد» حالا پیش‌فرض‌های خودش را دارد: یک‌بار نام و مبلغ را بساز (مثلاً قهوه ۲۵٬۰۰۰) و بعد با یک ضربه مبلغ و عنوان را پر کن. پیش‌فرض‌ها فقط برای تراکنش خرد نمایش داده می‌شوند و از همان بخش قابل حذف‌اند." : "The micro transaction form now has its own presets: save a name and amount once (e.g. Coffee 25,000) and fill both with a single tap. They only appear for micro transactions and can be removed from the same panel."}</li></ul></div><div class="patch-version"><strong>v1.10</strong><ul><li>${lang === "fa" ? "کد بازیابی فقط همان یک بار تو را وارد برنامه می‌کند و چیزی را پاک نمی‌کند: رمز عبور، Face ID و خود کد بازیابی سر جایشان می‌مانند. اگر کد استفاده شود، تنظیمات → امنیت یادآوری می‌کند که کد تازه‌ای بسازی." : "A recovery code now only signs you in that once \u2014 it no longer clears anything, so the passcode, biometrics and the code itself all stay. When a code has been used, Settings \u2192 Security reminds you to create a fresh one."}</li></ul></div><div class="patch-version"><strong>v1.9</strong><ul><li>${lang === "fa" ? "پنجره «بازیابی دسترسی» حالا یک پنجره مستقل با فهرست روش‌هاست (کد بازیابی، پاک‌کردن داده‌ها) و روش‌های تازه را می‌توان به همین فهرست اضافه کرد. غیرفعال‌کردن قفل برنامه هم پیش از انجام، رمز عبور فعلی را می‌خواهد." : "Recovery now opens its own window listing the available methods (recovery code, erase data), so more can be added to the same list. Turning the app lock off now asks for the current passcode first."}</li></ul></div><div class="patch-version"><strong>v1.8</strong><ul><li>${lang === "fa" ? "کد بازیابی: از تنظیمات → امنیت یک کد بازیابی بساز؛ اگر رمز عبور را فراموش کردی، از صفحه قفل با «رمز عبورم را فراموش کرده‌ام» می‌توانی با همان کد وارد شوی یا در آخرین حالت همه داده‌ها را پاک کنی." : "Recovery code: create one in Settings → Security. If you forget your passcode, the lock screen\u2019s \u201cI forgot my passcode\u201d flow lets you get back in with it \u2014 or, as a last resort, erase the data."}</li></ul></div><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به پایین صفحه چسبیدند و هنگام اسکرول همیشه در دسترس می‌مانند و در پایان فرم سر جای خودشان می‌ایستند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form keeps Save and Cancel pinned to the bottom while you scroll; they settle into place at the end of the form, and fields are roomier so everything stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
       </section>
     `;
 
@@ -3750,14 +3750,21 @@
   function getMicroPresets() {
     const list = Store.getSettings().micro_presets;
     if (!Array.isArray(list)) return [];
+    // Older presets only carried a category; every other field is optional.
+    const optional = ["category", "account", "merchant", "necessity", "tags", "notes"];
     return list
       .filter((p) => p && p.id && p.label && Number(p.amount_toman) > 0)
-      .map((p) => ({
-        id: String(p.id),
-        label: String(p.label),
-        amount_toman: Number(p.amount_toman),
-        category: p.category ? String(p.category) : ""
-      }));
+      .map((p) => {
+        const preset = {
+          id: String(p.id),
+          label: String(p.label),
+          amount_toman: Number(p.amount_toman)
+        };
+        optional.forEach((field) => {
+          preset[field] = p[field] ? String(p[field]) : "";
+        });
+        return preset;
+      });
   }
 
   function saveMicroPresets(list) {
@@ -4166,25 +4173,60 @@
         txType === "micro"
           ? `<div class="form-group micro-presets" id="microPresets">
         <div class="micro-presets-head">
-          <div>
-            <span class="form-label">${tr("micro_presets_title", lang)}</span>
-            <small class="micro-presets-sub">${tr("micro_presets_hint", lang)}</small>
+          <span class="form-label">${tr("micro_presets_title", lang)}</span>
+          <div class="micro-presets-tools">
+            <button type="button" class="mini-link-btn" id="btnManageMicroPresets">${tr("micro_preset_manage", lang)}</button>
           </div>
-          <button type="button" class="mini-link-btn" id="btnManageMicroPresets">${tr("micro_preset_manage", lang)}</button>
         </div>
         <div class="chip-row micro-preset-chips" id="microPresetChips">
           ${microPresets
             .map(
               (preset) =>
-                `<button type="button" class="chip-btn preset-chip" data-micro-preset="${escapeHtml(preset.id)}">${escapeHtml(preset.label)}<span class="preset-amount">${formatNumber(preset.amount_toman, lang)}</span></button>`
+                `<button type="button" class="chip-btn preset-chip" data-micro-preset="${escapeHtml(preset.id)}" title="${escapeHtml(preset.label)}">${escapeHtml(preset.label)}<span class="preset-amount">${formatNumber(preset.amount_toman, lang)}</span></button>`
             )
             .join("")}
           <button type="button" class="chip-btn preset-chip preset-chip-add" data-micro-preset-add="1">+ ${tr("micro_preset_add", lang)}</button>
         </div>
         <p class="micro-presets-empty" id="microPresetsEmpty" ${microPresets.length ? "hidden" : ""}>${tr("micro_presets_empty", lang)}</p>
         <div class="micro-preset-editor" id="microPresetEditor" hidden>
-          <input type="text" class="ios-input" id="microPresetLabel" placeholder="${tr("micro_preset_label_ph", lang)}" autocomplete="off" />
-          <input type="text" class="ios-input nazanin-num" id="microPresetAmount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="${tr("micro_preset_amount_ph", lang)}" />
+          <div class="micro-preset-row">
+            <input type="text" class="ios-input" id="microPresetLabel" placeholder="${tr("micro_preset_label_ph", lang)}" autocomplete="off" />
+            <input type="text" class="ios-input nazanin-num" id="microPresetAmount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="${tr("micro_preset_amount_ph", lang)}" />
+          </div>
+          <details class="micro-preset-more" id="microPresetMore">
+            <summary>${tr("micro_preset_more_fields", lang)}</summary>
+            <div class="micro-preset-grid">
+              <label class="micro-preset-field"><span>${tr("lbl_category", lang)}</span>
+                <select class="ios-select" id="microPresetCategory">
+                  <option value="">${tr("micro_preset_field_any", lang)}</option>
+                  ${CATEGORIES.filter((c) => c.type === "micro")
+                    .map((c) => `<option value="${escapeHtml(c.id)}">${c[lang]}</option>`)
+                    .join("")}
+                </select>
+              </label>
+              <label class="micro-preset-field"><span>${tr("lbl_account", lang)}</span>
+                <select class="ios-select" id="microPresetAccount">
+                  <option value="">${tr("micro_preset_field_any", lang)}</option>
+                  ${ACCOUNTS.map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a[lang])}</option>`).join("")}
+                </select>
+              </label>
+              <label class="micro-preset-field"><span>${tr("lbl_necessity", lang)}</span>
+                <select class="ios-select" id="microPresetNecessity">
+                  <option value="">${tr("micro_preset_field_any", lang)}</option>
+                  ${NECESSITY_LEVELS.map((n) => `<option value="${escapeHtml(n.id)}">${n[lang]}</option>`).join("")}
+                </select>
+              </label>
+              <label class="micro-preset-field"><span>${tr("lbl_merchant", lang)}</span>
+                <input type="text" class="ios-input" id="microPresetMerchant" placeholder="${tr("ph_merchant", lang)}" autocomplete="off" />
+              </label>
+              <label class="micro-preset-field"><span>${tr("lbl_tags", lang)}</span>
+                <input type="text" class="ios-input" id="microPresetTags" placeholder="${tr("ph_tags", lang)}" autocomplete="off" />
+              </label>
+              <label class="micro-preset-field"><span>${tr("lbl_notes", lang)}</span>
+                <input type="text" class="ios-input" id="microPresetNotes" placeholder="${tr("ph_notes", lang)}" autocomplete="off" />
+              </label>
+            </div>
+          </details>
           <p class="micro-preset-error" id="microPresetError" role="status" aria-live="polite" hidden></p>
           <div class="micro-preset-editor-actions">
             <button type="button" class="btn-primary btn-compact" id="btnSaveMicroPreset">${tr("micro_preset_save", lang)}</button>
@@ -4411,20 +4453,34 @@
       }
     };
 
+    // Fills the whole form from a preset. Amount and title always apply; the
+    // rest only when the preset stored them and the control accepts the value.
     const applyMicroPreset = (preset) => {
       if (!preset) return;
       amountEl.value = Number(preset.amount_toman).toLocaleString("en-US");
       amountEl.dispatchEvent(new Event("input", { bubbles: true }));
-      const titleEl = document.getElementById("fTitle");
-      if (titleEl) {
-        titleEl.value = preset.label;
-        titleEl.dispatchEvent(new Event("input", { bubbles: true }));
-      }
-      const catEl = document.getElementById("fCategory");
-      if (catEl && preset.category && [...catEl.options].some((o) => o.value === preset.category)) {
-        catEl.value = preset.category;
-        catEl.dispatchEvent(new Event("change", { bubbles: true }));
-      }
+      const setInput = (id, value) => {
+        if (!value) return;
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.value = value;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      const setSelect = (id, value) => {
+        const el = document.getElementById(id);
+        if (!el || !value) return;
+        if (![...el.options].some((o) => o.value === value)) return;
+        el.value = value;
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      setInput("fTitle", preset.label);
+      setSelect("fCategory", preset.category);
+      setSelect("fAccount", preset.account);
+      setSelect("fNecessity", preset.necessity);
+      setInput("fMerchant", preset.merchant);
+      setInput("fTags", preset.tags);
+      setInput("fNotes", preset.notes);
       showToast(tr("micro_preset_applied_toast", lang));
     };
 
@@ -4506,12 +4562,25 @@
     const btnUseCurrentMicroPreset = document.getElementById("btnUseCurrentMicroPreset");
     if (btnUseCurrentMicroPreset) {
       btnUseCurrentMicroPreset.addEventListener("click", () => {
-        const titleEl = document.getElementById("fTitle");
-        if (microPresetLabel && titleEl) microPresetLabel.value = titleEl.value.trim();
+        const readCurrent = readTxFormData() || {};
+        if (microPresetLabel) microPresetLabel.value = String(readCurrent.title || "").trim();
         if (microPresetAmount) {
           const current = parseModalAmount();
           microPresetAmount.value = current > 0 ? current.toLocaleString("en-US") : "";
         }
+        const fill = (id, value) => {
+          const el = document.getElementById(id);
+          if (el) el.value = value || "";
+        };
+        fill("microPresetCategory", readCurrent.category);
+        fill("microPresetAccount", readCurrent.account);
+        fill("microPresetNecessity", readCurrent.necessity);
+        fill("microPresetMerchant", readCurrent.merchant);
+        fill("microPresetTags", readCurrent.tags);
+        fill("microPresetNotes", readCurrent.notes);
+        // Open the optional block so the copied fields are visible.
+        const more = document.getElementById("microPresetMore");
+        if (more) more.open = true;
         showPresetError("");
         microPresetLabel && microPresetLabel.focus();
       });
@@ -4534,19 +4603,37 @@
           showPresetError(tr("err_preset_amount", lang));
           return;
         }
-        const catEl = document.getElementById("fCategory");
+        const readOptional = (id) => {
+          const el = document.getElementById(id);
+          return el ? String(el.value || "").trim() : "";
+        };
         const presets = getMicroPresets();
         presets.push({
           id: `mp_${Date.now()}_${presets.length}`,
           label,
           amount_toman: Math.round(amount),
-          category: catEl ? catEl.value : ""
+          // Only title + amount are required; everything else is optional and
+          // simply skipped when empty.
+          category: readOptional("microPresetCategory"),
+          account: readOptional("microPresetAccount"),
+          necessity: readOptional("microPresetNecessity"),
+          merchant: readOptional("microPresetMerchant"),
+          tags: readOptional("microPresetTags"),
+          notes: readOptional("microPresetNotes")
         });
         saveMicroPresets(presets);
         try { await Store.flush(); } catch (_) {}
         showToast(tr("micro_preset_saved_toast", lang));
-        if (microPresetLabel) microPresetLabel.value = "";
-        if (microPresetAmount) microPresetAmount.value = "";
+        ["microPresetLabel", "microPresetAmount", "microPresetMerchant", "microPresetTags", "microPresetNotes"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.value = "";
+        });
+        ["microPresetCategory", "microPresetAccount", "microPresetNecessity"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.value = "";
+        });
+        const moreBlock = document.getElementById("microPresetMore");
+        if (moreBlock) moreBlock.open = false;
         showPresetError("");
         renderMicroPresetChips();
       });
@@ -4645,9 +4732,33 @@
   }
 
   // --- Initialization ---
+  // The document itself must never scroll: only .ios-content does. When a
+  // browser (iOS especially) nudges the page - focused input, collapsing chrome,
+  // scroll anchoring - the painted app drifts a few pixels from its hit areas
+  // and every tap lands slightly off. Snap it back.
+  function lockDocumentScroll() {
+    const reset = () => {
+      const scrolled = window.scrollY || window.pageYOffset || 0;
+      const docEl = document.documentElement;
+      if (scrolled || (docEl && docEl.scrollTop) || (document.body && document.body.scrollTop)) {
+        window.scrollTo(0, 0);
+        if (docEl) docEl.scrollTop = 0;
+        if (document.body) document.body.scrollTop = 0;
+      }
+    };
+    reset();
+    window.addEventListener("scroll", reset, { passive: true });
+    document.addEventListener("focusout", () => setTimeout(reset, 60), { passive: true });
+    document.addEventListener("orientationchange", () => setTimeout(reset, 200), { passive: true });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("scroll", reset, { passive: true });
+    }
+  }
+
   function initApp() {
     initAppNavigation();
     installSwipeBack();
+    lockDocumentScroll();
     bindTutorialControls();
     bindPinConfirmation();
     bindRecoveryWindow();

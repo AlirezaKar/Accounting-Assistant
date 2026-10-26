@@ -185,20 +185,44 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('btnSaveMicroPreset').click();
  assert.equal(d.getElementById('microPresetError').hidden,false,'name is required');
  d.getElementById('microPresetLabel').value='Espresso';
+ // Optional fields: only title + amount are required, everything else sticks
+ // with the preset when it is filled in.
+ d.getElementById('microPresetMore').open=true;
+ d.getElementById('microPresetMerchant').value='Cafe Mocha';
+ d.getElementById('microPresetAccount').value='cash_wallet';
+ d.getElementById('microPresetNecessity').value='optional';
+ d.getElementById('microPresetTags').value='coffee, morning';
+ d.getElementById('microPresetNotes').value='after lunch';
  d.getElementById('btnSaveMicroPreset').click();
  await new Promise(r=>setTimeout(r,10));
  assert.equal(w.AppStore.getSettings().micro_presets.length,1);
- assert.equal(w.AppStore.getSettings().micro_presets[0].label,'Espresso');
- assert.equal(w.AppStore.getSettings().micro_presets[0].amount_toman,25000);
+ const savedPreset=w.AppStore.getSettings().micro_presets[0];
+ assert.equal(savedPreset.label,'Espresso');
+ assert.equal(savedPreset.amount_toman,25000);
+ assert.equal(savedPreset.merchant,'Cafe Mocha');
+ assert.equal(savedPreset.account,'cash_wallet');
+ assert.equal(savedPreset.necessity,'optional');
+ assert.equal(savedPreset.tags,'coffee, morning');
+ assert.equal(savedPreset.notes,'after lunch');
  const presetChip=d.querySelector('#microPresetChips [data-micro-preset]');assert(presetChip);
  assert(presetChip.textContent.includes('Espresso'));
  assert.equal(d.getElementById('microPresetsEmpty').hidden,true);
  // Applying a preset fills the amount and the title in one tap.
  d.getElementById('fTitle').value='';
  d.getElementById('fAmount').value='';
+ d.getElementById('fAccount').value='main_card';
+ d.getElementById('fNecessity').value='essential';
+ d.getElementById('fMerchant').value='';
+ d.getElementById('fTags').value='';
+ d.getElementById('fNotes').value='';
  presetChip.click();
  assert.equal(d.getElementById('fTitle').value,'Espresso');
  assert.equal(d.getElementById('fAmount').value,'25,000');
+ assert.equal(d.getElementById('fAccount').value,'cash_wallet');
+ assert.equal(d.getElementById('fNecessity').value,'optional');
+ assert.equal(d.getElementById('fMerchant').value,'Cafe Mocha');
+ assert.equal(d.getElementById('fTags').value,'coffee, morning');
+ assert.equal(d.getElementById('fNotes').value,'after lunch');
  // Presets can be removed again from the manage list.
  d.getElementById('btnManageMicroPresets').click();
  const presetDelete=d.querySelector('[data-micro-preset-delete]');assert(presetDelete);
