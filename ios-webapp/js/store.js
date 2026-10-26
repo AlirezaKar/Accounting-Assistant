@@ -333,6 +333,8 @@ window.AppStore = (() => {
         app_recovery_code: "",
         app_recovery_created_at: "",
         app_recovery_used_at: "",
+        // Saved micro-transaction presets: [{ id, label, amount_toman, category }]
+        micro_presets: [],
         last_rate_update: "",
         onboarding_done: false
       },
@@ -398,6 +400,7 @@ window.AppStore = (() => {
                 app_recovery_code: "",
                 app_recovery_created_at: "",
                 app_recovery_used_at: "",
+                micro_presets: [],
                 last_rate_update: "",
                 onboarding_done: false
               },
