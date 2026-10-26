@@ -3441,6 +3441,86 @@ html[dir="ltr"] .switch.on::after {
   font-size: 15px;
 }
 
+/* Quick-create window (category / account / tag from the transaction form) */
+.quick-create-card {
+  text-align: start;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.quick-create-card .recovery-badge {
+  margin-inline: auto;
+}
+
+.quick-create-card h2,
+.quick-create-card p {
+  text-align: center;
+}
+
+.quick-create-card .quick-create-name,
+.quick-create-card #quickCreateName {
+  min-height: var(--control-height);
+}
+
+.quick-create-icons,
+.quick-create-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quick-create-icons[hidden],
+.quick-create-colors[hidden] {
+  display: none;
+}
+
+.quick-create-swatch {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card-elevated);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.quick-create-swatch.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.quick-create-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: var(--dot);
+  padding: 0;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 2px var(--bg-card);
+}
+
+.quick-create-dot.active {
+  border-color: var(--text-primary);
+}
+
+/* The trailing "add new" row inside the native selects. */
+select.ios-select option.select-create-option {
+  font-weight: 700;
+}
+
+/* Trailing "+ add tag" chip sits with the saved tags. */
+.chip-btn.tag-add-chip {
+  border-style: dashed;
+  color: var(--accent);
+  background: transparent;
+}
+
 /* One-time recovery code reveal */
 .recovery-backdrop {
   position: fixed;

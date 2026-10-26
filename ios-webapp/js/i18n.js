@@ -412,6 +412,22 @@ window.AppI18n = (() => {
       btn_today: "امروز",
       lbl_necessity: "اولویت",
       lbl_tags: "برچسب‌ها",
+      sel_add_category: "＋ افزودن دسته‌بندی جدید",
+      sel_add_account: "＋ افزودن حساب جدید",
+      sel_add_tag: "＋ افزودن برچسب جدید",
+      sel_empty_category: "دسته‌بندی‌ای وجود ندارد",
+      sel_empty_account: "حسابی وجود ندارد",
+      quick_create_category: "دسته‌بندی جدید",
+      quick_create_account: "حساب جدید",
+      quick_create_tag: "برچسب جدید",
+      quick_create_name: "نام",
+      quick_create_name_ph: "مثلاً قهوه صبح",
+      quick_create_icon: "نماد",
+      quick_create_color: "رنگ",
+      quick_create_hint: "بعد از ذخیره، همین حالا در فرم انتخاب می‌شود.",
+      quick_create_saved: "ساخته شد و انتخاب شد.",
+      err_quick_name: "یک نام وارد کن.",
+      tag_saved_toast: "برچسب به فهرست اضافه شد.",
       ph_tags: "برچسب‌ها",
       lbl_notes: "یادداشت",
       ph_notes: "یادداشت",
@@ -824,6 +840,22 @@ window.AppI18n = (() => {
       btn_today: "Today",
       lbl_necessity: "Priority",
       lbl_tags: "Tags",
+      sel_add_category: "＋ Add a new category",
+      sel_add_account: "＋ Add a new account",
+      sel_add_tag: "＋ Add a new tag",
+      sel_empty_category: "No categories yet",
+      sel_empty_account: "No accounts yet",
+      quick_create_category: "New category",
+      quick_create_account: "New account",
+      quick_create_tag: "New tag",
+      quick_create_name: "Name",
+      quick_create_name_ph: "e.g. Morning coffee",
+      quick_create_icon: "Icon",
+      quick_create_color: "Color",
+      quick_create_hint: "It will be selected in the form as soon as you save.",
+      quick_create_saved: "Created and selected.",
+      err_quick_name: "Please enter a name.",
+      tag_saved_toast: "Tag added to the list.",
       ph_tags: "Tags",
       lbl_notes: "Notes",
       ph_notes: "Notes",
@@ -1043,7 +1075,10 @@ window.AppI18n = (() => {
     return `${jy}/${pad2(jm)}/${pad2(jd)}`;
   }
 
-  function parseDateInput(dateStr) {
+  // Parses Jalali or Gregorian input. When the value cannot be read, the
+  // optional fallback (e.g. the date a transaction already had) wins; only a
+  // brand new record with no date at all falls back to today.
+  function parseDateInput(dateStr, fallbackStr = "") {
     const clean = toEnglishDigits(String(dateStr || "").trim()).replace(/-/g, "/");
     const parts = clean.split("/").map((p) => parseInt(p, 10)).filter((n) => !isNaN(n));
     if (parts.length === 3) {
@@ -1061,6 +1096,12 @@ window.AppI18n = (() => {
           jalali_date: `${jy}/${pad2(jm)}/${pad2(jd)}`
         };
       }
+    }
+    // Nothing usable in the primary value: try the record's previous date
+    // before resorting to today (an update must never move a transaction).
+    const fallback = toEnglishDigits(String(fallbackStr || "").trim()).replace(/-/g, "/");
+    if (fallback && fallback !== clean && /\d/.test(fallback)) {
+      return parseDateInput(fallback, "");
     }
     const now = new Date();
     const [jy, jm, jd] = gregorianToJalali(now.getFullYear(), now.getMonth() + 1, now.getDate());

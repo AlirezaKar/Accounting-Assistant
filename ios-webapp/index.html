@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./assets/icon.svg" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=3.7" />
+  <link rel="stylesheet" href="./css/styles.css?v=3.8" />
 </head>
 <body class="iphone-frame-mode">
   <!-- Desktop Preview Toolbar (automatically hidden on iPhone screens) -->
@@ -162,6 +162,25 @@
     </div>
   </div>
 
+  <!-- Quick-create window: category / account / tag straight from the transaction form -->
+  <div class="recovery-backdrop" id="quickCreateOverlay" hidden>
+    <div class="recovery-card quick-create-card" role="dialog" aria-modal="true" aria-labelledby="quickCreateTitle">
+      <div class="recovery-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+      </div>
+      <h2 id="quickCreateTitle">مورد جدید</h2>
+      <p id="quickCreateHint">بعد از ذخیره، همین حالا در فرم انتخاب می‌شود.</p>
+      <input type="text" class="ios-input" id="quickCreateName" placeholder="نام" autocomplete="off" />
+      <p class="micro-preset-error" id="quickCreateError" role="status" aria-live="polite" hidden></p>
+      <div class="quick-create-icons" id="quickCreateIcons" role="group" aria-label="Icon"></div>
+      <div class="quick-create-colors" id="quickCreateColors" role="group" aria-label="Color"></div>
+      <div class="recovery-card-actions">
+        <button type="button" class="btn-primary" id="btnQuickCreateSave">ذخیره</button>
+        <button type="button" class="btn-secondary" id="btnQuickCreateCancel">انصراف</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Confirms the current passcode before a security setting is turned off -->
   <div class="recovery-backdrop" id="pinConfirmOverlay" hidden>
     <div class="recovery-card" role="dialog" aria-modal="true" aria-labelledby="pinConfirmTitle" aria-describedby="pinConfirmBody">
@@ -204,11 +223,11 @@
   </div>
 
   <!-- Application Scripts -->
-  <script src="./js/i18n.js?v=3.4"></script>
+  <script src="./js/i18n.js?v=3.5"></script>
   <script src="./js/secure-storage.js?v=2.0"></script>
-  <script src="./js/store.js?v=2.9"></script>
+  <script src="./js/store.js?v=3.0"></script>
   <script src="./js/jalali-picker.js?v=2.0"></script>
   <script src="./js/biometric.js?v=1.0"></script>
-  <script src="./js/app.js?v=3.5"></script>
+  <script src="./js/app.js?v=3.6"></script>
 </body>
 </html>
