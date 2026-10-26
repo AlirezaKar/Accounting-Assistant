@@ -3087,9 +3087,13 @@ html[dir="ltr"] .switch.on::after {
 }
 
 .micro-preset-editor-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
+}
+
+.micro-preset-editor-actions .btn-compact {
+  flex: 1 1 45%;
 }
 
 .micro-preset-editor-actions .btn-compact {
@@ -3133,15 +3137,43 @@ html[dir="ltr"] .switch.on::after {
   display: none;
 }
 
-.micro-preset-delete {
+.micro-preset-delete,
+.micro-preset-edit {
   border: 0;
   background: transparent;
   padding: 2px 0;
-  color: var(--expense);
   font-family: inherit;
   font-size: 11px;
   font-weight: 800;
   cursor: pointer;
+}
+
+.micro-preset-delete {
+  color: var(--expense);
+}
+
+.micro-preset-edit {
+  color: var(--accent);
+}
+
+.micro-preset-manage-list li > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "Editing: <label>" line above the preset editor buttons. */
+.micro-preset-editing {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.micro-preset-editing[hidden] {
+  display: none;
 }
 
 .tx-type-badge.micro {
@@ -3543,13 +3575,6 @@ html[dir="ltr"] .switch.on::after {
 /* The trailing "add new" row inside the native selects. */
 select.ios-select option.select-create-option {
   font-weight: 700;
-}
-
-/* Trailing "+ add tag" chip sits with the saved tags. */
-.chip-btn.tag-add-chip {
-  border-style: dashed;
-  color: var(--accent);
-  background: transparent;
 }
 
 /* One-time recovery code reveal */
