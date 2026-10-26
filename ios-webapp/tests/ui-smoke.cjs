@@ -42,7 +42,7 @@ async function main(){
  d.querySelector('[data-tab="more"]').click();assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,8);
  // More hub is grouped into Tools / Data & settings / About cards, each row with an icon.
  const moreGroups=[...d.querySelectorAll('#iosContent .settings-group')];assert.equal(moreGroups.length,3);
- assert.deepEqual(moreGroups.map(g=>g.querySelectorAll('[data-go-tab]').length),[4,2,2]);
+ assert.deepEqual(moreGroups.map(g=>g.querySelectorAll('[data-go-tab]').length),[3,3,2]);
  assert(moreGroups.every(g=>g.querySelector('.section-label').textContent.trim().length>0));
  assert(d.querySelectorAll('#iosContent .setting-row .setting-icon svg').length===8);
  assert(d.querySelector('#iosContent .privacy-note'));assert(!d.querySelector('#iosContent .more-note-card'));
@@ -51,6 +51,8 @@ async function main(){
  // Settings is sorted into labelled cards: appearance, typography, home, behavior, security, about.
  const settingCards=[...d.querySelectorAll('#iosContent .settings-card')];
  assert.equal(settingCards.length,6);
+ // Security is its own tab of Settings now, not a card buried at the bottom.
+ assert(d.querySelector('#iosContent [data-go-tab="security"]'),'settings links to the security page');
  assert(settingCards.every(c=>c.querySelector('.section-label')));
  // Typography is a radio list (long labels no longer squeezed into 3 pills).
  const fontRows=[...d.querySelectorAll('#iosContent [data-font-choice]')];
@@ -97,6 +99,10 @@ async function main(){
  const swipeStart=new w.Event('touchstart',{bubbles:true});Object.defineProperty(swipeStart,'touches',{value:[{clientX:2,clientY:200}]});d.dispatchEvent(swipeStart);const swipeEnd=new w.Event('touchend',{bubbles:true});Object.defineProperty(swipeEnd,'changedTouches',{value:[{clientX:150,clientY:204}]});d.dispatchEvent(swipeEnd);await new Promise(r=>setTimeout(r,180));assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,8);assert.equal(w.history.state.tab,'more');d.querySelector('#iosContent [data-go-tab="settings"]').click();await new Promise(resolve=>{const timer=setTimeout(resolve,60);w.addEventListener('popstate',()=>{clearTimeout(timer);resolve();},{once:true});w.history.back();});assert.equal(w.history.state.tab,'more');assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,8);d.querySelector('#iosContent [data-go-tab="settings"]').click();
  d.getElementById('btnCustomizeDash').click();assert(d.getElementById('custGoalSelect'));
 d.getElementById('btnCancelDashCust').click();
+ // The lock, biometrics and recovery code live on the Security page.
+ d.querySelector('#iosContent [data-go-tab="security"]').click();
+ assert(d.querySelector('#iosContent [data-go-tab="settings"]'),'security page goes back to settings');
+ assert.equal(w.history.state.tab,'security');
  // Biometric unlock is optional, PIN-backed, and retains the PIN fallback.
  const pinSetup=d.getElementById('pinSetupInput');pinSetup.value='2468';d.getElementById('btnSavePin').click();assert.equal(w.AppStore.getSettings().app_pin,'2468');assert(d.getElementById('btnBiometricToggle'));w.AppBiometric.isPlatformAuthenticatorAvailable=async()=>true;w.AppBiometric.createCredential=async()=>({version:1,id:'local-credential',publicKey:'public-key-only',algorithm:-7,rpId:w.location.hostname,origin:w.location.origin});d.getElementById('btnBiometricToggle').click();await new Promise(r=>setTimeout(r,20));await w.AppStore.flush();assert.equal(w.AppStore.getSettings().app_biometric.id,'local-credential');const bioCipher=w.localStorage.getItem('accounting_assistant_ios_v1');assert(!bioCipher.includes('local-credential'));assert(!bioCipher.includes('public-key-only'));assert(!w.AppStore.exportJsonBackup().includes('local-credential'));w.AppBiometric.authenticate=async()=>true;d.getElementById('btnLockNow').click();assert(d.getElementById('lockOverlay').classList.contains('locked'));assert.equal(d.getElementById('btnUnlockBiometric').style.display,'block');d.getElementById('btnUnlockBiometric').click();await new Promise(r=>setTimeout(r,0));assert(!d.getElementById('lockOverlay').classList.contains('locked'));d.getElementById('btnLockNow').click();d.getElementById('unlockPinInput').value='۲۴۶۸';d.getElementById('btnUnlockSubmit').click();assert(!d.getElementById('lockOverlay').classList.contains('locked'));d.getElementById('btnRemovePin').click();assert.equal(d.getElementById('pinConfirmOverlay').hidden,false,'disabling the lock must ask for the passcode');assert.equal(w.AppStore.getSettings().app_pin,'2468');d.getElementById('pinConfirmInput').value='0000';d.getElementById('btnPinConfirmSubmit').click();assert(d.getElementById('pinConfirmStatus').textContent.length>0);assert.equal(w.AppStore.getSettings().app_pin,'2468');d.getElementById('btnPinConfirmCancel').click();assert.equal(d.getElementById('pinConfirmOverlay').hidden,true);assert.equal(w.AppStore.getSettings().app_pin,'2468');d.getElementById('btnRemovePin').click();d.getElementById('pinConfirmInput').value='۲۴۶۸';d.getElementById('btnPinConfirmSubmit').click();await new Promise(r=>setTimeout(r,0));assert.equal(w.AppStore.getSettings().app_pin,'');assert.equal(w.AppStore.getSettings().app_biometric,null);
  // Recovery code: created in Settings, redeemed from the lock screen when the PIN is forgotten.
@@ -152,6 +158,36 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('unlockPinInput').value='1357';d.getElementById('btnUnlockSubmit').click();
 
  // Bank cards live under More -> Cards.
+ // CMS manager: each type shows one "new item" button above its saved list.
+ d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="cms"]').click();
+ assert(d.getElementById('btnAddCmsItem'));
+ assert(!d.getElementById('cmsNameFa'),'no permanently parked inline form');
+ assert.equal(d.querySelectorAll('#iosContent [data-cms-page]').length,8);
+ // Accounts ask for the whole account model, not just a title and a colour.
+ d.querySelector('#iosContent [data-cms-page="account"]').click();
+ d.getElementById('btnAddCmsItem').click();
+ assert.equal(d.getElementById('quickCreateOverlay').hidden,false);
+ for(const id of ['qc_bank_name','qc_card_holder','qc_card_number','qc_iban','qc_account_number','qc_balance_rial'])assert(d.getElementById(id),'account window needs '+id);
+ d.getElementById('quickCreateName').value='حساب آزمایشی';
+ d.getElementById('qc_bank_name').value='Test Bank';
+ d.getElementById('qc_card_number').value='1111222233334444';
+ d.getElementById('qc_balance_rial').value='250000';
+ d.getElementById('btnQuickCreateSave').click();await new Promise(r=>setTimeout(r,20));
+ const newAccount=w.AppStore.listCmsItems('account').find(i=>i.name_fa==='حساب آزمایشی');
+ assert(newAccount,'the account window stores a full account');
+ assert.equal(newAccount.bank_name,'Test Bank');assert.equal(newAccount.card_number,'1111222233334444');assert.equal(newAccount.balance_rial,250000);
+ assert.equal(d.getElementById('quickCreateOverlay').hidden,true);
+ const accountEdit=d.querySelector(`#iosContent [data-edit-cms="${newAccount.id}"]`);assert(accountEdit,'the saved account is listed under the button');
+ accountEdit.click();assert.equal(d.getElementById('quickCreateOverlay').hidden,false);
+ assert.equal(d.getElementById('qc_card_number').value,'1111222233334444','edit re-opens the same fields, filled in');
+ d.getElementById('btnQuickCreateCancel').click();
+ // Categories take no bank fields, but keep their icon/colour pickers.
+ d.querySelector('#iosContent [data-cms-page="expense_category"]').click();
+ d.getElementById('btnAddCmsItem').click();
+ assert(!d.getElementById('qc_bank_name'),'categories have no bank fields');
+ assert.equal(d.getElementById('quickCreateIcons').hidden,false);
+ d.getElementById('btnQuickCreateCancel').click();
+ const cmsBack=d.querySelector('#iosContent [data-go-tab="more"]');const cmsBackDone=new Promise(resolve=>{const timer=setTimeout(resolve,80);w.addEventListener('popstate',()=>{clearTimeout(timer);resolve();},{once:true});});cmsBack.click();await cmsBackDone;
  d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="cards"]').click();assert(d.getElementById('btnAddBankCard'));
  d.getElementById('btnAddBankCard').click();d.getElementById('bank_name_fa').value='Private Card';d.getElementById('bank_card_number').value='1234567890123456';const cardBalance=d.getElementById('bank_balance_rial');assert(cardBalance);cardBalance.value='12500000';cardBalance.dispatchEvent(new w.Event('input'));assert.equal(cardBalance.value,'12,500,000');d.getElementById('btnSaveBankCard').click();await w.AppStore.flush();await Promise.resolve();assert.equal(w.AppStore.listCmsItems('account').find(c=>c.card_number==='1234567890123456').balance_rial,12500000);
  // A new-transaction draft survives closing the sheet and visiting another page, then can be discarded.

@@ -30,6 +30,12 @@ async function main(){
      // back button returns to More
      const back=d.querySelector('#iosContent [data-go-tab="more"]'); assert(back, label+': no back btn on '+sub); const backDone=new Promise(resolve=>{const timer=setTimeout(resolve,80);w.addEventListener('popstate',()=>{clearTimeout(timer);resolve();},{once:true});}); back.click(); await backDone;
    }
+   // Security has its own page, reached from Settings rather than from More.
+   d.querySelector('[data-tab="more"]').click();
+   d.querySelector('#iosContent [data-go-tab="settings"]').click();
+   const securityLink=d.querySelector('#iosContent [data-go-tab="security"]'); assert(securityLink, label+': settings is missing the security row');
+   securityLink.click(); scan(label+':security');
+   const securityBack=d.querySelector('#iosContent [data-go-tab="settings"]'); assert(securityBack, label+': no back btn on security'); securityBack.click();
    // Transaction sheet in both quick-action flavors + type switching
    d.querySelector('[data-tab="dashboard"]').click();
    d.getElementById('btnQuickIncome').click(); assert(d.getElementById('fAmount')); scan(label+':sheet-income');
