@@ -157,6 +157,46 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('btnCloseRecoveryOptions').click();assert.equal(recoveryWindow.hidden,true);
  d.getElementById('unlockPinInput').value='1357';d.getElementById('btnUnlockSubmit').click();
 
+ // The home donut opens a full category breakdown page.
+ d.querySelector('[data-tab="dashboard"]').click();
+ const chartCard=d.getElementById('btnOpenCategoryChart');
+ assert(chartCard,'the home chart card is clickable');
+ assert.equal(chartCard.getAttribute('role'),'button');
+ chartCard.click();await new Promise(r=>setTimeout(r,10));
+ assert.equal(w.history.state.tab,'chart');
+ const chartTitle=d.querySelector('#iosContent .page-title').textContent;
+ assert(chartTitle.length>0);
+ assert(d.querySelector('#iosContent [data-go-tab="dashboard"]'),'the chart page goes back to home');
+ const chartTotal=d.querySelector('.chart-ring-total').textContent;
+ assert(chartTotal.length>0);
+ const chartRows=[...d.querySelectorAll('#iosContent .chart-cat-row')];
+ const expenseCats=new Set(w.AppStore.listTransactions().filter(t=>t.tx_type!=='income').map(t=>t.category));
+ assert.equal(chartRows.length,expenseCats.size,'every used category gets a row');
+ assert(chartRows.every(row=>/%/.test(row.textContent)),'each row carries its share');
+ assert(chartRows.every(row=>/[0-9\u06F0-\u06F9]/.test(row.textContent)),'each row carries an amount and a count');
+ assert.equal(d.querySelectorAll('#iosContent .donut-slice').length,expenseCats.size,'one slice per category');
+ assert.equal(d.querySelectorAll('#iosContent .chart-stat').length,4);
+ assert(d.querySelectorAll('#iosContent .chart-detail-row').length>=3,'general details are listed');
+ // A row can jump to that category's transactions.
+ const openBtn=d.querySelector('#iosContent [data-chart-open]');assert(openBtn);
+ const openCat=openBtn.getAttribute('data-chart-open');
+ openBtn.click();await new Promise(r=>setTimeout(r,20));
+ assert.equal(d.querySelector('#iosContent .page-title').textContent,w.AppI18n.tr('tab_transactions',w.AppStore.getSettings().language));
+ assert.equal(d.getElementById('txCatFilter').value,openCat,'the list opens filtered to that category');
+ d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnOpenCategoryChart').click();await new Promise(r=>setTimeout(r,10));
+ // Income has its own scope.
+ d.querySelector('#iosContent [data-chart-scope="income"]').click();await new Promise(r=>setTimeout(r,10));
+ const incomeCats=new Set(w.AppStore.listTransactions().filter(t=>t.tx_type==='income').map(t=>t.category));
+ assert.equal(d.querySelectorAll('#iosContent .chart-cat-row').length,incomeCats.size,'the income ring only counts income');
+ if(incomeCats.size){
+   assert(d.querySelector('.chart-ring-total'));
+   assert.notEqual(d.querySelector('.chart-ring-total').textContent,chartTotal,'the totals differ per scope');
+ } else {
+   assert(d.querySelector('#iosContent .empty-state'),'an empty scope explains itself');
+ }
+ d.querySelector('#iosContent [data-chart-scope="expense"]').click();await new Promise(r=>setTimeout(r,10));
+ d.querySelector('#iosContent [data-go-tab="dashboard"]').click();await new Promise(r=>setTimeout(r,10));
+ assert(d.getElementById('btnOpenCategoryChart'),'back on the dashboard');
  // Bank cards live under More -> Cards.
  // CMS manager: each type shows one "new item" button above its saved list.
  d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="cms"]').click();
