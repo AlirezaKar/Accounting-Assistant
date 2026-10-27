@@ -224,6 +224,34 @@ test("dropdowns can create a new category/account; tags save themselves", () => 
   assert.ok(!/sel_add_tag/.test(i18n), "no add-tag copy");
 });
 
+test("the home donut opens a detailed category breakdown page", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  // The home card is a real control, not a dead image.
+  assert.match(app, /id="btnOpenCategoryChart" role="button" tabindex="0"/);
+  assert.match(app, /function openCategoryChart/);
+  assert.match(app, /function renderCategoryChart/);
+  assert.match(app, /function getCategoryBreakdown/);
+  assert.match(app, /else if \(currentTab === "chart"\)/);
+  // Rows carry the share, the amount, the transaction count and the average.
+  assert.match(app, /class="chart-cat-row"/);
+  assert.match(app, /chart_col_amount/);
+  assert.match(app, /chart_col_avg/);
+  assert.match(app, /chart_col_biggest/);
+  assert.match(app, /class="chart-stat"/);
+  assert.match(app, /class="chart-ring-wrap"/);
+  // Expenses and income are separate scopes.
+  assert.match(app, /expense: \["expense", "micro"\]/);
+  assert.match(app, /income: \["income"\]/);
+  // Back returns to Home, and the edge swipe works there too.
+  assert.match(app, /TAB_PARENTS = \{ security: "settings", chart: "dashboard" \}/);
+  assert.match(app, /backTo: "dashboard"/);
+  assert.match(i18n, /chart_page_title/);
+  assert.match(css, /\.chart-ring-card/);
+  assert.match(css, /\.chart-cat-row/);
+  assert.match(css, /\.donut-slice\.is-active/);
+});
+
 test("presets are managed from the CMS page and the preset box has an edit mode", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");

@@ -23,6 +23,12 @@ async function main(){
    for(const tab of ['dashboard','transactions','goals','more']){
      d.querySelector(`[data-tab="${tab}"]`).click(); scan(label+':'+tab);
    }
+   // The home donut opens its own breakdown page.
+   d.querySelector('[data-tab="dashboard"]').click();
+   const chartCard=d.getElementById('btnOpenCategoryChart'); assert(chartCard, label+': home chart card missing');
+   chartCard.click(); scan(label+':chart');
+   const chartBack=d.querySelector('#iosContent [data-go-tab="dashboard"]'); assert(chartBack, label+': no back btn on chart');
+   chartBack.click(); scan(label+':chart-back');
    for(const sub of ['cms','converter','cards','reports','backup','settings','guide','terms']){
      d.querySelector('[data-tab="more"]').click();
      const row=d.querySelector(`#iosContent [data-go-tab="${sub}"]`); assert(row, label+': missing more row '+sub);
