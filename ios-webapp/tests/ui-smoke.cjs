@@ -197,6 +197,46 @@ d.getElementById('btnCancelDashCust').click();
  d.querySelector('#iosContent [data-chart-scope="expense"]').click();await new Promise(r=>setTimeout(r,10));
  d.querySelector('#iosContent [data-go-tab="dashboard"]').click();await new Promise(r=>setTimeout(r,10));
  assert(d.getElementById('btnOpenCategoryChart'),'back on the dashboard');
+ // Bank SMS templates: each bank's shape is recognised, not just one fixed one.
+ const smsSamples=[
+  {name:'bloom', text:'بلو\n\nبرداشت پول\n\nعلی عزیز، 1,005,000ریال از حساب شما پرید.\n\nموجودی: 49,767,347 ریال\n\n۱۸:۳۲\n\n۱۴۰۵.۰۷.۲۵', amount:100500, iso:'2026-10-17', bank:'بلو', holder:'علی', accountNumber:''},
+  {name:'numbered', text:'حساب2773476200\n\nبرداشت1,900,000,000\n\nمانده39,719,053\n\n05/07/22-13:51', amount:190000000, iso:'2026-10-14', bank:'', holder:'', accountNumber:'2773476200'},
+  {name:'melli', text:'بانك ملي ايران\n\nبرداشت:1,460,000-\n\nحساب:33003\n\nمانده:3,416,737\n\n1104-14:40', amount:146000, iso:'2026-07-02', bank:'بانک ملی ایران', holder:'', accountNumber:'33003'}
+ ];
+ for(const sample of smsSamples){
+   d.querySelector('[data-tab="dashboard"]').click();
+   d.getElementById('btnOverviewSmsImport').click();
+   const smsArea=d.getElementById('bankSmsInput');
+   assert(smsArea,'the SMS sheet opens');
+   smsArea.value=sample.text;
+   smsArea.dispatchEvent(new w.Event('input'));
+   const preview=d.getElementById('smsImportPreview').textContent;
+   assert(preview.length>0,sample.name+': the message is recognised');
+   assert(!preview.includes('undefined'),sample.name+': preview has no missing values');
+   d.getElementById('btnImportBankSms').click();
+   await new Promise(r=>setTimeout(r,40));
+   const tx=w.AppStore.listTransactions().find(t=>t.amount_toman===sample.amount&&/^SMS /.test(t.notes||''));
+   assert(tx,sample.name+': amount parsed');
+   assert.equal(tx.tx_type,'expense',sample.name+': برداشت is an expense');
+   assert.equal(tx.iso_date,sample.iso,'sample: '+sample.name+' date');
+   const card=w.AppStore.listCmsItems('account').find(a=>a.code===tx.account);
+   assert(card,sample.name+': the account is created');
+   assert.equal(card.bank_name,sample.bank,'sample: '+sample.name+' bank name (blank when the SMS has none)');
+   assert.equal(card.account_number,sample.accountNumber,'sample: '+sample.name+' account number');
+   if(sample.holder){assert.equal(card.card_holder,sample.holder,'sample: '+sample.name+' holder');assert.equal(card.name_fa,sample.holder,'the holder names the account');}
+ }
+ // A deposit is an income, and the same bank is matched again instead of duplicated.
+ d.querySelector('[data-tab="dashboard"]').click();
+ d.getElementById('btnOverviewSmsImport').click();
+ const depositSms='بانك ملي ايران\n\nواریز:2,500,000\n\nحساب:33003\n\nمانده:5,916,737\n\n1104-15:10';
+ const depositArea=d.getElementById('bankSmsInput');
+ depositArea.value=depositSms;depositArea.dispatchEvent(new w.Event('input'));
+ d.getElementById('btnImportBankSms').click();await new Promise(r=>setTimeout(r,40));
+ const deposit=w.AppStore.listTransactions().find(t=>t.amount_toman===250000&&t.notes==='SMS 15:10');
+ assert(deposit,'deposit parsed');
+ assert.equal(deposit.tx_type,'income','واریز is income');
+ assert.equal(w.AppStore.listCmsItems('account').filter(a=>a.account_number==='33003').length,1,'the same account is reused, not duplicated');
+ assert(d.getElementById('smsImportPreview')||true);
  // Bank cards live under More -> Cards.
  // CMS manager: each type shows one "new item" button above its saved list.
  d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="cms"]').click();

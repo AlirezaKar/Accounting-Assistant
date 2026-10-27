@@ -29,7 +29,9 @@
     getCategoryMeta,
     getAccountMeta,
     getNecessityMeta,
-    parseDateInput
+    parseDateInput,
+    jalaliToGregorian,
+    gregorianToJalali
   } = window.AppI18n;
 
   const Store = window.AppStore;
@@ -569,27 +571,269 @@
     }
   }
 
+  // --- Bank SMS templates ---------------------------------------------------
+  // Every bank phrases its messages differently, so parsing is a list of
+  // templates. Each one recognises a shape and pulls the same handful of facts
+  // out of it: direction, amount, account, balance and date/time. A new bank is
+  // one more entry in SMS_TEMPLATES - no other code has to change.
+  const SMS_MONEY = "([0-9][0-9,]*)";
+  const SMS_TYPE_RE = /(برداشت|واریز|وایز)/;
+
+  function pad2(value) {
+    return String(Math.max(0, Number(value) || 0)).padStart(2, "0");
+  }
+
+  function smsNumber(value) {
+    return Number(String(value || "").replace(/[,\s]/g, "")) || 0;
+  }
+
+  // Unifies the letters and separators banks mix up (Arabic yeh/kaf, Persian
+  // digits, Arabic thousands separators, ZWNJ).
+  function normalizeSmsText(raw) {
+    return toEnglishDigits(String(raw || ""))
+      .replace(/[٬،]/g, ",")
+      .replace(/[يى]/g, "ی")
+      .replace(/ك/g, "ک")
+      .replace(/[ۀة]/g, "ه")
+      .replace(/[\u200c\u200e\u200f\u200b]/g, " ")
+      .replace(/\r/g, "")
+      .replace(/[ \t]+/g, " ")
+      .trim();
+  }
+
+  function jalaliIso(jy, jm, jd) {
+    if (!(jy >= 1300 && jy <= 1550 && jm >= 1 && jm <= 12 && jd >= 1 && jd <= 31)) return "";
+    const [gy, gm, gd] = jalaliToGregorian(jy, jm, jd);
+    return `${gy}-${pad2(gm)}-${pad2(gd)}`;
+  }
+
+  function gregorianIso(gy, gm, gd) {
+    if (!(gy >= 1900 && gy <= 2200 && gm >= 1 && gm <= 12 && gd >= 1 && gd <= 31)) return "";
+    return `${gy}-${pad2(gm)}-${pad2(gd)}`;
+  }
+
+  function todayIso() {
+    const now = new Date();
+    return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+  }
+
+  function currentJalaliYear() {
+    const now = new Date();
+    const [jy] = gregorianToJalali(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    return jy;
+  }
+
+  // Bank dates are ambiguous (05/07/22 could be Jalali year-first, Jalali
+  // year-last, or Gregorian), so every reading becomes a candidate and the
+  // latest one that is not in the future wins - that is what a pasted message
+  // almost always means.
+  function pickSmsIso(candidates) {
+    const today = todayIso();
+    const valid = [...new Set(candidates.filter(Boolean))].sort();
+    if (!valid.length) return "";
+    const past = valid.filter((iso) => iso <= today);
+    return past.length ? past[past.length - 1] : valid[valid.length - 1];
+  }
+
+  // Pulls a date and a time out of the message, whatever shape the bank uses.
+  function parseSmsDate(text) {
+    const timeMatch = text.match(/(?:^|[^0-9])([0-9]{1,2}):([0-9]{2})(?:[^0-9]|$)/);
+    const time = timeMatch ? `${pad2(timeMatch[1])}:${timeMatch[2]}` : "";
+    const found = { iso_date: "", time };
+
+    // Full date with a four-digit year: 1405.07.25, 1405/07/25 or 2026-10-17.
+    const full = text.match(/([0-9]{4})[./-]([0-9]{1,2})[./-]([0-9]{1,2})/);
+    if (full) {
+      const year = Number(full[1]);
+      const iso =
+        year >= 1300 && year <= 1550
+          ? jalaliIso(year, Number(full[2]), Number(full[3]))
+          : gregorianIso(year, Number(full[2]), Number(full[3]));
+      if (iso) return { iso_date: iso, time };
+    }
+
+    // Three short numbers: 05/07/22 - try both orientations in both calendars.
+    const short = text.match(/(?:^|[^0-9])([0-9]{1,2})[./-]([0-9]{1,2})[./-]([0-9]{2})(?![0-9])/);
+    if (short) {
+      const [a, b, c] = [Number(short[1]), Number(short[2]), Number(short[3])];
+      const iso = pickSmsIso([
+        jalaliIso(1400 + a, b, c),
+        jalaliIso(1400 + c, b, a),
+        gregorianIso(2000 + a, b, c),
+        gregorianIso(2000 + c, b, a)
+      ]);
+      if (iso) return { iso_date: iso, time };
+    }
+
+    // Compact month/day with no year: 1104-14:40.
+    const compact = text.match(/(?:^|[^0-9])([0-9]{2})([0-9]{2})[-\s]+[0-9]{1,2}:[0-9]{2}(?![0-9])/);
+    if (compact) {
+      const [a, b] = [Number(compact[1]), Number(compact[2])];
+      const year = currentJalaliYear();
+      const iso = pickSmsIso([
+        jalaliIso(year, a, b),
+        jalaliIso(year - 1, a, b),
+        jalaliIso(year, b, a),
+        jalaliIso(year - 1, b, a)
+      ]);
+      if (iso) return { iso_date: iso, time };
+    }
+
+    return found;
+  }
+
+  // Direction of the money movement for the templates that spell it out.
+  function smsKind(text) {
+    if (/(برداشت|پرید|کسر شد|بدهکار)/.test(text)) return "expense";
+    if (/(واریز|افزایش|بستانکار)/.test(text)) return "income";
+    return "";
+  }
+
+  // Amount of the transaction (never the balance line).
+  function smsFirstMoney(text, lines) {
+    const usable = lines.filter((line) => !/(موجودی|مانده)/.test(line));
+    // 1. It normally follows the direction word: "برداشت:1,460,000-".
+    for (const line of usable) {
+      const match = line.match(/(?:برداشت|واریز|وایز)[：:\s.]*([0-9][0-9,]*)/);
+      if (match) return smsNumber(match[1]);
+    }
+    // 2. Otherwise the first amount that names a currency.
+    for (const line of usable) {
+      const match = line.match(SMS_MONEY);
+      if (match && /ریال|تومان|﷼/.test(line)) return smsNumber(match[1]);
+    }
+    // 3. Otherwise the first number that is not the account row.
+    for (const line of usable) {
+      if (/^حساب/.test(line)) continue;
+      const match = line.match(SMS_MONEY);
+      if (match) return smsNumber(match[1]);
+    }
+    return 0;
+  }
+
+  function smsBalance(text, lines) {
+    const line = lines.find((item) => /(موجودی|مانده)/.test(item));
+    const match = line ? line.match(SMS_MONEY) : null;
+    return match ? smsNumber(match[1]) : 0;
+  }
+
+  // Amount that follows a keyword such as "برداشت" or "حساب" on the same line.
+  function smsValueAfter(text, keywords, pattern = SMS_MONEY) {
+    const line = String(text || "")
+      .split("\n")
+      .map((item) => item.trim())
+      .find((item) => keywords.test(item));
+    if (!line) return "";
+    const match = line.match(new RegExp(`(?:${keywords.source})[：:\\s.]*${pattern}`));
+    return match ? match[match.length - 1] : "";
+  }
+
+  const SMS_TEMPLATES = [
+    {
+      // "بلو" (Bloom): a greeting line names the account holder, the amount sits
+      // inside a sentence and the balance is a separate line.
+      id: "bloom",
+      labelFa: "بلو",
+      detect: (text) => /(^|\n)\s*بلو\s*($|\n)/.test(text) || /از حساب شما/.test(text),
+      parse: (text, lines) => {
+        // "علی عزیز، ...": the word before عزیز on the same line is the account
+        // holder - unless the bank used a generic salutation.
+        const holderLine = lines.find((line) => /عزیز/.test(line)) || "";
+        const holder = holderLine.match(/([\u0600-\u06FF][\u0600-\u06FF\s]{0,30}?)\s*عزیز/);
+        const generic = /^(مشتری|کاربر|همکار|کاربر گرامی|مشتری گرامی)$/;
+        const holderName = holder ? holder[1].trim() : "";
+        return {
+          kind: smsKind(text),
+          amount_rial: smsFirstMoney(text, lines),
+          balance_rial: smsBalance(text, lines),
+          account_number: "",
+          account_name: generic.test(holderName) ? "" : holderName,
+          bank_name: "بلو"
+        };
+      }
+    },
+    {
+      // "بانک ملی ایران": amount carries a trailing minus, dates arrive as
+      // month+day with the time (1104-14:40).
+      id: "melli",
+      labelFa: "بانک ملی ایران",
+      detect: (text) => /بانک ملی/.test(text),
+      parse: (text, lines) => ({
+        kind: smsKind(text),
+        amount_rial: smsFirstMoney(text, lines),
+        balance_rial: smsBalance(text, lines),
+        account_number: String(smsValueAfter(text, /حساب/, "([0-9]{4,})")).trim(),
+        account_name: "",
+        bank_name: "بانک ملی ایران"
+      })
+    },
+    {
+      // Account number only - no bank name, no holder. The card keeps a blank
+      // bank so the user can fill in the real bank later.
+      id: "numbered",
+      labelFa: "",
+      detect: (text, lines) =>
+        lines.some((line) => /^حساب[：:\s]*[0-9]{4,}/.test(line)) &&
+        lines.some((line) => /^(برداشت|واریز)[：:\s]*[0-9]/.test(line)) &&
+        /(مانده|موجودی)/.test(text),
+      parse: (text, lines) => ({
+        kind: smsKind(text),
+        amount_rial: smsFirstMoney(text, lines),
+        balance_rial: smsBalance(text, lines),
+        account_number: String(smsValueAfter(text, /حساب/, "([0-9]{4,})")).trim(),
+        account_name: "",
+        bank_name: ""
+      })
+    },
+    {
+      // The original five-line shape kept as the fallback for other banks.
+      id: "generic",
+      labelFa: "",
+      detect: () => true,
+      parse: (text, lines) => {
+        if (lines.length < 4) return null;
+        const first = lines[1] || "";
+        const money = first.match(/(واریز\s*به|وایز\s*به|واریز|برداشت\s*از|برداشت)[：:\s]*([0-9,]+)/i);
+        const account = first.match(/(?:واریز\s*به|وایز\s*به|واریز|برداشت\s*از|برداشت)[：:\s]*([0-9]+)/i);
+        const amountLine = lines.find((line) => /مبلغ/.test(line));
+        const amountMatch = (amountLine || lines[2] || "").match(SMS_MONEY);
+        const balanceMatch = (lines.find((line) => /(موجودی|مانده)/.test(line)) || lines[4] || "").match(SMS_MONEY);
+        if (!money || !account || !amountMatch || !balanceMatch) return null;
+        return {
+          kind: /واریز|وایز/i.test(money[1]) ? "income" : "expense",
+          amount_rial: smsNumber(amountMatch[1]),
+          balance_rial: smsNumber(balanceMatch[1]),
+          account_number: account[1],
+          account_name: "",
+          bank_name: ""
+        };
+      }
+    }
+  ];
+
   function parseBankSms(raw) {
-    const text = toEnglishDigits(String(raw || "")).replace(/[٬،]/g, ",").replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/\r/g, "").trim();
-    const lines = text.split(/\n+/).map(line => line.trim()).filter(Boolean);
-    if (lines.length < 4) throw new Error("sms_invalid");
-    const money = lines[1].match(/(واریز\s*به|وایز\s*به|واریز|برداشت\s*از|برداشت)[：:\s]*([0-9,]+)/i);
-    const account = lines[1].match(/(?:واریز\s*به|وایز\s*به|واریز|برداشت\s*از|برداشت)[：:\s]*([0-9]+)/i);
-    const amountLine = lines.find(line => /مبلغ/.test(line));
-    const amountMatch = (amountLine || lines[2]).match(/([0-9,]+)/);
-    const dateLine = lines.find(line => /\d{1,4}\/\d{1,2}\/\d{1,4}.*\d{1,2}:\d{2}/.test(line));
-    const dateMatch = (dateLine || lines[3]).match(/(\d{1,4})\/(\d{1,2})\/(\d{1,4})[_\s]+(\d{1,2}):(\d{2})/);
-    const balanceLine = lines.find(line => /موجودی/.test(line));
-    const balanceMatch = (balanceLine || lines[4] || "").match(/([0-9,]+)/);
-    if (!money || !account || !amountMatch || !dateMatch || !balanceMatch) throw new Error("sms_invalid");
-    const kind = /واریز|وایز/i.test(money[1]) ? "income" : "expense";
-    let [a, b, c] = dateMatch.slice(1, 4).map(Number);
-    // Common bank SMS date: DD/MM/YY; accept ISO-like YYYY/MM/DD too.
-    let iso;
-    if (a > 31) iso = `${String(a).padStart(4, "0")}-${String(b).padStart(2, "0")}-${String(c).padStart(2, "0")}`;
-    else { const year = c < 100 ? 2000 + c : c; iso = `${String(year).padStart(4, "0")}-${String(b).padStart(2, "0")}-${String(a).padStart(2, "0")}`; }
-    const rial = Number(amountMatch[1].replace(/,/g, ""));
-    return { kind, account_number: account[1], amount_rial: rial, amount_toman: Math.round(rial / 10), iso_date: iso, time: `${dateMatch[4]}:${dateMatch[5]}`, balance_rial: Number(balanceMatch[1].replace(/,/g, "")) };
+    const text = normalizeSmsText(raw);
+    const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+    if (lines.length < 2) throw new Error("sms_invalid");
+    const template = SMS_TEMPLATES.find((item) => item.detect(text, lines));
+    const parts = template ? template.parse(text, lines) : null;
+    if (!parts) throw new Error("sms_invalid");
+    const date = parseSmsDate(text);
+    const amount = Number(parts.amount_rial) || 0;
+    const kind = parts.kind || smsKind(text);
+    if (!amount || !date.iso_date || !kind) throw new Error("sms_invalid");
+    return {
+      template: template.id,
+      kind: kind === "income" ? "income" : "expense",
+      account_number: String(parts.account_number || "").trim(),
+      account_name: String(parts.account_name || "").trim(),
+      bank_name: String(parts.bank_name || "").trim(),
+      amount_rial: amount,
+      amount_toman: Math.round(amount / 10),
+      iso_date: date.iso_date,
+      time: date.time || "",
+      balance_rial: Number(parts.balance_rial) || 0
+    };
   }
 
   function applyAppearance() {
@@ -2789,7 +3033,7 @@
 
       <section class="ios-card settings-card" aria-label="${tr("settings_group_about", lang)}">
         <div class="section-label">${tr("settings_group_about", lang)}</div>
-        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.16</strong><ul><li>${lang === "fa" ? "کارت نمودار دایره‌ای صفحه اصلی حالا باز می‌شود: با زدن آن صفحه «جزئیات دسته‌بندی‌ها» باز می‌شود که نمودار بزرگ، سهم هر دسته، مبلغ، تعداد تراکنش و میانگین همان دسته را نشان می‌دهد." : "The home donut chart now opens a Category breakdown page: a larger ring plus each category\u2019s share, amount, transaction count and average."}</li><li>${lang === "fa" ? "در آن صفحه بین «هزینه‌ها» و «درآمدها» جابه‌جا می‌شوی، جزئیات کلی (بازه تاریخ، میانگین ماهانه، فعال‌ترین حساب، بیشترین طرف حساب، بزرگ‌ترین تراکنش، پرتراکنش‌ترین دسته و تفکیک ضروری/غیرضروری) را می‌بینی و با دکمه هر دسته، فهرست تراکنش‌های همان دسته را باز می‌کنی." : "Switch between expenses and income there, see the general numbers (date range, monthly average, most active account, top merchant, largest transaction, busiest category, essential vs optional split), and jump from any category row to its filtered transaction list."}</li></ul></div><div class="patch-version"><strong>v1.15</strong><ul><li>${lang === "fa" ? "پیش‌فرض‌های تراکنش خرد حالا در صفحه «مدیریت داده‌ها» هم هستند: تب «پیش‌فرض‌های خرد» فهرست آن‌ها را نشان می‌دهد و با یک دکمه می‌سازی یا ویرایششان می‌کنی؛ فقط نام و مبلغ لازم است." : "Micro-transaction presets now live in Categories & Custom Data too: a \u201cMicro presets\u201d tab lists them, and one button creates or edits them (only a name and an amount are required)."}</li><li>${lang === "fa" ? "دکمه «مدیریت» کادر پیش‌فرض‌ها به «ویرایش» تبدیل شد: در این حالت با زدن هر پیش‌فرض، همان در فرم ویرایش باز می‌شود (نه اینکه مبلغ را پر کند) و می‌توانی مبلغ و فیلدهایش را عوض کنی یا حذفش کنی." : "The preset box\u2019s Manage button is now Edit: while it is on, tapping a preset opens it for editing instead of filling the form, so you can change or delete it."}</li><li>${lang === "fa" ? "برچسب‌ها دیگر تکراری ساخته نمی‌شوند: هنگام تایپ، املای نزدیک (آ/ا، ی/ي، ک/ك، نیم‌فاصله و فاصله) با برچسب‌های ذخیره‌شده مقایسه می‌شود و همان برچسب قبلی استفاده می‌شود؛ دکمه «افزودن برچسب» هم حذف شد." : "Tags no longer duplicate themselves: typed words are matched against saved labels ignoring آ/ا, ی/ي, ک/ك, ZWNJ and spacing, so the existing label is reused \u2014 and the manual \u201cadd tag\u201d button is gone."}</li></ul></div><div class="patch-version"><strong>v1.14</strong><ul><li>${lang === "fa" ? "پنجره ساخت مورد تازه حالا فیلدهای همان مدل را نشان می‌دهد: حساب علاوه بر نام، بانک، صاحب حساب، شماره کارت، شبا، شماره حساب و موجودی را هم می‌پرسد و ورودی‌ها را بررسی می‌کند." : "The create window now shows the fields of the model it creates: an account also asks for bank, holder, card number, Sheba, account number and balance, and validates them before saving."}</li><li>${lang === "fa" ? "در صفحه مدیریت داده‌ها به‌جای فرم همیشه‌باز، یک دکمه «مورد تازه» بالای فهرست موارد ساخته‌شده است و همان پنجره کامل را باز می‌کند؛ ویرایش هم از همان پنجره انجام می‌شود." : "The Categories & Custom Data page now keeps one \u201cNew item\u201d button above the list of saved items instead of a permanently open form, and edit re-opens the same full window."}</li><li>${lang === "fa" ? "بخش قفل، Face ID و کد بازیابی از پایین تنظیمات جدا شد و صفحه اختصاصی «تنظیمات ← امنیت» را دارد؛ همچنین «مدیریت داده‌ها» به گروه داده و تنظیمات صفحه «بیشتر» منتقل شد." : "The lock, Face ID and recovery code moved off the bottom of Settings onto their own Settings \u2192 Security page, and Categories & Custom Data now sits in the Data & settings group of More."}</li></ul></div><div class="patch-version"><strong>v1.13</strong><ul><li>${lang === "fa" ? "ویرایش یک تراکنش دیگر تاریخش را به امروز تغییر نمی‌دهد؛ تاریخ قبلی حفظ می‌شود." : "Editing a transaction no longer moves it to today \u2014 its own date is kept."}</li><li>${lang === "fa" ? "در فهرست دسته‌بندی و حساب، آخرین گزینه «افزودن جدید» است و پنجره‌ای برای ساختن همان‌جا باز می‌کند؛ فهرست خالی هم پیام «چیزی نیست» می‌دهد." : "The category and account lists end with an \u201cadd new\u201d row that opens a create window; empty lists say so instead of showing nothing."}</li><li>${lang === "fa" ? "برچسب‌هایی که در فرم می‌نویسی خودکار ذخیره می‌شوند و دفعه بعد به‌صورت چیپ می‌بینی؛ دکمه «افزودن برچسب» هم پنجره خودش را دارد." : "Tags typed in the form are saved automatically and show up as chips next time; the \u201cadd tag\u201d chip has its own window."}</li></ul></div><div class="patch-version"><strong>v1.12</strong><ul><li>${lang === "fa" ? "رفع آفست لمس روی گوشی: حالا هر جا را که می‌زنی همان‌جا کار می‌کند (بدون نیاز به چند میلی‌متر پایین‌تر). پیش‌فرض‌های خرد هم فشرده‌تر شدند و می‌توانند همه فیلدهای تراکنش را نگه دارند؛ فقط عنوان و مبلغ لازم است." : "Fixed the on-phone touch offset - taps now register exactly where you press. Micro presets are more compact and can store every transaction field; only title and amount are required."}</li></ul></div><div class="patch-version"><strong>v1.11</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، نوع «خرد» حالا پیش‌فرض‌های خودش را دارد: یک‌بار نام و مبلغ را بساز (مثلاً قهوه ۲۵٬۰۰۰) و بعد با یک ضربه مبلغ و عنوان را پر کن. پیش‌فرض‌ها فقط برای تراکنش خرد نمایش داده می‌شوند و از همان بخش قابل حذف‌اند." : "The micro transaction form now has its own presets: save a name and amount once (e.g. Coffee 25,000) and fill both with a single tap. They only appear for micro transactions and can be removed from the same panel."}</li></ul></div><div class="patch-version"><strong>v1.10</strong><ul><li>${lang === "fa" ? "کد بازیابی فقط همان یک بار تو را وارد برنامه می‌کند و چیزی را پاک نمی‌کند: رمز عبور، Face ID و خود کد بازیابی سر جایشان می‌مانند. اگر کد استفاده شود، تنظیمات → امنیت یادآوری می‌کند که کد تازه‌ای بسازی." : "A recovery code now only signs you in that once \u2014 it no longer clears anything, so the passcode, biometrics and the code itself all stay. When a code has been used, Settings \u2192 Security reminds you to create a fresh one."}</li></ul></div><div class="patch-version"><strong>v1.9</strong><ul><li>${lang === "fa" ? "پنجره «بازیابی دسترسی» حالا یک پنجره مستقل با فهرست روش‌هاست (کد بازیابی، پاک‌کردن داده‌ها) و روش‌های تازه را می‌توان به همین فهرست اضافه کرد. غیرفعال‌کردن قفل برنامه هم پیش از انجام، رمز عبور فعلی را می‌خواهد." : "Recovery now opens its own window listing the available methods (recovery code, erase data), so more can be added to the same list. Turning the app lock off now asks for the current passcode first."}</li></ul></div><div class="patch-version"><strong>v1.8</strong><ul><li>${lang === "fa" ? "کد بازیابی: از تنظیمات → امنیت یک کد بازیابی بساز؛ اگر رمز عبور را فراموش کردی، از صفحه قفل با «رمز عبورم را فراموش کرده‌ام» می‌توانی با همان کد وارد شوی یا در آخرین حالت همه داده‌ها را پاک کنی." : "Recovery code: create one in Settings → Security. If you forget your passcode, the lock screen\u2019s \u201cI forgot my passcode\u201d flow lets you get back in with it \u2014 or, as a last resort, erase the data."}</li></ul></div><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به پایین صفحه چسبیدند و هنگام اسکرول همیشه در دسترس می‌مانند و در پایان فرم سر جای خودشان می‌ایستند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form keeps Save and Cancel pinned to the bottom while you scroll; they settle into place at the end of the form, and fields are roomier so everything stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
+        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.17</strong><ul><li>${lang === "fa" ? "ثبت از پیامک حالا چند قالب بانکی را می‌شناسد: «بلو» (نام حساب در جمله و تاریخ کامل شمسی)، پیامک‌های فقط-شماره-حساب (حساب/برداشت/مانده) و «بانک ملی ایران» (مبلغ با علامت منفی و تاریخ ماه‌روز با ساعت). الگوی قبلی هم به‌عنوان قالب عمومی می‌ماند." : "SMS import now understands several bank shapes: Bloom (holder name in the sentence, full Jalali date), account-number-only messages (account / withdrawal / balance) and Bank Melli (amount with a trailing minus, month+day date with the time). The old five-line shape stays as the generic template."}</li><li>${lang === "fa" ? "پنجره ثبت از پیامک بخش «قالب‌های پشتیبانی‌شده» را نشان می‌دهد و پیش‌نمایش قبل از ثبت، بانک، نام حساب، شماره حساب، مانده و تاریخ/ساعت را می‌نویسد تا مطمئن شوی قالب درست تشخیص داده شده." : "The import sheet lists the supported formats and its preview shows the bank, account name, account number, balance and date/time before saving, so you can see the right template was picked."}</li><li>${lang === "fa" ? "حساب تراکنش از روی شماره حساب، نام صاحب حساب یا نام بانک پیدا یا ساخته می‌شود و اطلاعاتی که کارت از قبل دارد (شماره کارت، شبا، موجودی) دست‌نخورده می‌ماند؛ در قالب‌هایی که نام بانک ندارند، نام بانک خالی می‌ماند." : "The account is matched by account number, holder name or bank name (or created), and details the card already has are kept; formats without a bank name leave the bank blank."}</li></ul></div><div class="patch-version"><strong>v1.16</strong><ul><li>${lang === "fa" ? "کارت نمودار دایره‌ای صفحه اصلی حالا باز می‌شود: با زدن آن صفحه «جزئیات دسته‌بندی‌ها» باز می‌شود که نمودار بزرگ، سهم هر دسته، مبلغ، تعداد تراکنش و میانگین همان دسته را نشان می‌دهد." : "The home donut chart now opens a Category breakdown page: a larger ring plus each category\u2019s share, amount, transaction count and average."}</li><li>${lang === "fa" ? "در آن صفحه بین «هزینه‌ها» و «درآمدها» جابه‌جا می‌شوی، جزئیات کلی (بازه تاریخ، میانگین ماهانه، فعال‌ترین حساب، بیشترین طرف حساب، بزرگ‌ترین تراکنش، پرتراکنش‌ترین دسته و تفکیک ضروری/غیرضروری) را می‌بینی و با دکمه هر دسته، فهرست تراکنش‌های همان دسته را باز می‌کنی." : "Switch between expenses and income there, see the general numbers (date range, monthly average, most active account, top merchant, largest transaction, busiest category, essential vs optional split), and jump from any category row to its filtered transaction list."}</li></ul></div><div class="patch-version"><strong>v1.15</strong><ul><li>${lang === "fa" ? "پیش‌فرض‌های تراکنش خرد حالا در صفحه «مدیریت داده‌ها» هم هستند: تب «پیش‌فرض‌های خرد» فهرست آن‌ها را نشان می‌دهد و با یک دکمه می‌سازی یا ویرایششان می‌کنی؛ فقط نام و مبلغ لازم است." : "Micro-transaction presets now live in Categories & Custom Data too: a \u201cMicro presets\u201d tab lists them, and one button creates or edits them (only a name and an amount are required)."}</li><li>${lang === "fa" ? "دکمه «مدیریت» کادر پیش‌فرض‌ها به «ویرایش» تبدیل شد: در این حالت با زدن هر پیش‌فرض، همان در فرم ویرایش باز می‌شود (نه اینکه مبلغ را پر کند) و می‌توانی مبلغ و فیلدهایش را عوض کنی یا حذفش کنی." : "The preset box\u2019s Manage button is now Edit: while it is on, tapping a preset opens it for editing instead of filling the form, so you can change or delete it."}</li><li>${lang === "fa" ? "برچسب‌ها دیگر تکراری ساخته نمی‌شوند: هنگام تایپ، املای نزدیک (آ/ا، ی/ي، ک/ك، نیم‌فاصله و فاصله) با برچسب‌های ذخیره‌شده مقایسه می‌شود و همان برچسب قبلی استفاده می‌شود؛ دکمه «افزودن برچسب» هم حذف شد." : "Tags no longer duplicate themselves: typed words are matched against saved labels ignoring آ/ا, ی/ي, ک/ك, ZWNJ and spacing, so the existing label is reused \u2014 and the manual \u201cadd tag\u201d button is gone."}</li></ul></div><div class="patch-version"><strong>v1.14</strong><ul><li>${lang === "fa" ? "پنجره ساخت مورد تازه حالا فیلدهای همان مدل را نشان می‌دهد: حساب علاوه بر نام، بانک، صاحب حساب، شماره کارت، شبا، شماره حساب و موجودی را هم می‌پرسد و ورودی‌ها را بررسی می‌کند." : "The create window now shows the fields of the model it creates: an account also asks for bank, holder, card number, Sheba, account number and balance, and validates them before saving."}</li><li>${lang === "fa" ? "در صفحه مدیریت داده‌ها به‌جای فرم همیشه‌باز، یک دکمه «مورد تازه» بالای فهرست موارد ساخته‌شده است و همان پنجره کامل را باز می‌کند؛ ویرایش هم از همان پنجره انجام می‌شود." : "The Categories & Custom Data page now keeps one \u201cNew item\u201d button above the list of saved items instead of a permanently open form, and edit re-opens the same full window."}</li><li>${lang === "fa" ? "بخش قفل، Face ID و کد بازیابی از پایین تنظیمات جدا شد و صفحه اختصاصی «تنظیمات ← امنیت» را دارد؛ همچنین «مدیریت داده‌ها» به گروه داده و تنظیمات صفحه «بیشتر» منتقل شد." : "The lock, Face ID and recovery code moved off the bottom of Settings onto their own Settings \u2192 Security page, and Categories & Custom Data now sits in the Data & settings group of More."}</li></ul></div><div class="patch-version"><strong>v1.13</strong><ul><li>${lang === "fa" ? "ویرایش یک تراکنش دیگر تاریخش را به امروز تغییر نمی‌دهد؛ تاریخ قبلی حفظ می‌شود." : "Editing a transaction no longer moves it to today \u2014 its own date is kept."}</li><li>${lang === "fa" ? "در فهرست دسته‌بندی و حساب، آخرین گزینه «افزودن جدید» است و پنجره‌ای برای ساختن همان‌جا باز می‌کند؛ فهرست خالی هم پیام «چیزی نیست» می‌دهد." : "The category and account lists end with an \u201cadd new\u201d row that opens a create window; empty lists say so instead of showing nothing."}</li><li>${lang === "fa" ? "برچسب‌هایی که در فرم می‌نویسی خودکار ذخیره می‌شوند و دفعه بعد به‌صورت چیپ می‌بینی؛ دکمه «افزودن برچسب» هم پنجره خودش را دارد." : "Tags typed in the form are saved automatically and show up as chips next time; the \u201cadd tag\u201d chip has its own window."}</li></ul></div><div class="patch-version"><strong>v1.12</strong><ul><li>${lang === "fa" ? "رفع آفست لمس روی گوشی: حالا هر جا را که می‌زنی همان‌جا کار می‌کند (بدون نیاز به چند میلی‌متر پایین‌تر). پیش‌فرض‌های خرد هم فشرده‌تر شدند و می‌توانند همه فیلدهای تراکنش را نگه دارند؛ فقط عنوان و مبلغ لازم است." : "Fixed the on-phone touch offset - taps now register exactly where you press. Micro presets are more compact and can store every transaction field; only title and amount are required."}</li></ul></div><div class="patch-version"><strong>v1.11</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، نوع «خرد» حالا پیش‌فرض‌های خودش را دارد: یک‌بار نام و مبلغ را بساز (مثلاً قهوه ۲۵٬۰۰۰) و بعد با یک ضربه مبلغ و عنوان را پر کن. پیش‌فرض‌ها فقط برای تراکنش خرد نمایش داده می‌شوند و از همان بخش قابل حذف‌اند." : "The micro transaction form now has its own presets: save a name and amount once (e.g. Coffee 25,000) and fill both with a single tap. They only appear for micro transactions and can be removed from the same panel."}</li></ul></div><div class="patch-version"><strong>v1.10</strong><ul><li>${lang === "fa" ? "کد بازیابی فقط همان یک بار تو را وارد برنامه می‌کند و چیزی را پاک نمی‌کند: رمز عبور، Face ID و خود کد بازیابی سر جایشان می‌مانند. اگر کد استفاده شود، تنظیمات → امنیت یادآوری می‌کند که کد تازه‌ای بسازی." : "A recovery code now only signs you in that once \u2014 it no longer clears anything, so the passcode, biometrics and the code itself all stay. When a code has been used, Settings \u2192 Security reminds you to create a fresh one."}</li></ul></div><div class="patch-version"><strong>v1.9</strong><ul><li>${lang === "fa" ? "پنجره «بازیابی دسترسی» حالا یک پنجره مستقل با فهرست روش‌هاست (کد بازیابی، پاک‌کردن داده‌ها) و روش‌های تازه را می‌توان به همین فهرست اضافه کرد. غیرفعال‌کردن قفل برنامه هم پیش از انجام، رمز عبور فعلی را می‌خواهد." : "Recovery now opens its own window listing the available methods (recovery code, erase data), so more can be added to the same list. Turning the app lock off now asks for the current passcode first."}</li></ul></div><div class="patch-version"><strong>v1.8</strong><ul><li>${lang === "fa" ? "کد بازیابی: از تنظیمات → امنیت یک کد بازیابی بساز؛ اگر رمز عبور را فراموش کردی، از صفحه قفل با «رمز عبورم را فراموش کرده‌ام» می‌توانی با همان کد وارد شوی یا در آخرین حالت همه داده‌ها را پاک کنی." : "Recovery code: create one in Settings → Security. If you forget your passcode, the lock screen\u2019s \u201cI forgot my passcode\u201d flow lets you get back in with it \u2014 or, as a last resort, erase the data."}</li></ul></div><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به پایین صفحه چسبیدند و هنگام اسکرول همیشه در دسترس می‌مانند و در پایان فرم سر جای خودشان می‌ایستند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form keeps Save and Cancel pinned to the bottom while you scroll; they settle into place at the end of the form, and fields are roomier so everything stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
       </section>
     `;
 
@@ -3733,18 +3977,43 @@
       <div class="card-header"><h3 class="card-title">${lang === "fa" ? "ثبت سریع تراکنش از پیامک" : "Import transaction from SMS"}</h3><button type="button" class="icon-pill-btn" id="btnCloseSmsImport" aria-label="${lang === "fa" ? "بستن" : "Close"}">✕</button></div>
       <p class="words-preview">${lang === "fa" ? "متن کامل پیامک را جای‌گذاری کنید تا تراکنش و مانده کارت استخراج شود." : "Paste the complete bank SMS to extract the transaction and card balance."}</p>
       <textarea class="ios-input sms-input" id="bankSmsInput" rows="6" placeholder="${lang === "fa" ? "پیامک کامل را اینجا جای‌گذاری کنید…" : "Paste the complete SMS here…"}"></textarea>
+      <details class="sms-templates">
+        <summary>${tr("sms_templates_title", lang)}</summary>
+        <ul>
+          <li><strong>${tr("sms_template_bloom_name", lang)}</strong> ${tr("sms_template_bloom", lang)}</li>
+          <li><strong>${tr("sms_template_melli_name", lang)}</strong> ${tr("sms_template_melli", lang)}</li>
+          <li><strong>${tr("sms_template_numbered_name", lang)}</strong> ${tr("sms_template_numbered", lang)}</li>
+          <li><strong>${tr("sms_template_generic_name", lang)}</strong> ${tr("sms_template_generic", lang)}</li>
+        </ul>
+      </details>
       <div class="sms-modal-actions"><button type="button" class="btn-secondary sms-paste-button" id="btnPasteBankSms">${lang === "fa" ? "جای‌گذاری از کلیپ‌بورد" : "Paste from clipboard"}</button><button type="button" class="btn-primary" id="btnImportBankSms">${lang === "fa" ? "تحلیل و ثبت تراکنش" : "Parse and save transaction"}</button></div>
       <div id="smsImportPreview" class="words-preview" aria-live="polite"></div>`;
     document.getElementById("btnCloseSmsImport").addEventListener("click", closeTransactionModal);
     const smsInput = document.getElementById("bankSmsInput");
     const smsPreview = document.getElementById("smsImportPreview");
+    // The preview mirrors what the matched template understood, so it is
+    // obvious when the right bank pattern was picked.
     const updateSmsPreview = () => {
-      try {
-        const parsed = parseBankSms(smsInput.value);
-        smsPreview.textContent = `${parsed.kind === "income" ? tr("type_income", lang) : tr("type_expense", lang)} • ${formatToman(parsed.amount_toman, lang)} • ${parsed.time} • ${parsed.account_number} • ${formatNumber(parsed.balance_rial, lang)} ${lang === "fa" ? "ریال" : "Rial"}`;
-      } catch (_) {
-        smsPreview.textContent = smsInput.value.trim() ? (lang === "fa" ? "قالب پیامک شناسایی نشد؛ متن کامل را بررسی کنید." : "SMS format not recognized. Check the complete message.") : "";
+      if (!smsInput.value.trim()) {
+        smsPreview.textContent = "";
+        return;
       }
+      let parsed;
+      try { parsed = parseBankSms(smsInput.value); }
+      catch (_) {
+        smsPreview.textContent = tr("sms_not_recognized", lang);
+        return;
+      }
+      const jalali = parseDateInput(parsed.iso_date).jalali_date;
+      const parts = [
+        `${parsed.kind === "income" ? tr("type_income", lang) : tr("type_expense", lang)} • ${formatToman(parsed.amount_toman, lang)}`,
+        parsed.bank_name ? `${tr("bank_name", lang)}: ${parsed.bank_name}` : "",
+        parsed.account_name ? `${tr("sms_account_name", lang)}: ${parsed.account_name}` : "",
+        parsed.account_number ? `${tr("account_number", lang)}: ${parsed.account_number}` : "",
+        `${tr("card_balance", lang)}: ${formatNumber(parsed.balance_rial, lang)} ${tr("sms_rial_unit", lang)}`,
+        [parsed.time, jalali].filter(Boolean).join(" · ")
+      ].filter(Boolean);
+      smsPreview.textContent = parts.join(" · ");
     };
     smsInput.addEventListener("input", updateSmsPreview);
     smsInput.addEventListener("paste", () => setTimeout(updateSmsPreview, 0));
@@ -3755,10 +4024,43 @@
     document.getElementById("btnImportBankSms").addEventListener("click", async () => {
       let parsed;
       try { parsed = parseBankSms(smsInput.value); }
-      catch (_) { alert(lang === "fa" ? "قالب پیامک معتبر نیست." : "Invalid SMS format."); return; }
-      let card = Store.listCmsItems("account").find(item => item.account_number === parsed.account_number);
-      if (!card) card = Store.saveBankCard({ name_fa: `کارت ${parsed.account_number.slice(-4)}`, name_en: `Card ${parsed.account_number.slice(-4)}`, account_number: parsed.account_number, card_number: "" });
-      Store.saveBankCard({ ...card, balance_rial: parsed.balance_rial });
+      catch (_) { alert(tr("sms_invalid_alert", lang)); return; }
+      // Find the account the message belongs to: account number first, then the
+      // holder name, then the bank. Anything the card already knows is kept.
+      const cards = Store.listCmsItems("account");
+      let card = null;
+      if (parsed.account_number) {
+        card = cards.find((item) => String(item.account_number || "") === parsed.account_number) || null;
+      }
+      if (!card && parsed.account_name) {
+        card = cards.find((item) => item.card_holder === parsed.account_name || item.name_fa === parsed.account_name) || null;
+      }
+      if (!card && parsed.bank_name) {
+        card = cards.find((item) => item.bank_name === parsed.bank_name) || null;
+      }
+      if (card) {
+        card = Store.saveBankCard({
+          ...card,
+          bank_name: card.bank_name || parsed.bank_name,
+          card_holder: card.card_holder || parsed.account_name,
+          account_number: card.account_number || parsed.account_number,
+          balance_rial: parsed.balance_rial
+        });
+      } else {
+        // Templates without a bank name (account-number-only messages) leave the
+        // bank blank instead of guessing one.
+        const label = parsed.account_name || parsed.bank_name ||
+          `${tr("card_generic_name", lang)} ${parsed.account_number.slice(-4)}`.trim();
+        card = Store.saveBankCard({
+          name_fa: label,
+          name_en: label,
+          bank_name: parsed.bank_name,
+          card_holder: parsed.account_name,
+          account_number: parsed.account_number,
+          card_number: "",
+          balance_rial: parsed.balance_rial
+        });
+      }
       Store.saveTransaction({ tx_type: parsed.kind === "expense" && parsed.amount_toman < 100 ? "micro" : parsed.kind, amount_toman: parsed.amount_toman, account: card.code, date: parsed.iso_date, title: "", merchant: "", tags: "", notes: `SMS ${parsed.time}`, necessity: "essential" });
       await Store.flush();
       closeTransactionModal();
