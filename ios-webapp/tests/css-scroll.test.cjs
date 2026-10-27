@@ -224,6 +224,29 @@ test("dropdowns can create a new category/account; tags save themselves", () => 
   assert.ok(!/sel_add_tag/.test(i18n), "no add-tag copy");
 });
 
+test("bank SMS parsing is a list of templates, one per bank shape", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  // A registry of shapes instead of one hard-coded message.
+  assert.match(app, /const SMS_TEMPLATES = \[/);
+  for (const id of ['"bloom"', '"melli"', '"numbered"', '"generic"']) {
+    assert.ok(app.includes(`id: ${id}`), `missing SMS template ${id}`);
+  }
+  assert.match(app, /detect: \(text(, lines)?\) =>/);
+  assert.match(app, /template: template\.id/);
+  // Balance lines ("موجودی" and "مانده") never become the amount.
+  assert.match(app, /lines\.filter\(\(line\) => !\/\(موجودی\|مانده\)\/\.test\(line\)\)/);
+  // Dates: full Jalali, two-digit years and the compact month+day form.
+  assert.match(app, /function parseSmsDate/);
+  assert.match(app, /function pickSmsIso/);
+  assert.match(app, /1400 \+ a/);
+  // Templates with no bank name keep the card's bank blank.
+  assert.match(app, /bank_name: parsed\.bank_name/);
+  assert.match(i18n, /sms_account_name/);
+  assert.match(i18n, /sms_templates_title/);
+  assert.match(css, /\.sms-templates/);
+});
+
 test("the home donut opens a detailed category breakdown page", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");

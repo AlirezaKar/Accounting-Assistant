@@ -2879,6 +2879,40 @@ html[dir="ltr"] .switch.on::after {
   margin: 8px 0;
 }
 
+/* Which bank shapes the importer understands (one entry per template). */
+.sms-templates {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-card-elevated);
+  font-size: 11.5px;
+  line-height: 1.8;
+}
+
+.sms-templates summary {
+  cursor: pointer;
+  font-weight: 800;
+  color: var(--text-secondary);
+}
+
+.sms-templates summary:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.sms-templates ul {
+  margin: 8px 0 0;
+  padding-inline-start: 16px;
+  display: grid;
+  gap: 4px;
+  color: var(--text-secondary);
+}
+
+.sms-templates strong {
+  color: var(--text-primary);
+}
+
 .sms-format-help {
   margin: 12px 0;
   padding: 12px;
