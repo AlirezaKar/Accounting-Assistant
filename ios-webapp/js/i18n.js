@@ -162,6 +162,11 @@ window.AppI18n = (() => {
       sms_account_name: "نام حساب",
       sms_rial_unit: "ریال",
       sms_templates_title: "قالب‌های پیامک پشتیبانی‌شده",
+      sms_save_and_edit: "ثبت و ویرایش جزئیات",
+      sms_save_and_edit_hint: "با این دکمه فقط مبلغ، حساب و تاریخ از پیامک ثبت می‌شود و فرم ویرایش باز می‌شود؛ بقیه فیلدها خالی می‌مانند تا خودت پر کنی.",
+      sms_created_now_edit: "ثبت شد؛ حالا جزئیات را کامل کن.",
+      sel_no_category: "— بدون دسته‌بندی —",
+      sel_no_necessity: "— تعیین‌نشده —",
       sms_template_bloom_name: "بلو:",
       sms_template_bloom: "خط موجودی جدا، تاریخ کامل شمسی (۱۴۰۵.۰۷.۲۵) و نام حساب در جمله.",
       sms_template_melli_name: "بانک ملی ایران:",
@@ -652,6 +657,11 @@ window.AppI18n = (() => {
       sms_account_name: "Account name",
       sms_rial_unit: "Rial",
       sms_templates_title: "Supported SMS formats",
+      sms_save_and_edit: "Save & edit details",
+      sms_save_and_edit_hint: "This stores only the amount, account and date from the message and opens the edit form; every other field stays blank for you to fill in.",
+      sms_created_now_edit: "Saved \u2014 now complete the details.",
+      sel_no_category: "\u2014 No category \u2014",
+      sel_no_necessity: "\u2014 Not set \u2014",
       sms_template_bloom_name: "Bloom:",
       sms_template_bloom: "separate balance line, full Jalali date (1405.07.25) and the holder's name in the sentence.",
       sms_template_melli_name: "Bank Melli:",
@@ -1408,7 +1418,12 @@ window.AppI18n = (() => {
     CUSTOM_TITLES.push(...titles);
   }
 
+  const UNCATEGORIZED_META = { id: "uncategorized", type: "expense", icon: "▫", color: "#94A3B8", fa: "بدون دسته‌بندی", en: "Uncategorized" };
+  const UNSET_NECESSITY_META = { id: "unset", icon: "", color: "#94A3B8", fa: "تعیین‌نشده", en: "Not set" };
+
   function getCategoryMeta(catId) {
+    // An SMS import can save a transaction before a category is chosen.
+    if (!catId || catId === "uncategorized") return UNCATEGORIZED_META;
     return (
       CATEGORIES.find((c) => c.id === catId) || {
         id: catId,
@@ -1436,6 +1451,7 @@ window.AppI18n = (() => {
   }
 
   function getNecessityMeta(necId) {
+    if (!necId || necId === "unset") return UNSET_NECESSITY_META;
     return NECESSITY_LEVELS.find((n) => n.id === necId) || NECESSITY_LEVELS[0];
   }
 

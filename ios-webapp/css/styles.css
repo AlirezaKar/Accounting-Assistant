@@ -2858,8 +2858,14 @@ html[dir="ltr"] .switch.on::after {
 
 .sms-modal-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 12px;
+}
+
+/* Paste gets its own row so the two submit buttons share the next one. */
+.sms-modal-actions .sms-paste-button {
+  flex: 1 1 100%;
 }
 
 .sms-modal-actions > button {
