@@ -54,14 +54,30 @@ async function main(){
  d.querySelector('[data-tab="more"]').click();
  d.querySelector('#iosContent [data-go-tab="backup"]').click();
  assert.equal(d.querySelector('.page-title').textContent.trim(),'پشتیبان‌گیری');
- // Export / import sit together in their own frame, apart from maintenance and reset.
+ // The page is split into two tabs: moving data out/in, and maintaining it.
+ const backupTabs=[...d.querySelectorAll('#iosContent [data-backup-page]')];
+ assert.equal(backupTabs.length,2,'backup has its own transfer/maintenance tabs');
+ assert.deepEqual(backupTabs.map(b=>b.getAttribute('data-backup-page')),['transfer','maintenance']);
+ assert.equal(backupTabs[0].getAttribute('aria-selected'),'true');
+ assert.equal(backupTabs[0].textContent.trim(),'انتقال داده');
+ assert.equal(backupTabs[1].textContent.trim(),'نگهداری');
+ // Transfer tab: export/import only.
  const transferCard=d.getElementById('backupTransferCard');
  assert(transferCard,'export/import have their own frame');
  assert.deepEqual([...transferCard.querySelectorAll('button')].map(b=>b.id),['btnExportJson','btnImportJsonTrigger','btnExportCsv']);
- assert.deepEqual([...d.querySelectorAll('#backupTransferCard input[type=file]')].map(i=>i.id),['jsonFileInput']);
+ assert.deepEqual([...transferCard.querySelectorAll('input[type=file]')].map(i=>i.id),['jsonFileInput']);
+ assert(!d.getElementById('btnUpdateDataSettings'),'maintenance is not on the transfer tab');
+ assert(!d.getElementById('btnResetDemo'));
+ assert(!d.getElementById('btnClearAll'));
+ // Maintenance tab: refresh, sample data and reset - and no transfer buttons.
+ backupTabs[1].click();
+ assert.equal(d.getElementById('backupTransferCard'),null,'the transfer frame is gone on the other tab');
+ assert(d.getElementById('btnUpdateDataSettings'));
  const refreshCard=d.getElementById('btnUpdateDataSettings').closest('.ios-card');
- assert(!refreshCard.contains(d.getElementById('btnExportJson')),'the refresh action is not mixed into the export frame');
- assert(!refreshCard.contains(d.getElementById('btnResetDemo')));
+ assert(!refreshCard.contains(d.getElementById('btnResetDemo')),'refresh keeps its own card');
+ assert(d.getElementById('btnResetDemo')&&d.getElementById('btnClearAll'));
+ d.querySelector('#iosContent [data-backup-page="transfer"]').click();
+ assert(d.getElementById('backupTransferCard'),'the transfer tab comes back');
  d.querySelector('[data-tab="more"]').click();
  assert(d.querySelector('#iosContent .privacy-note'));assert(!d.querySelector('#iosContent .more-note-card'));
  d.querySelector('#iosContent [data-go-tab="terms"]').click();const termsText=d.getElementById('iosContent').textContent;assert(termsText.includes('AES-256-GCM'));assert(termsText.includes('PBKDF2-SHA256'));assert(termsText.includes('Nobitex'));
@@ -611,6 +627,77 @@ d.getElementById('btnCancelDashCust').click();
  assert([29,30].includes(d.querySelectorAll('.jalali-calendar-grid.days [data-value]').length));
  d.querySelector('.jalali-calendar-grid.days [data-value="10"]').click();assert(date.value.endsWith('/12/10'));assert(!d.querySelector('.jalali-calendar'));
  d.getElementById('btnSetToday').click();assert.equal(date.value,w.AppI18n.todayJalaliStr());d.getElementById('btnCancelTx').click();
+ // Labels: a saved label is highlighted while it sits on the transaction, and a
+ // brand-new one shows the same way once the transaction is saved.
+ d.getElementById('btnFabAdd').click();
+ const tagChip=(label)=>d.querySelector(`#fTagChips .tag-chip[data-add-tag="${label}"]`);
+ const tagOn=(label)=>{const c=tagChip(label);return Boolean(c&&c.classList.contains('active')&&c.getAttribute('aria-pressed')==='true');};
+ const firstTag=tagChip('ماهانه');
+ assert(firstTag,'the saved label is a chip');
+ assert(!tagOn('ماهانه'),'an untouched form starts with no highlight');
+ firstTag.click();
+ assert(tagOn('ماهانه'),'a picked label is highlighted');
+ assert(d.getElementById('fTags').value.includes('ماهانه'));
+ firstTag.click();
+ assert(!tagOn('ماهانه'),'picking it again takes the label out');
+ const typeField=d.getElementById('fTags');
+ typeField.value='ماهانه, قسط';
+ typeField.dispatchEvent(new w.Event('input'));
+ assert(tagOn('ماهانه')&&tagOn('قسط'),'every label in the field is highlighted');
+ typeField.value='ماهانه, قسط, تازه‌وارد';
+ typeField.dispatchEvent(new w.Event('input'));
+ const freshChip=tagChip('تازه‌وارد');
+ assert(freshChip,'a label typed in the field shows up as a chip at once');
+ assert(freshChip.classList.contains('tag-chip-new'),'the new label is marked as not saved yet');
+ assert(tagOn('تازه‌وارد'),'and it is highlighted');
+ assert(!w.AppStore.listCmsItems('tag').some(t=>t.name_fa==='تازه‌وارد'),'but it is not a saved label until the transaction exists');
+ d.getElementById('fTitle').value='خرید با برچسب تازه';
+ d.getElementById('fAmount').value='75000';
+ d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,160));
+ assert(!d.getElementById('txModalBackdrop').classList.contains('open'),'the transaction with the new label is saved');
+ assert(w.AppStore.listCmsItems('tag').some(t=>t.name_fa==='تازه‌وارد'),'saving the transaction registers the new label');
+ d.getElementById('btnFabAdd').click();
+ assert(tagChip('تازه‌وارد'),'the new label is a chip from now on');
+ assert(!tagChip('تازه‌وارد').classList.contains('tag-chip-new'),'and it is a saved label now');
+ assert(tagOn('تازه‌وارد')===false,'a fresh form starts unhighlighted');
+ d.getElementById('fTags').value='تازه‌وارد';
+ d.getElementById('fTags').dispatchEvent(new w.Event('input'));
+ assert(tagOn('تازه‌وارد'),'typing a saved label highlights its chip');
+ d.getElementById('btnCancelTx').click();
+ // The "draft restored" notice belongs to reopening the sheet - it never pops
+ // up while the form is being filled in.
+ d.getElementById('btnFabAdd').click();
+ const bannerShown=()=>{const b=d.querySelector('#txModalSheet .draft-banner');return Boolean(b&&!b.hidden);};
+ d.getElementById('fTitle').value='پیش‌نویس نوع';
+ d.getElementById('fAmount').value='1000';
+ d.getElementById('segIncome').click();
+ assert(!bannerShown(),'switching expense/income does not show a draft message');
+ assert.equal(d.getElementById('fTitle').value,'پیش‌نویس نوع','values survive a type switch');
+ d.getElementById('fTitle').dispatchEvent(new w.Event('input',{bubbles:true}));
+ assert(!bannerShown(),'typing after a type switch shows no draft message');
+ d.getElementById('segExpense').click();
+ assert(!bannerShown(),'switching back does not show one either');
+ d.getElementById('btnCancelTx').click();
+ await new Promise(r=>setTimeout(r,60));
+ // Reopening brings the draft back, once, with its notice.
+ d.getElementById('btnFabAdd').click();
+ assert(bannerShown(),'reopening the sheet restores the draft and says so');
+ assert.equal(d.getElementById('fTitle').value,'پیش‌نویس نوع');
+ d.getElementById('fAmount').value='2000';
+ d.getElementById('fAmount').dispatchEvent(new w.Event('input',{bubbles:true}));
+ assert(!bannerShown(),'the notice goes away as soon as the form is edited');
+ d.getElementById('segIncome').click();
+ assert(!bannerShown(),'and it does not come back on a type switch');
+ d.getElementById('segExpense').click();
+ assert(!bannerShown());
+ d.getElementById('btnCancelTx').click();
+ await new Promise(r=>setTimeout(r,60));
+ d.getElementById('btnFabAdd').click();
+ assert(bannerShown(),'the notice is there again on the next reopen');
+ d.getElementById('btnDiscardDraft').click();
+ assert(!bannerShown(),'discarding hides it');
+ assert.equal(d.getElementById('fTitle').value,'','discarding empties the form');
+ d.getElementById('btnCancelTx').click();
  // Title and amount are required: a blank form is sent back to the field that
  // is empty instead of being stored as "untitled / 0".
  const beforeBlank=w.AppStore.listTransactions().length;

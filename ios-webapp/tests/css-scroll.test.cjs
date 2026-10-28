@@ -583,18 +583,25 @@ test("backup page owns export/import and the manager is the data page", () => {
   assert.match(i18n, /cms_title: "مدیریت داده"/);
   assert.match(i18n, /backup_title: "Backup"/);
   assert.match(i18n, /cms_title: "Data Management"/);
-  // Export/import get a frame of their own, apart from refresh and reset.
-  assert.match(app, /id="backupTransferCard"/);
-  const transferStart = app.indexOf('id="backupTransferCard"');
-  const refreshStart = app.indexOf('id="btnUpdateDataSettings"');
-  const resetStart = app.indexOf('id="btnResetDemo"');
-  assert.ok(transferStart > 0 && refreshStart > transferStart && resetStart > refreshStart, "export/import, then refresh, then reset");
-  const transfer = app.slice(transferStart, refreshStart);
-  assert.match(transfer, /id="btnExportJson"/);
-  assert.match(transfer, /id="btnImportJsonTrigger"/);
-  assert.match(transfer, /id="btnExportCsv"/);
-  assert.doesNotMatch(transfer, /id="btnClearAll"/, "the reset buttons stay out of the export frame");
-  assert.doesNotMatch(app.slice(refreshStart, resetStart), /id="btnExportJson"/, "the refresh frame has no export buttons");
+  // The page is two tabs: transfer (export/import) and maintenance (refresh,
+  // sample data, reset), so neither half is crowded by the other.
+  const backupFn = app.slice(app.indexOf("function renderBackup(container)"), app.indexOf("function syncAppearanceControls"));
+  assert.match(backupFn, /data-backup-page="\$\{id\}"/);
+  assert.match(backupFn, /tabBtn\("transfer"[\s\S]*?tabBtn\("maintenance"/);
+  const transferView = backupFn.slice(backupFn.indexOf("const transferHtml"), backupFn.indexOf("const maintenanceHtml"));
+  const maintenanceView = backupFn.slice(backupFn.indexOf("const maintenanceHtml"), backupFn.indexOf("container.innerHTML ="));
+  assert.match(transferView, /id="backupTransferCard"/);
+  assert.match(transferView, /id="btnExportJson"/);
+  assert.match(transferView, /id="btnImportJsonTrigger"/);
+  assert.match(transferView, /id="btnExportCsv"/);
+  assert.doesNotMatch(transferView, /btnUpdateDataSettings|btnResetDemo|btnClearAll/, "maintenance stays off the transfer tab");
+  assert.match(maintenanceView, /id="btnUpdateDataSettings"/);
+  assert.match(maintenanceView, /id="btnResetDemo"/);
+  assert.match(maintenanceView, /id="btnClearAll"/);
+  assert.doesNotMatch(maintenanceView, /btnExportJson|btnImportJsonTrigger/, "export/import stay off the maintenance tab");
+  assert.match(i18n, /backup_tab_transfer: "انتقال داده"/);
+  assert.match(i18n, /backup_tab_maintenance: "نگهداری"/);
+  assert.match(i18n, /backup_tab_transfer: "Transfer"/);
   assert.match(i18n, /backup_refresh_title:/);
 });
 
@@ -618,7 +625,7 @@ test("the draft banner only appears when the sheet is reopened", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   // The banner is tied to the restore path, not to any re-render.
   assert.match(app, /function renderModalForm\(existing, prefillAmount, prefillNotes, lang, formData = null, options = \{\}\)/);
-  assert.match(app, /const showDraftBanner = Boolean\(options\.fromDraft && formData && validDraft\)/);
+  assert.match(app, /const showDraftBanner = Boolean\(modalState\.draftBanner && validDraft && !existing\)/);
   assert.match(app, /\{ fromDraft: Boolean\(draft\) \}/);
   // Drafts are written when the sheet closes, not on every keystroke...
   assert.doesNotMatch(app, /el\.addEventListener\("input", captureTxDraftFromForm\)/);

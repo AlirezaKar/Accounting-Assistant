@@ -1752,6 +1752,22 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   font-weight: 780;
 }
 
+/* A label typed in the field that is not saved yet: it shows up as a chip right
+   away and joins the saved list when the transaction is created. */
+.tag-chip.tag-chip-new {
+  border: 1px dashed var(--accent);
+  background: transparent;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.tag-chip.tag-chip-new.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px dashed var(--accent);
+  font-weight: 780;
+}
+
 .chip-row-zeros {
   margin-top: var(--space-1);
 }
