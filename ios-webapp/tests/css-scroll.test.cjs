@@ -245,6 +245,21 @@ test("bank SMS parsing is a list of templates, one per bank shape", () => {
   assert.match(i18n, /sms_account_name/);
   assert.match(i18n, /sms_templates_title/);
   assert.match(css, /\.sms-templates/);
+  // A second submit stores only what the message knew and opens the edit sheet.
+  assert.match(app, /id="btnImportBankSmsEdit"/);
+  assert.match(app, /openTransactionModal\(saved\.tx_type, saved\.id\)/);
+  assert.match(app, /category: "",\s*\n\s*necessity: ""/);
+  assert.match(app, /function resolveSmsAccount|const resolveSmsAccount/);
+  // Blank values survive a save when the caller passes "" explicitly...
+  const store = fs.readFileSync(path.join(__dirname, "..", "js", "store.js"), "utf8");
+  assert.match(store, /const provided = \(key\) => Object\.prototype\.hasOwnProperty\.call\(data, key\)/);
+  assert.match(store, /provided\("category"\)/);
+  assert.match(store, /provided\("necessity"\)/);
+  // ...and the edit form offers an explicit empty choice for them.
+  assert.match(app, /sel_no_category/);
+  assert.match(app, /sel_no_necessity/);
+  assert.match(i18n, /sms_save_and_edit:/);
+  assert.match(i18n, /sel_no_category:/);
 });
 
 test("the home donut opens a detailed category breakdown page", () => {

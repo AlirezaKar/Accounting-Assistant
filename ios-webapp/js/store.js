@@ -871,17 +871,21 @@ window.AppStore = (() => {
     const previousDate = previous ? previous.jalali_date || previous.iso_date || "" : "";
     const parsedDates = window.AppI18n.parseDateInput(incomingDate, previousDate);
     const txType = window.AppI18n.normalizeTxType(data.tx_type);
+    // A caller that explicitly passes "" means "leave this blank" (an SMS
+    // import that only knows the amount, account and date, for example);
+    // omitting the key still gets the usual default.
+    const provided = (key) => Object.prototype.hasOwnProperty.call(data, key) && data[key] !== undefined && data[key] !== null;
     const tx = {
       id: data.id || generateId("tx"),
       tx_type: txType,
       title: String(data.title || "").trim(),
       amount_toman: Math.round(Number(data.amount_toman) || 0),
-      category: data.category || (txType === "micro" ? "other_micro" : "other_expense"),
+      category: provided("category") ? String(data.category || "") : txType === "micro" ? "other_micro" : "other_expense",
       account: data.account || "main_card",
       merchant: String(data.merchant || "").trim(),
       iso_date: parsedDates.iso_date,
       jalali_date: parsedDates.jalali_date,
-      necessity: data.necessity || "essential",
+      necessity: provided("necessity") ? String(data.necessity || "") : "essential",
       tags: String(data.tags || "").trim(),
       notes: String(data.notes || "").trim(),
       created_at: data.created_at || new Date().toISOString()
@@ -946,9 +950,12 @@ window.AppStore = (() => {
         total_expense += amt;
         by_account[acc].expense += amt;
         by_account[acc].balance -= amt;
-        const cat = t.category || "other_expense";
+        // A transaction saved without a category/priority (an SMS import the
+        // user has not completed yet) keeps its own bucket instead of being
+        // counted under a category it never had.
+        const cat = t.category || "uncategorized";
         by_category[cat] = (by_category[cat] || 0) + amt;
-        const nec = t.necessity || "essential";
+        const nec = t.necessity || "unset";
         by_necessity[nec] = (by_necessity[nec] || 0) + amt;
       }
     }
