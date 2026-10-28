@@ -40,7 +40,8 @@ Accounting-Assistant/
 
 - **🇮🇷 Toman-First Personal Accounting (`تومان`)**:
   - Live Persian and English number-to-words previews, in Toman only.
-  - Additive shortcuts (`+ هزار`, `+ میلیون`) add to the current amount.
+  - Additive shortcuts (`+ هزار`, `+ میلیون`, `+100k`, `+500k`, `+1M`) add to the current amount, and the zero multipliers (`× ۱٬۰۰۰` / `× ۱٬۰۰۰٬۰۰۰`) append three or six zeros. The transaction, goal and goal-entry forms all share this exact amount block, so they can never drift apart.
+  - Every text field carries a small one-tap clear (`×`) button that empties just that field. It is placed with logical (direction-aware) properties, so it sits on the left in the Persian RTL layout, on the right in English LTR, and on the right for values that are written LTR (card number, IBAN, colour code) even inside the RTL layout.
 - **🌐 Bilingual UI (`فارسی` RTL & `English` LTR)**:
   - Defaults to **Persian (`فارسی`)** with full Right-to-Left layout and Solar Hijri / Shamsi (`شمسی`) dates (`۱۴۰۵/۰۷/۲۳`), switchable to **English** at any time with a single click.
 - **🌙 Dark Mode & ☀️ Light Mode**:

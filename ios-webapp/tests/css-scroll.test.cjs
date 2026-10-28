@@ -412,7 +412,9 @@ test("title and amount are required and duplicate transactions warn first", () =
   assert.match(i18n, /err_title: "لطفاً عنوان را وارد کنید\."/);
   assert.match(i18n, /err_amount: "لطفاً مبلغ معتبری بزرگتر از صفر وارد کنید\."/);
   // The amount comes before the title, and both sit above the labels field.
-  const amountAt = app.indexOf('id="fAmount"');
+  // The amount block itself is built once by amountEntryHtml() so the
+  // transaction, goal and goal-entry sheets cannot drift apart.
+  const amountAt = app.indexOf('${amountEntryHtml({');
   const titleAt = app.indexOf('id="fTitle"');
   const tagsAt = app.indexOf('id="fTags"');
   assert.ok(amountAt > 0 && amountAt < titleAt, "the amount field is above the title field");
