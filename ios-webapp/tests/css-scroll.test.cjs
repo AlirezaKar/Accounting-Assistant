@@ -400,6 +400,34 @@ test("settings layout: compact button modifiers win over full-width base buttons
   assert.match(block, /min-height:\s*var\(--control-height-sm\)/);
 });
 
+test("blank fields default and duplicate transactions warn first", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  // Blank title/amount no longer block the save; they fall back to defaults.
+  assert.match(app, /\|\| tr\("tx_untitled", lang\)/);
+  assert.doesNotMatch(app.slice(app.indexOf("const submitTransaction")), /Cannot save[^`]*err_title/);
+  assert.match(i18n, /tx_untitled: "بی نام"/);
+  assert.match(i18n, /tx_untitled: "Untitled"/);
+  // Duplicates compare only the title and the amount, and are matched leniently.
+  assert.match(app, /function findDuplicateTransaction\(title, amountToman, ignoreId\)/);
+  const dupFn = app.slice(app.indexOf("function findDuplicateTransaction"), app.indexOf("// Display name of a saved tag"));
+  assert.match(dupFn, /amount_toman\) \|\| 0\) === amount/);
+  assert.match(dupFn, /normalizeTagKey\(tx\.title\) === key/);
+  // The warning is a real warning box inside the sheet, not an alert, and it
+  // only appears for new transactions (never while editing a record).
+  assert.match(app, /id="txDuplicateWarning"/);
+  assert.match(app, /if \(!modalState\.editingId && !skipDuplicateCheck\)/);
+  assert.match(app, /id="btnSaveDuplicate"/);
+  assert.match(i18n, /dup_save_anyway:/);
+  assert.match(i18n, /dup_warning:/);
+  assert.match(blockAfter("\n.sheet-warning {"), /background:\s*var\(--warning-soft\)/);
+  assert.match(blockAfter("\n.sheet-warning[hidden] {"), /display:\s*none/);
+  // The warning's own actions stay out of .quick-actions-row, which ui-smoke
+  // asserts is unique inside the sheet (the sticky footer).
+  assert.match(app, /class="sheet-warning-actions"/);
+  assert.match(blockAfter("\n.sheet-warning-actions {"), /display:\s*flex/);
+});
+
 test("settings sections and color panels share one tidy layout", () => {
   assert.match(blockAfter("\n.settings-card {"), /display:\s*grid/);
   const block = blockAfter("\n.setting-block {");

@@ -531,6 +531,45 @@ d.getElementById('btnCancelDashCust').click();
  assert([29,30].includes(d.querySelectorAll('.jalali-calendar-grid.days [data-value]').length));
  d.querySelector('.jalali-calendar-grid.days [data-value="10"]').click();assert(date.value.endsWith('/12/10'));assert(!d.querySelector('.jalali-calendar'));
  d.getElementById('btnSetToday').click();assert.equal(date.value,w.AppI18n.todayJalaliStr());d.getElementById('btnCancelTx').click();
+ // Blank title/amount fall back to defaults instead of blocking the save.
+ const beforeBlank=w.AppStore.listTransactions().length;
+ d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnQuickExpense').click();
+ d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));
+ const defaultedTx=w.AppStore.listTransactions()[0];
+ assert.equal(w.AppStore.listTransactions().length,beforeBlank+1,'a blank form still saves');
+ assert.equal(defaultedTx.title,w.AppI18n.tr('tx_untitled','fa'),'a blank title becomes the default');
+ assert.equal(defaultedTx.title,'بی نام');
+ assert.equal(defaultedTx.amount_toman,0,'a blank amount becomes 0');
+ // Same title + same amount warns before creating the duplicate.
+ const dupTitle='تست تکراری',dupAmount=123000;
+ const seed=async()=>{d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnQuickExpense').click();d.getElementById('fTitle').value=dupTitle;d.getElementById('fAmount').value=String(dupAmount);d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));};
+ await seed();
+ const dupCount=()=>w.AppStore.listTransactions().filter(t=>t.title===dupTitle).length;
+ assert.equal(dupCount(),1);
+ const dupWarning=()=>d.getElementById('txDuplicateWarning');
+ assert(dupWarning(),'the sheet carries its warning box');
+ d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnQuickExpense').click();
+ d.getElementById('fTitle').value=dupTitle;d.getElementById('fAmount').value=String(dupAmount);d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));
+ assert.equal(dupWarning().hidden,false,'the duplicate warning is shown');
+ assert(d.getElementById('txModalBackdrop').classList.contains('open'),'nothing is saved on the first click');
+ assert.equal(dupCount(),1,'the duplicate is not created yet');
+ assert(dupWarning().textContent.includes(dupTitle));
+ // Editing either field clears the warning, so it never describes stale values.
+ d.getElementById('fAmount').value='999';d.getElementById('fAmount').dispatchEvent(new w.Event('input'));
+ assert.equal(dupWarning().hidden,true);
+ d.getElementById('fAmount').value=String(dupAmount);d.getElementById('fAmount').dispatchEvent(new w.Event('input'));
+ d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));
+ assert.equal(dupWarning().hidden,false);
+ d.getElementById('btnSaveDuplicate').click();await new Promise(r=>setTimeout(r,40));
+ assert.equal(dupCount(),2,'save anyway creates the second copy');
+ assert(!d.getElementById('txModalBackdrop').classList.contains('open'));
+ // A different amount or a different title is not a duplicate.
+ d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnQuickExpense').click();
+ d.getElementById('fTitle').value=dupTitle;d.getElementById('fAmount').value='124000';d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));
+ d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnQuickExpense').click();
+ d.getElementById('fTitle').value='عنوان دیگر';d.getElementById('fAmount').value=String(dupAmount);d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));
+ assert.equal(dupCount(),3,'same title with another amount saves straight away');
+ assert.equal(w.AppStore.listTransactions().filter(t=>t.title==='عنوان دیگر').length,1);
  w.AppStore.updateSetting('api_rates_verified',true);w.AppStore.updateCurrencyRates({USD:100000});
  d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="converter"]').click();assert.equal(d.querySelectorAll('#iosContent input').length,1);assert(!d.getElementById('btnRecordConvertedTx'));
  d.getElementById('convFxAmountInput').value='2';d.getElementById('convFxAmountInput').dispatchEvent(new w.Event('input'));assert(d.getElementById('convFxToTomanVal').textContent.includes('۲۰۰'));
