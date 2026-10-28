@@ -832,6 +832,36 @@ window.AppStore = (() => {
   }
 
   // --- Transactions CRUD ---
+  // The day a transaction belongs to, as a sortable ISO string. The stored ISO
+  // date wins; a record that only carries a Jalali date (restored from an old
+  // backup, say) is converted instead of being compared as an empty string -
+  // which used to float those rows to the top of the list whatever their date.
+  function transactionDayKey(tx) {
+    const iso = String((tx && tx.iso_date) || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+    const jalali = String((tx && tx.jalali_date) || "").trim();
+    if (/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(jalali)) {
+      const parsed = window.AppI18n.parseDateInput(jalali, "");
+      if (/^\d{4}-\d{2}-\d{2}$/.test(parsed.iso_date)) return parsed.iso_date;
+    }
+    const created = String((tx && tx.created_at) || "").trim().slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(created)) return created;
+    return "0000-00-00";
+  }
+
+  // Newest day first; inside a day the newest record first. Plain string
+  // comparisons are used on purpose - localeCompare can order the separators in
+  // a date differently depending on the device locale.
+  function compareTransactions(a, b) {
+    const dayA = transactionDayKey(a);
+    const dayB = transactionDayKey(b);
+    if (dayA !== dayB) return dayA < dayB ? 1 : -1;
+    const createdA = String((a && a.created_at) || "");
+    const createdB = String((b && b.created_at) || "");
+    if (createdA !== createdB) return createdA < createdB ? 1 : -1;
+    return 0;
+  }
+
   function listTransactions(filters = {}) {
     const { tx_type = "all", category = "all", account = "all", search = "" } = filters;
     const q = String(search || "").trim().toLowerCase();
@@ -852,11 +882,7 @@ window.AppStore = (() => {
         }
         return true;
       })
-      .sort((a, b) => {
-        const cmp = String(b.iso_date || "").localeCompare(String(a.iso_date || ""));
-        if (cmp !== 0) return cmp;
-        return String(b.created_at || "").localeCompare(String(a.created_at || ""));
-      });
+      .sort(compareTransactions);
   }
 
   function getTransaction(id) {
@@ -1113,6 +1139,8 @@ window.AppStore = (() => {
     restoreGoal,
     restoreGoalEntry,
     listTransactions,
+    transactionDayKey,
+    compareTransactions,
     getTransaction,
     saveTransaction,
     deleteTransaction,

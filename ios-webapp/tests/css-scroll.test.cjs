@@ -400,14 +400,23 @@ test("settings layout: compact button modifiers win over full-width base buttons
   assert.match(block, /min-height:\s*var\(--control-height-sm\)/);
 });
 
-test("blank fields default and duplicate transactions warn first", () => {
+test("title and amount are required and duplicate transactions warn first", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
-  // Blank title/amount no longer block the save; they fall back to defaults.
-  assert.match(app, /\|\| tr\("tx_untitled", lang\)/);
-  assert.doesNotMatch(app.slice(app.indexOf("const submitTransaction")), /Cannot save[^`]*err_title/);
-  assert.match(i18n, /tx_untitled: "بی نام"/);
-  assert.match(i18n, /tx_untitled: "Untitled"/);
+  // Both fields must be filled in: an empty one is marked and focused instead of
+  // being stored as "untitled / 0".
+  const submit = app.slice(app.indexOf("const submitTransaction"), app.indexOf('const saveButton = document.getElementById("btnSubmitTx")'));
+  assert.doesNotMatch(submit, /tx_untitled/, "a blank title is not turned into a default any more");
+  assert.match(submit, /if \(!title\) \{[\s\S]*?markFieldError\(titleField\)[\s\S]*?showToast\(tr\("err_title", lang\)\)/);
+  assert.match(submit, /if \(!\(amt > 0\)\) \{[\s\S]*?markFieldError\(amountField\)[\s\S]*?showToast\(tr\("err_amount", lang\)\)/);
+  assert.match(i18n, /err_title: "لطفاً عنوان را وارد کنید\."/);
+  assert.match(i18n, /err_amount: "لطفاً مبلغ معتبری بزرگتر از صفر وارد کنید\."/);
+  // The amount comes before the title, and both sit above the labels field.
+  const amountAt = app.indexOf('id="fAmount"');
+  const titleAt = app.indexOf('id="fTitle"');
+  const tagsAt = app.indexOf('id="fTags"');
+  assert.ok(amountAt > 0 && amountAt < titleAt, "the amount field is above the title field");
+  assert.ok(titleAt < tagsAt, "the amount and title are above the labels field");
   // Duplicates compare only the title and the amount, and are matched leniently.
   assert.match(app, /function findDuplicateTransaction\(title, amountToman, ignoreId\)/);
   const dupFn = app.slice(app.indexOf("function findDuplicateTransaction"), app.indexOf("// Display name of a saved tag"));
@@ -426,6 +435,76 @@ test("blank fields default and duplicate transactions warn first", () => {
   // asserts is unique inside the sheet (the sticky footer).
   assert.match(app, /class="sheet-warning-actions"/);
   assert.match(blockAfter("\n.sheet-warning-actions {"), /display:\s*flex/);
+});
+
+test("new labels are only registered once the transaction is created", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const submit = app.slice(app.indexOf("const submitTransaction"), app.indexOf('const saveButton = document.getElementById("btnSubmitTx")'));
+  assert.match(submit, /tags: resolveTagParts\(\)\.join\(", "\)/);
+  assert.ok(
+    submit.indexOf("Store.saveTransaction(") < submit.indexOf("persistNewTags()"),
+    "labels are stored after the transaction exists"
+  );
+  // Typing (or leaving the field) no longer writes anything to the label list.
+  const tagBlock = app.slice(
+    app.indexOf('const tagsField = document.getElementById("fTags");'),
+    app.indexOf("// ---- Dropdowns end with \"add new\" ----")
+  );
+  assert.match(tagBlock, /addEventListener\("input", syncTagChipState\)/);
+  assert.doesNotMatch(tagBlock, /addEventListener\("change"/);
+  assert.doesNotMatch(tagBlock, /addEventListener\("blur"/);
+  assert.doesNotMatch(tagBlock, /persistNewTags/);
+  assert.match(app, /const resolveTagParts = \(\) => \{/);
+});
+
+test("the transaction list is ordered by the date each record really has", () => {
+  const store = fs.readFileSync(path.join(__dirname, "..", "js", "store.js"), "utf8");
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  assert.match(store, /function transactionDayKey\(tx\) \{/);
+  assert.match(store, /function compareTransactions\(a, b\) \{/);
+  assert.match(store, /\.sort\(compareTransactions\)/);
+  assert.doesNotMatch(store, /localeCompare\(String\(a\.iso_date/, "locale collation is not used on dates");
+  // Records without an ISO date fall back to their Jalali date, never to "".
+  const keyFn = store.slice(store.indexOf("function transactionDayKey"), store.indexOf("function compareTransactions"));
+  assert.match(keyFn, /jalali_date/);
+  assert.match(keyFn, /return "0000-00-00"/);
+  // The page groups days with the same key, so one day cannot split in two.
+  assert.match(app, /const key = Store\.transactionDayKey\(tx\)/);
+  // Reading a date never silently falls back to today for a valid day-first or
+  // dotted value.
+  assert.match(i18n, /replace\(\/\[-\.\]\/g, "\/"\)/);
+  assert.match(i18n, /if \(!yearFirst && yearLast\) parts = \[c, b, a\]/);
+});
+
+test("the field being typed into is centred above the keyboard", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.match(app, /function centerFocusedField\(field\) \{/);
+  assert.match(app, /const TYPING_FIELD_SELECTOR =/);
+  assert.match(app, /function scrollableAncestor\(el\) \{/);
+  assert.match(app, /window\.visualViewport/);
+  assert.match(app, /document\.body\.classList\.add\("typing-field"\)/);
+  assert.match(app, /keepFocusedFieldVisible\(\);/);
+  // The scroll is applied to the container the field lives in - the document
+  // itself stays locked.
+  const fn = app.slice(app.indexOf("function centerFocusedField"), app.indexOf("function keepFocusedFieldVisible"));
+  assert.doesNotMatch(fn, /window\.scroll(To|By)\(/, "the document must not scroll");
+  assert.match(blockAfter("\nbody.typing-field .ios-content,"), /padding-bottom:\s*45vh/);
+});
+
+test("the app passcode is at most six digits", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  const setup = app.slice(app.indexOf('id="pinSetupInput"'), app.indexOf('placeholder="${tr("pin_placeholder"'));
+  assert.match(setup, /maxlength="6"/);
+  assert.match(app, /toEnglishDigits\(pinInput\.value\.trim\(\)\)\.replace\(\/\[\^0-9\]\/g, ""\)\.slice\(0, 6\)/);
+  for (const id of ["unlockPinInput", "pinConfirmInput"]) {
+    const block = html.slice(html.indexOf(`id="${id}"`), html.indexOf("/>", html.indexOf(`id="${id}"`)));
+    assert.match(block, /maxlength="6"/, `${id} must stop at six digits`);
+  }
+  assert.match(i18n, /err_pin_invalid: "رمز عبور باید بین ۴ تا ۶ رقم باشد\."/);
+  assert.match(i18n, /err_pin_invalid: "The passcode must be 4 to 6 digits\."/);
 });
 
 test("weekly review page: week maths, charts, review and a rule-based plan", () => {
