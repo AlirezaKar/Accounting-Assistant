@@ -1744,6 +1744,14 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   border-color: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
+/* A label chip stays filled while that label sits on the transaction. */
+.tag-chip.active {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+  font-weight: 780;
+}
+
 .chip-row-zeros {
   margin-top: var(--space-1);
 }

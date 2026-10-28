@@ -45,6 +45,24 @@ async function main(){
  assert.deepEqual(moreGroups.map(g=>g.querySelectorAll('[data-go-tab]').length),[3,3,2]);
  assert(moreGroups.every(g=>g.querySelector('.section-label').textContent.trim().length>0));
  assert(d.querySelectorAll('#iosContent .setting-row .setting-icon svg').length===8);
+ // Labels: the CMS page is now "Data management" and the backup page is "Backup".
+ const moreRowTitle=(tab)=>d.querySelector(`#iosContent [data-go-tab="${tab}"] strong`).textContent.trim();
+ assert.equal(moreRowTitle('cms'),'مدیریت داده');
+ assert.equal(moreRowTitle('backup'),'پشتیبان‌گیری');
+ d.querySelector('#iosContent [data-go-tab="cms"]').click();
+ assert.equal(d.querySelector('.page-title').textContent.trim(),'مدیریت داده','the manager page uses the freed-up title');
+ d.querySelector('[data-tab="more"]').click();
+ d.querySelector('#iosContent [data-go-tab="backup"]').click();
+ assert.equal(d.querySelector('.page-title').textContent.trim(),'پشتیبان‌گیری');
+ // Export / import sit together in their own frame, apart from maintenance and reset.
+ const transferCard=d.getElementById('backupTransferCard');
+ assert(transferCard,'export/import have their own frame');
+ assert.deepEqual([...transferCard.querySelectorAll('button')].map(b=>b.id),['btnExportJson','btnImportJsonTrigger','btnExportCsv']);
+ assert.deepEqual([...d.querySelectorAll('#backupTransferCard input[type=file]')].map(i=>i.id),['jsonFileInput']);
+ const refreshCard=d.getElementById('btnUpdateDataSettings').closest('.ios-card');
+ assert(!refreshCard.contains(d.getElementById('btnExportJson')),'the refresh action is not mixed into the export frame');
+ assert(!refreshCard.contains(d.getElementById('btnResetDemo')));
+ d.querySelector('[data-tab="more"]').click();
  assert(d.querySelector('#iosContent .privacy-note'));assert(!d.querySelector('#iosContent .more-note-card'));
  d.querySelector('#iosContent [data-go-tab="terms"]').click();const termsText=d.getElementById('iosContent').textContent;assert(termsText.includes('AES-256-GCM'));assert(termsText.includes('PBKDF2-SHA256'));assert(termsText.includes('Nobitex'));
  const termsBack=d.querySelector('#iosContent [data-go-tab="more"]');const termsBackDone=new Promise(resolve=>{const timer=setTimeout(resolve,80);w.addEventListener('popstate',()=>{clearTimeout(timer);resolve();},{once:true});});termsBack.click();await termsBackDone;d.querySelector('#iosContent [data-go-tab="settings"]').click();assert(d.getElementById('btnCustomizeDash'));
@@ -353,7 +371,29 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('btnAddBankCard').click();d.getElementById('bank_name_fa').value='Private Card';d.getElementById('bank_card_number').value='1234567890123456';const cardBalance=d.getElementById('bank_balance_rial');assert(cardBalance);cardBalance.value='12500000';cardBalance.dispatchEvent(new w.Event('input'));assert.equal(cardBalance.value,'12,500,000');d.getElementById('btnSaveBankCard').click();await w.AppStore.flush();await Promise.resolve();assert.equal(w.AppStore.listCmsItems('account').find(c=>c.card_number==='1234567890123456').balance_rial,12500000);
  // A new-transaction draft survives closing the sheet and visiting another page, then can be discarded.
  d.getElementById('btnFabAdd').click();d.getElementById('fTitle').value='Draft Test';d.getElementById('fTitle').dispatchEvent(new w.Event('input'));const draftAmount=d.getElementById('fAmount');assert.equal(draftAmount.getAttribute('inputmode'),'numeric');assert.equal(draftAmount.readOnly,false);draftAmount.value='45';draftAmount.dispatchEvent(new w.Event('input'));assert.equal(draftAmount.value,'45');d.getElementById('btnCancelTx').click();
- d.querySelector('[data-tab="goals"]').click();d.getElementById('btnFabAdd').click();assert.equal(d.getElementById('fTitle').value,'Draft Test');assert.equal(d.getElementById('fAmount').value,'45');assert(d.getElementById('btnDiscardDraft'));d.getElementById('btnDiscardDraft').click();assert.equal(d.getElementById('fTitle').value,'');assert.equal(d.getElementById('fAmount').value,'');
+ d.querySelector('[data-tab="goals"]').click();d.getElementById('btnFabAdd').click();assert.equal(d.getElementById('fTitle').value,'Draft Test');assert.equal(d.getElementById('fAmount').value,'45');assert(d.getElementById('btnDiscardDraft'));
+ const draftBannerShown=()=>Boolean(d.querySelector('.draft-banner'));
+ assert(draftBannerShown(),'a restored draft is announced when the sheet opens');
+ d.getElementById('btnDiscardDraft').click();
+ assert(!draftBannerShown(),'discarding hides the banner');
+ assert.equal(d.getElementById('fTitle').value,'');assert.equal(d.getElementById('fAmount').value,'');
+ // Switching type (or touching a field) must never flash the "draft restored"
+ // banner - that message belongs to reopening the sheet with a stored draft.
+ const dTitle=d.getElementById('fTitle');dTitle.value='Draft Type';dTitle.dispatchEvent(new w.Event('input'));
+ assert(!draftBannerShown(),'typing does not show the draft banner');
+ d.getElementById('segIncome').click();
+ assert(!draftBannerShown(),'switching to income does not show the draft banner');
+ assert.equal(d.getElementById('fTitle').value,'Draft Type','values survive the type switch');
+ d.getElementById('fAmount').value='99';d.getElementById('fAmount').dispatchEvent(new w.Event('input'));
+ assert(!draftBannerShown(),'filling a field after a type switch does not show the banner');
+ d.getElementById('segExpense').click();
+ assert(!draftBannerShown(),'switching back does not show the draft banner');
+ d.getElementById('btnCancelTx').click();
+ d.getElementById('btnFabAdd').click();
+ assert(draftBannerShown(),'reopening the sheet does show the restored-draft banner');
+ assert.equal(d.getElementById('fTitle').value,'Draft Type');
+ d.getElementById('btnDiscardDraft').click();
+ assert(!draftBannerShown());
  // Transaction amount uses the phone's native numeric keyboard rather than an in-sheet keypad.
  const nativeAmount=d.getElementById('fAmount');assert.equal(nativeAmount.getAttribute('inputmode'),'numeric');assert.equal(nativeAmount.getAttribute('pattern'),'[0-9]*');assert.equal(nativeAmount.readOnly,false);assert.equal(d.querySelector('.amount-keypad'),null);assert.equal(d.querySelector('[data-amount-key]'),null);nativeAmount.value='123';nativeAmount.dispatchEvent(new w.Event('input'));assert.equal(nativeAmount.value,'123');nativeAmount.value='';nativeAmount.dispatchEvent(new w.Event('input'));d.getElementById('btnCancelTx').click();
  // Amount field groups digits with commas while typing (incl. Persian digits) and still saves the exact number.
@@ -424,7 +464,7 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('btnManageMicroPresets').click();
  const presetDelete=d.querySelector('[data-micro-preset-delete]');assert(presetDelete);
  presetDelete.click();
- await new Promise(r=>setTimeout(r,10));
+ await new Promise(r=>setTimeout(r,80));
  assert.equal(w.AppStore.getSettings().micro_presets.length,0);
  assert.equal(d.querySelectorAll('#microPresetChips [data-micro-preset]').length,0);
  assert.equal(d.getElementById('microPresetsEmpty').hidden,false);
@@ -433,14 +473,14 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('microPresetLabel').value='Taxi';
  d.getElementById('microPresetAmount').value='40000';
  d.getElementById('btnSaveMicroPreset').click();
- await new Promise(r=>setTimeout(r,10));
+ await new Promise(r=>setTimeout(r,80));
  assert.equal(w.AppStore.getSettings().micro_presets.length,1);
  assert.equal(d.getElementById('btnManageMicroPresets').textContent.trim(),w.AppI18n.tr('micro_preset_manage',w.AppStore.getSettings().language));
  d.querySelector('#microPresetChips [data-micro-preset-add]').click();
  d.getElementById('microPresetLabel').value='Taxi ride';
  d.getElementById('microPresetAmount').value='55000';
  d.getElementById('btnSaveMicroPreset').click();
- await new Promise(r=>setTimeout(r,10));
+ await new Promise(r=>setTimeout(r,80));
  assert.equal(w.AppStore.getSettings().micro_presets.length,2,'a second preset is a new one');
  // Saving closes the box again so chips fill the form once more.
  assert.equal(d.getElementById('microPresetEditor').hidden,true);
@@ -454,7 +494,7 @@ d.getElementById('btnCancelDashCust').click();
  assert.equal(d.getElementById('btnSaveMicroPreset').textContent.trim(),w.AppI18n.tr('micro_preset_save_changes',w.AppStore.getSettings().language));
  d.getElementById('microPresetAmount').value='45000';
  d.getElementById('btnSaveMicroPreset').click();
- await new Promise(r=>setTimeout(r,10));
+ await new Promise(r=>setTimeout(r,80));
  assert.equal(w.AppStore.getSettings().micro_presets.length,2,'editing updates instead of adding');
  assert.equal(w.AppStore.getSettings().micro_presets.find(p=>p.label==='Taxi').amount_toman,45000);
  assert.equal(d.getElementById('btnSaveMicroPreset').textContent.trim(),w.AppI18n.tr('micro_preset_save',w.AppStore.getSettings().language));
@@ -508,6 +548,21 @@ d.getElementById('btnCancelDashCust').click();
  const tagChips=[...d.querySelectorAll('#fTagChips [data-add-tag]')].map(b=>b.getAttribute('data-add-tag'));
  assert(tagChips.includes('قهوه صبح')&&tagChips.includes('trolley'),'new tags show up as chips right away');
  assert(!d.getElementById('btnAddTagChip'),'typing is enough - no manual add button');
+ // A label chip is highlighted while that label is on the transaction.
+ const chipFor=(label)=>[...d.querySelectorAll('#fTagChips [data-add-tag]')].find(b=>b.getAttribute('data-add-tag')===label);
+ const chipIsOn=(label)=>{const c=chipFor(label);return Boolean(c&&c.classList.contains('active')&&c.getAttribute('aria-pressed')==='true');};
+ assert(chipFor('قهوه صبح'),'the saved label shows up as a chip');
+ assert(chipIsOn('قهوه صبح')&&chipIsOn('trolley'),'labels already in the field are highlighted');
+ assert(!chipIsOn('ماهانه'),'a label that is not on the transaction stays plain');
+ d.querySelector('#fTagChips [data-add-tag="ماهانه"]').click();
+ assert.equal(tagsField.value,'قهوه صبح, trolley, ماهانه');
+ assert(chipIsOn('ماهانه'),'a tapped label is highlighted right away');
+ d.querySelector('#fTagChips [data-add-tag="ماهانه"]').click();
+ assert(!chipIsOn('ماهانه'),'tapping it again clears the highlight');
+ assert(!tagsField.value.includes('ماهانه'),'and takes the label back out');
+ tagsField.value='قهوه صبح';
+ tagsField.dispatchEvent(new w.Event('input'));
+ assert(chipIsOn('قهوه صبح')&&!chipIsOn('trolley'),'the highlight follows what is typed in the field');
  // A different spelling of a saved label maps onto the existing one instead of
  // creating a second label (آ/ا, ZWNJ and spacing are ignored).
  const tagCount=w.AppStore.listCmsItems('tag').length;
