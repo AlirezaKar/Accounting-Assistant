@@ -703,6 +703,20 @@ d.getElementById('btnCancelDashCust').click();
  // the middle of the visible area above the keyboard.
  d.getElementById('fTitle').focus();
  assert(d.body.classList.contains('typing-field'),'a focused field claims the extra scroll room');
+ // The scroll is applied to the container the field lives in, so the field ends
+ // up in the middle of the visible area above the keyboard.
+ Object.defineProperty(w,'visualViewport',{configurable:true,value:{height:420,offsetTop:0,addEventListener(){}}});
+ const scrollField=d.getElementById('fAmount');
+ Object.defineProperty(scrollField,'getBoundingClientRect',{configurable:true,value:()=>({top:800,height:40,left:0,width:100,bottom:840,right:100})});
+ const scrollSheet=d.getElementById('txModalSheet');
+ scrollSheet.style.overflowY='auto';
+ Object.defineProperty(scrollSheet,'scrollHeight',{configurable:true,value:2000});
+ Object.defineProperty(scrollSheet,'clientHeight',{configurable:true,value:600});
+ scrollSheet.scrollTop=0;
+ scrollField.focus();
+ await new Promise(r=>setTimeout(r,30));
+ assert(scrollSheet.scrollTop>0,'the focused field is scrolled up towards the keyboard');
+ assert.equal(scrollSheet.scrollTop,Math.min(1400,800+20-210),'the field is centred in the visible area');
  d.getElementById('btnCancelTx').click();
  await new Promise(r=>setTimeout(r,120));
  assert(!d.body.classList.contains('typing-field'),'the extra room goes away on blur');
