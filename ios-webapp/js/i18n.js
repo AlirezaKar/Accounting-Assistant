@@ -649,7 +649,7 @@ window.AppI18n = (() => {
       lock_screen_sub: "لطفاً رمز عبور خود را وارد کنید",
       lock_screen_biometric_sub: "PIN را وارد کنید یا از Face ID / اثر انگشت استفاده کنید",
       btn_unlock: "باز کردن قفل",
-      err_pin_invalid: "لطفاً یک رمز حداقل ۴ کاراکتری وارد کنید.",
+      err_pin_invalid: "رمز عبور باید بین ۴ تا ۶ رقم باشد.",
       err_pin_wrong: "رمز وارد شده اشتباه است!",
       security_recovery_title: "کد بازیابی",
       security_recovery_desc: "اگر رمز عبور را فراموش کردی، با این کد می‌توانی قفل برنامه را باز کنی. کد را در جایی امن و خارج از گوشی نگه دار.",
@@ -1207,7 +1207,7 @@ window.AppI18n = (() => {
       lock_screen_sub: "Enter your PIN passcode to continue",
       lock_screen_biometric_sub: "Enter your PIN or use Face ID / fingerprint",
       btn_unlock: "Unlock App",
-      err_pin_invalid: "Please enter a PIN of at least 4 characters.",
+      err_pin_invalid: "The passcode must be 4 to 6 digits.",
       err_pin_wrong: "Incorrect PIN passcode!",
       security_recovery_title: "Recovery code",
       security_recovery_desc: "If you forget your passcode, this code unlocks the app. Keep it somewhere safe, outside the phone.",
@@ -1339,8 +1339,17 @@ window.AppI18n = (() => {
   // optional fallback (e.g. the date a transaction already had) wins; only a
   // brand new record with no date at all falls back to today.
   function parseDateInput(dateStr, fallbackStr = "") {
-    const clean = toEnglishDigits(String(dateStr || "").trim()).replace(/-/g, "/");
-    const parts = clean.split("/").map((p) => parseInt(p, 10)).filter((n) => !isNaN(n));
+    // Dots are used as separators too ("۱۴۰۵.۰۷.۲۵" in bank messages).
+    const clean = toEnglishDigits(String(dateStr || "").trim()).replace(/[-.]/g, "/");
+    let parts = clean.split("/").map((p) => parseInt(p, 10)).filter((n) => !isNaN(n));
+    // Day-first input ("25/07/1405"): the year is at the end, so read it from
+    // there instead of silently ending up on today's date.
+    if (parts.length === 3) {
+      const [a, b, c] = parts;
+      const yearLast = c >= 1300 && c <= 1550 || c >= 1900 && c <= 2200;
+      const yearFirst = a >= 1300 && a <= 1550 || a >= 1900 && a <= 2200;
+      if (!yearFirst && yearLast) parts = [c, b, a];
+    }
     if (parts.length === 3) {
       const [y, m, d] = parts;
       if (y >= 1300 && y <= 1550) {

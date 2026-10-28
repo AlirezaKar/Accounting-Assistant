@@ -434,7 +434,7 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('microPresetTags').value='coffee, morning';
  d.getElementById('microPresetNotes').value='after lunch';
  d.getElementById('btnSaveMicroPreset').click();
- await new Promise(r=>setTimeout(r,10));
+ await new Promise(r=>setTimeout(r,80));
  assert.equal(w.AppStore.getSettings().micro_presets.length,1);
  const savedPreset=w.AppStore.getSettings().micro_presets[0];
  assert.equal(savedPreset.label,'Espresso');
@@ -540,44 +540,66 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('btnQuickCreateSave').click();await new Promise(r=>setTimeout(r,20));
  const createdAcc=w.AppStore.listCmsItems('account').find(i=>i.name_en==='کیف پول دوم');
  assert(createdAcc);assert.equal(d.getElementById('fAccount').value,createdAcc.code);
- // Tags typed in the form join the saved list and show up as chips.
- const tagsField=d.getElementById('fTags');
+ // A label typed in the form is only registered once the transaction exists.
+ const tagCountBefore=w.AppStore.listCmsItems('tag').length;
+ let tagsField=d.getElementById('fTags');
  tagsField.value='قهوه صبح, trolley';
  tagsField.dispatchEvent(new w.Event('change'));
+ tagsField.dispatchEvent(new w.Event('blur'));
  await new Promise(r=>setTimeout(r,80));
- const savedTags=w.AppStore.listCmsItems('tag').map(i=>i.name_en);
- assert(savedTags.includes('قهوه صبح'),'typed tags should be saved');
- assert(savedTags.includes('trolley'));
- const tagChips=[...d.querySelectorAll('#fTagChips [data-add-tag]')].map(b=>b.getAttribute('data-add-tag'));
- assert(tagChips.includes('قهوه صبح')&&tagChips.includes('trolley'),'new tags show up as chips right away');
+ assert.equal(w.AppStore.listCmsItems('tag').length,tagCountBefore,'typing a label does not create it');
+ assert.equal(tagsField.value,'قهوه صبح, trolley','the field keeps the typed labels untouched');
  assert(!d.getElementById('btnAddTagChip'),'typing is enough - no manual add button');
+ const tagChipsNow=()=>[...d.querySelectorAll('#fTagChips [data-add-tag]')].map(b=>b.getAttribute('data-add-tag'));
+ assert(!tagChipsNow().includes('trolley'),'a label that is not saved yet has no chip');
+ d.getElementById('fTitle').value='خرید برچسبی';
+ d.getElementById('fAmount').value='45000';
+ d.getElementById('btnSubmitTx').click();
+ await new Promise(r=>setTimeout(r,120));
+ assert(!d.getElementById('txModalBackdrop').classList.contains('open'),'the transaction is created');
+ const savedTags=w.AppStore.listCmsItems('tag').map(i=>i.name_en);
+ assert(savedTags.includes('قهوه صبح')&&savedTags.includes('trolley'),'creating the transaction registers its labels');
+ assert.equal(w.AppStore.listTransactions()[0].tags,'قهوه صبح, trolley','the transaction keeps both labels');
+ // Reopening the form shows the saved labels as chips, highlighted.
+ d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnQuickExpense').click();
+ tagsField=d.getElementById('fTags');
+ assert(tagChipsNow().includes('قهوه صبح')&&tagChipsNow().includes('trolley'),'saved labels show up as chips');
  // A label chip is highlighted while that label is on the transaction.
  const chipFor=(label)=>[...d.querySelectorAll('#fTagChips [data-add-tag]')].find(b=>b.getAttribute('data-add-tag')===label);
  const chipIsOn=(label)=>{const c=chipFor(label);return Boolean(c&&c.classList.contains('active')&&c.getAttribute('aria-pressed')==='true');};
  assert(chipFor('قهوه صبح'),'the saved label shows up as a chip');
- assert(chipIsOn('قهوه صبح')&&chipIsOn('trolley'),'labels already in the field are highlighted');
- assert(!chipIsOn('ماهانه'),'a label that is not on the transaction stays plain');
- d.querySelector('#fTagChips [data-add-tag="ماهانه"]').click();
- assert.equal(tagsField.value,'قهوه صبح, trolley, ماهانه');
- assert(chipIsOn('ماهانه'),'a tapped label is highlighted right away');
- d.querySelector('#fTagChips [data-add-tag="ماهانه"]').click();
- assert(!chipIsOn('ماهانه'),'tapping it again clears the highlight');
- assert(!tagsField.value.includes('ماهانه'),'and takes the label back out');
- tagsField.value='قهوه صبح';
+ assert(!chipIsOn('قهوه صبح'),'an empty form starts with every label off');
+ d.querySelector('#fTagChips [data-add-tag="قهوه صبح"]').click();
+ assert.equal(tagsField.value,'قهوه صبح');
+ assert(chipIsOn('قهوه صبح'),'a tapped label is highlighted right away');
+ d.querySelector('#fTagChips [data-add-tag="قهوه صبح"]').click();
+ assert(!chipIsOn('قهوه صبح'),'tapping it again clears the highlight');
+ assert(!tagsField.value.includes('قهوه صبح'),'and takes the label back out');
+ tagsField.value='قهوه صبح, trolley';
  tagsField.dispatchEvent(new w.Event('input'));
- assert(chipIsOn('قهوه صبح')&&!chipIsOn('trolley'),'the highlight follows what is typed in the field');
+ assert(chipIsOn('قهوه صبح')&&chipIsOn('trolley'),'the highlight follows what is typed in the field');
  // A different spelling of a saved label maps onto the existing one instead of
  // creating a second label (آ/ا, ZWNJ and spacing are ignored).
  const tagCount=w.AppStore.listCmsItems('tag').length;
  tagsField.value='قهوه‌صبح, قهوه صبح';
- tagsField.dispatchEvent(new w.Event('change'));
- await new Promise(r=>setTimeout(r,80));
+ d.getElementById('fTitle').value='خرید برچسبی دو';
+ d.getElementById('fAmount').value='46000';
+ d.getElementById('btnSubmitTx').click();
+ await new Promise(r=>setTimeout(r,120));
  assert.equal(w.AppStore.listCmsItems('tag').length,tagCount,'a spelling variant must not create a new label');
- assert.equal(tagsField.value,'قهوه صبح','the field collapses to the saved spelling');
+ assert.equal(w.AppStore.listTransactions()[0].tags,'قهوه صبح','the saved transaction collapses the spelling');
+ // A brand-new label rides along with the next transaction and stays a chip.
+ d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnQuickExpense').click();
+ tagsField=d.getElementById('fTags');
  tagsField.value='کتاب';
- tagsField.dispatchEvent(new w.Event('change'));
- await new Promise(r=>setTimeout(r,80));
- assert([...d.querySelectorAll('#fTagChips [data-add-tag]')].map(b=>b.getAttribute('data-add-tag')).includes('کتاب'));
+ d.getElementById('fTitle').value='خرید کتاب';
+ d.getElementById('fAmount').value='50000';
+ d.getElementById('btnSubmitTx').click();
+ await new Promise(r=>setTimeout(r,120));
+ assert(w.AppStore.listCmsItems('tag').map(i=>i.name_en).includes('کتاب'),'the new label is registered with the transaction');
+ d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnQuickExpense').click();
+ assert(tagChipsNow().includes('کتاب'),'and it is a chip from then on');
+ d.getElementById('btnCancelTx').click();
  d.getElementById('btnCancelTx').click();
  d.getElementById('btnFabAdd').click();const txSheet=d.getElementById('txModalSheet');assert(txSheet.classList.contains('has-sticky-actions'));const sheetFooter=txSheet.querySelector('.sheet-footer');assert(sheetFooter);assert.equal(txSheet.lastElementChild,sheetFooter);const stickyActions=sheetFooter.querySelector('.quick-actions-row.sheet-actions');assert(stickyActions);assert(stickyActions.querySelector('#btnSubmitTx'));assert(stickyActions.querySelector('#btnCancelTx'));assert.equal(txSheet.querySelectorAll('.quick-actions-row').length,1);assert.deepEqual([...sheetFooter.children].map(el=>el.className),['quick-actions-row sheet-actions']);assert(txSheet.querySelector('.card-header #btnCloseModal'));assert.equal(txSheet.querySelector('.card-header #btnSubmitTx'),null);d.getElementById('btnCancelTx').click();assert(!txSheet.classList.contains('has-sticky-actions'));
  d.getElementById('btnFabAdd').click();const date=d.getElementById('fDate');assert(date.readOnly);date.value='1405/07/23';date.click();
@@ -589,15 +611,29 @@ d.getElementById('btnCancelDashCust').click();
  assert([29,30].includes(d.querySelectorAll('.jalali-calendar-grid.days [data-value]').length));
  d.querySelector('.jalali-calendar-grid.days [data-value="10"]').click();assert(date.value.endsWith('/12/10'));assert(!d.querySelector('.jalali-calendar'));
  d.getElementById('btnSetToday').click();assert.equal(date.value,w.AppI18n.todayJalaliStr());d.getElementById('btnCancelTx').click();
- // Blank title/amount fall back to defaults instead of blocking the save.
+ // Title and amount are required: a blank form is sent back to the field that
+ // is empty instead of being stored as "untitled / 0".
  const beforeBlank=w.AppStore.listTransactions().length;
  d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnQuickExpense').click();
  d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));
- const defaultedTx=w.AppStore.listTransactions()[0];
- assert.equal(w.AppStore.listTransactions().length,beforeBlank+1,'a blank form still saves');
- assert.equal(defaultedTx.title,w.AppI18n.tr('tx_untitled','fa'),'a blank title becomes the default');
- assert.equal(defaultedTx.title,'بی نام');
- assert.equal(defaultedTx.amount_toman,0,'a blank amount becomes 0');
+ assert.equal(w.AppStore.listTransactions().length,beforeBlank,'a blank form is not saved');
+ assert(d.getElementById('txModalBackdrop').classList.contains('open'),'the sheet stays open');
+ assert.equal(d.activeElement&&d.activeElement.id,'fTitle','the cursor goes to the missing title');
+ assert.equal(d.getElementById('fTitle').getAttribute('aria-invalid'),'true','the title is marked as the problem');
+ d.getElementById('fTitle').value='عنوان بدون مبلغ';
+ d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));
+ assert.equal(w.AppStore.listTransactions().length,beforeBlank,'a missing amount is not saved either');
+ assert.equal(d.activeElement&&d.activeElement.id,'fAmount','the cursor goes to the missing amount');
+ assert.equal(d.getElementById('fAmount').getAttribute('aria-invalid'),'true');
+ d.getElementById('fTitle').value='عنوان کامل';
+ d.getElementById('fAmount').value='0';
+ d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));
+ assert.equal(w.AppStore.listTransactions().length,beforeBlank,'zero is not a valid amount');
+ d.getElementById('fAmount').value='120000';
+ d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,60));
+ assert.equal(w.AppStore.listTransactions().length,beforeBlank+1,'a filled form saves');
+ assert.equal(w.AppStore.listTransactions()[0].title,'عنوان کامل');
+ assert.equal(w.AppStore.listTransactions()[0].amount_toman,120000);
  // Same title + same amount warns before creating the duplicate.
  const dupTitle='تست تکراری',dupAmount=123000;
  const seed=async()=>{d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnQuickExpense').click();d.getElementById('fTitle').value=dupTitle;d.getElementById('fAmount').value=String(dupAmount);d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));};
@@ -628,6 +664,65 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('fTitle').value='عنوان دیگر';d.getElementById('fAmount').value=String(dupAmount);d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));
  assert.equal(dupCount(),3,'same title with another amount saves straight away');
  assert.equal(w.AppStore.listTransactions().filter(t=>t.title==='عنوان دیگر').length,1);
+ // The transaction list reads newest day first, whatever order the rows were
+ // created in, and a record without an ISO date still lands in its own day.
+ const sortDay=(offset)=>{const dt=new Date();dt.setDate(dt.getDate()+offset);const p=n=>String(n).padStart(2,'0');return `${dt.getFullYear()}-${p(dt.getMonth()+1)}-${p(dt.getDate())}`;};
+ const sortBefore=w.AppStore.listTransactions().length;
+ w.AppStore.saveTransaction({tx_type:'expense',title:'دیروز‌تر',amount_toman:11000,date:sortDay(-9)});
+ w.AppStore.saveTransaction({tx_type:'expense',title:'امروز‌تر',amount_toman:12000,date:sortDay(0)});
+ w.AppStore.saveTransaction({tx_type:'expense',title:'میانه',amount_toman:13000,date:sortDay(-4)});
+ w.AppStore.saveTransaction({tx_type:'expense',title:'دیروز',amount_toman:14000,date:sortDay(-1)});
+ const named=['امروز‌تر','دیروز','میانه','دیروز‌تر'];
+ const sortedTitles=Array.from(w.AppStore.listTransactions(),t=>t.title).filter(t=>named.includes(t));
+ assert.equal(sortedTitles[0],'امروز‌تر','the newest day comes first');
+ assert.deepEqual(sortedTitles,['امروز‌تر','دیروز','میانه','دیروز‌تر'],'the days descend');
+ const dayKeys=Array.from(w.AppStore.listTransactions(),t=>w.AppStore.transactionDayKey(t));
+ assert.deepEqual(dayKeys,Array.from(dayKeys).sort().reverse(),'every row is in day order');
+ d.querySelector('[data-tab="transactions"]').click();await new Promise(r=>setTimeout(r,20));
+ const dayKeysInDom=()=>[...d.querySelectorAll('#txListContainer .day-label')].length;
+ assert(dayKeysInDom()>=4,'every day gets its own group');
+ // A legacy record that only knows its Jalali date keeps its place in the list.
+ const legacy=w.AppStore.saveTransaction({tx_type:'expense',title:'بدون آی‌اس‌او',amount_toman:15000,date:sortDay(-6)});
+ const legacyJalali=legacy.jalali_date;
+ const legacyIso=legacy.iso_date;
+ w.AppStore.saveTransaction({...legacy,iso_date:'',date:legacyJalali});
+ const reloaded=w.AppStore.listTransactions().find(t=>t.id===legacy.id);
+ assert.equal(reloaded.iso_date,legacyIso,'a Jalali-only record is read back into its real day');
+ assert.equal(w.AppStore.transactionDayKey({jalali_date:legacyJalali}),legacyIso,'the day key falls back to the Jalali date');
+ assert.equal(w.AppStore.transactionDayKey({iso_date:'',jalali_date:''}),'0000-00-00','an undated row still gets a key');
+ // Day-first and dotted dates are understood instead of silently becoming today.
+ const july25=w.AppI18n.parseDateInput('1405/07/25').iso_date;
+ assert.equal(w.AppI18n.parseDateInput('25/07/1405').iso_date,july25,'day-first dates are read');
+ assert.equal(w.AppI18n.parseDateInput('1405.07.25').iso_date,july25,'dotted dates are read');
+ // The sheet puts the amount above the title (and both above the labels field).
+ d.getElementById('btnFabAdd').click();await new Promise(r=>setTimeout(r,10));
+ const fieldIds=[...d.querySelectorAll('#txModalSheet input, #txModalSheet select, #txModalSheet textarea')].map(el=>el.id);
+ assert(fieldIds.indexOf('fAmount')<fieldIds.indexOf('fTitle'),'the amount comes before the title');
+ assert(fieldIds.indexOf('fTitle')<fieldIds.indexOf('fTags'),'labels come last');
+ // Typing keeps the field in view: the focus handler marks the body and targets
+ // the middle of the visible area above the keyboard.
+ d.getElementById('fTitle').focus();
+ assert(d.body.classList.contains('typing-field'),'a focused field claims the extra scroll room');
+ d.getElementById('btnCancelTx').click();
+ await new Promise(r=>setTimeout(r,120));
+ assert(!d.body.classList.contains('typing-field'),'the extra room goes away on blur');
+ // The passcode is a 4-6 digit PIN and the field stops at six characters.
+ d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="settings"]').click();
+ d.querySelector('#iosContent [data-go-tab="security"]').click();
+ const pinField=d.getElementById('pinSetupInput');
+ assert.equal(pinField.getAttribute('maxlength'),'6');
+ assert.equal(d.getElementById('unlockPinInput').getAttribute('maxlength'),'6');
+ pinField.value='12345678';
+ d.getElementById('btnSavePin').click();
+ await new Promise(r=>setTimeout(r,40));
+ assert.equal(w.AppStore.getSettings().app_pin,'123456','an over-long PIN is cut at six digits');
+ assert(String(w.AppStore.getSettings().app_pin).length<=6);
+ d.getElementById('btnRemovePin').click();
+ d.getElementById('pinConfirmInput').value='123456';
+ d.getElementById('btnPinConfirmSubmit').click();
+ await new Promise(r=>setTimeout(r,60));
+ assert.equal(w.AppStore.getSettings().app_pin,'','the lock can be turned off again');
+ d.querySelector('[data-tab="dashboard"]').click();
  // Weekly review: reached from Home, covers this week's transactions, goals,
  // charts, a tutorial-style review, next week's plan and last week's insight.
  const isoDay=(offset)=>{const dt=new Date();dt.setDate(dt.getDate()+offset);const p=n=>String(n).padStart(2,'0');return `${dt.getFullYear()}-${p(dt.getMonth()+1)}-${p(dt.getDate())}`;};

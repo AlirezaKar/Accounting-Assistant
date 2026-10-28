@@ -3184,6 +3184,18 @@ html[dir="ltr"] .switch.on::after {
   margin-bottom: var(--space-5);
 }
 
+/* While a field is focused there is extra room under the form (and under the
+   page it sits on), so even the last field can scroll up into the middle of the
+   area the keyboard leaves visible - the room disappears again on blur. */
+body.typing-field .ios-content,
+body.typing-field .ios-sheet {
+  padding-bottom: 45vh;
+}
+
+body.typing-field .ios-sheet.has-sticky-actions {
+  padding-bottom: 45vh;
+}
+
 .form-group {
   margin-bottom: var(--space-4);
 }
