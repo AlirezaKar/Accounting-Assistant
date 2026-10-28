@@ -44,6 +44,7 @@ Accounting-Assistant/
   - Every text field carries a small one-tap clear (`×`) button that empties just that field. It is placed with logical (direction-aware) properties, so it sits on the left in the Persian RTL layout, on the right in English LTR, and on the right for values that are written LTR (card number, IBAN, colour code) even inside the RTL layout.
 - **🌐 Bilingual UI (`فارسی` RTL & `English` LTR)**:
   - Defaults to **Persian (`فارسی`)** with full Right-to-Left layout and Solar Hijri / Shamsi (`شمسی`) dates (`۱۴۰۵/۰۷/۲۳`), switchable to **English** at any time with a single click.
+- **🔄 Self-Updating Install**: The iPhone app checks for a new build when you return to it (and every 15 minutes), swaps the service worker in immediately and reopens once with the new version. Settings → About shows the running build and a "Check for updates" button, so "am I on the latest version?" is one glance — no need to clear site data (which would make encrypted data unrecoverable).
 - **🌙 Dark Mode & ☀️ Light Mode**:
   - Instant theme switching with persistent preferences.
 - **🧾 Rich Purchase & Income Tracking**:
