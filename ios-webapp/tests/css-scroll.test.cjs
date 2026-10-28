@@ -471,6 +471,60 @@ test("weekly review page: week maths, charts, review and a rule-based plan", () 
   assert.ok(lastMedia > css.indexOf(".week-rec-list li"), "narrow-phone weekly rules stay at EOF");
 });
 
+test("backup page owns export/import and the manager is the data page", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  // "Data management" now belongs to the CMS page; the backup page says backup.
+  assert.match(i18n, /backup_title: "پشتیبان‌گیری"/);
+  assert.match(i18n, /cms_title: "مدیریت داده"/);
+  assert.match(i18n, /backup_title: "Backup"/);
+  assert.match(i18n, /cms_title: "Data Management"/);
+  // Export/import get a frame of their own, apart from refresh and reset.
+  assert.match(app, /id="backupTransferCard"/);
+  const transferStart = app.indexOf('id="backupTransferCard"');
+  const refreshStart = app.indexOf('id="btnUpdateDataSettings"');
+  const resetStart = app.indexOf('id="btnResetDemo"');
+  assert.ok(transferStart > 0 && refreshStart > transferStart && resetStart > refreshStart, "export/import, then refresh, then reset");
+  const transfer = app.slice(transferStart, refreshStart);
+  assert.match(transfer, /id="btnExportJson"/);
+  assert.match(transfer, /id="btnImportJsonTrigger"/);
+  assert.match(transfer, /id="btnExportCsv"/);
+  assert.doesNotMatch(transfer, /id="btnClearAll"/, "the reset buttons stay out of the export frame");
+  assert.doesNotMatch(app.slice(refreshStart, resetStart), /id="btnExportJson"/, "the refresh frame has no export buttons");
+  assert.match(i18n, /backup_refresh_title:/);
+});
+
+test("label chips light up while the label is on the transaction", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  // Chips carry state, and a shared helper keeps it in sync with the field.
+  assert.match(app, /class="chip-btn tag-chip" aria-pressed="false" data-add-tag=/);
+  assert.match(app, /const syncTagChipState = \(\) => \{/);
+  assert.match(app, /btn\.classList\.toggle\("active", isOn\)/);
+  assert.match(app, /btn\.setAttribute\("aria-pressed", String\(isOn\)\)/);
+  // Tapping an active chip removes the label, tapping a plain one adds it.
+  assert.match(app, /if \(btn\.classList\.contains\("active"\)\) removeTagFromField\(tag\);\s*\n\s*else addTagToField\(tag\);/);
+  // Typing in the field re-syncs the highlight, and so does a fresh render.
+  assert.match(app, /tagsField\.addEventListener\("input", syncTagChipState\)/);
+  assert.match(app, /bindTagChipRow\(\);\s*\n\s*syncTagChipState\(\);/);
+  assert.match(blockAfter("\n.tag-chip.active {"), /background:\s*var\(--accent\)/);
+  assert.match(blockAfter("\n.tag-chip.active {"), /color:\s*var\(--on-accent\)/);
+});
+
+test("the draft banner only appears when the sheet is reopened", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  // The banner is tied to the restore path, not to any re-render.
+  assert.match(app, /function renderModalForm\(existing, prefillAmount, prefillNotes, lang, formData = null, options = \{\}\)/);
+  assert.match(app, /const showDraftBanner = Boolean\(options\.fromDraft && formData && validDraft\)/);
+  assert.match(app, /\{ fromDraft: Boolean\(draft\) \}/);
+  // Drafts are written when the sheet closes, not on every keystroke...
+  assert.doesNotMatch(app, /el\.addEventListener\("input", captureTxDraftFromForm\)/);
+  assert.match(app, /function closeTransactionModal\(\) \{\s*\n\s*if \(!suppressTxDraftCapture\) captureTxDraftFromForm\(\);/);
+  // ...and a type switch keeps the values without touching the draft.
+  const switchFn = app.slice(app.indexOf("const switchTxType"), app.indexOf('document.getElementById("segExpense")'));
+  assert.doesNotMatch(switchFn, /storeTxDraft/);
+  assert.match(switchFn, /renderModalForm\(existing, null, "", lang, currentForm\)/);
+});
+
 test("settings sections and color panels share one tidy layout", () => {
   assert.match(blockAfter("\n.settings-card {"), /display:\s*grid/);
   const block = blockAfter("\n.setting-block {");
