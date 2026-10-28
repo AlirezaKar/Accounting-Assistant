@@ -477,19 +477,44 @@ test("the transaction list is ordered by the date each record really has", () =>
   assert.match(i18n, /if \(!yearFirst && yearLast\) parts = \[c, b, a\]/);
 });
 
-test("the field being typed into is centred above the keyboard", () => {
+test("focusing a field never moves the page by itself", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  assert.match(app, /function centerFocusedField\(field\) \{/);
-  assert.match(app, /const TYPING_FIELD_SELECTOR =/);
-  assert.match(app, /function scrollableAncestor\(el\) \{/);
-  assert.match(app, /window\.visualViewport/);
-  assert.match(app, /document\.body\.classList\.add\("typing-field"\)/);
-  assert.match(app, /keepFocusedFieldVisible\(\);/);
-  // The scroll is applied to the container the field lives in - the document
-  // itself stays locked.
-  const fn = app.slice(app.indexOf("function centerFocusedField"), app.indexOf("function keepFocusedFieldVisible"));
-  assert.doesNotMatch(fn, /window\.scroll(To|By)\(/, "the document must not scroll");
-  assert.match(blockAfter("\nbody.typing-field .ios-content,"), /padding-bottom:\s*45vh/);
+  // No focus-driven scrolling, no temporary padding, no visualViewport maths:
+  // the browser's own scroll-into-view is the only thing that moves.
+  assert.doesNotMatch(app, /centerFocusedField/);
+  assert.doesNotMatch(app, /keepFocusedFieldVisible/);
+  assert.doesNotMatch(app, /typing-field/);
+  assert.doesNotMatch(css, /typing-field/);
+  // The sticky Save/Cancel bar at the bottom of the sheet is untouched.
+  assert.match(blockAfter("\n.sheet-footer {"), /position:\s*sticky/);
+  assert.match(blockAfter("\n.sheet-footer {"), /bottom:\s*0/);
+});
+
+test("the labels field explains the comma rule in one short line", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  const tagsField = app.slice(app.indexOf('id="fTags"'), app.indexOf('id="fNotes"'));
+  assert.match(tagsField, /<p class="field-hint">\$\{tr\("tags_hint", lang\)\}<\/p>/);
+  const faHint = i18n.match(/tags_hint: "([^"]+)"/);
+  assert.ok(faHint, "tags_hint is missing");
+  assert.match(faHint[1], /ویرگول/);
+  assert.ok(faHint[1].length <= 45, `hint is too long: ${faHint[1]}`);
+  assert.match(blockAfter("\n.field-hint {"), /font-size:\s*11px/);
+});
+
+test("helper copy stays to one short line", () => {
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  const faBlock = i18n.slice(i18n.indexOf("    fa: {"), i18n.indexOf("    en: {"));
+  const enBlock = i18n.slice(i18n.indexOf("    en: {"), i18n.indexOf("\n  };", i18n.indexOf("    en: {")));
+  const hintKeys = /(hint|desc|_sub|subtitle|_tip)$/;
+  const long = [];
+  for (const [lang, block] of [["fa", faBlock], ["en", enBlock]]) {
+    const entries = block.matchAll(/^ {6}(\w+): "((?:[^"\\]|\\.)*)",$/gm);
+    for (const [, key, value] of entries) {
+      if (hintKeys.test(key) && value.length > 80) long.push(`${lang}.${key} (${value.length})`);
+    }
+  }
+  assert.deepEqual(long, [], "hints and descriptions must stay brief");
 });
 
 test("the app passcode is at most six digits", () => {

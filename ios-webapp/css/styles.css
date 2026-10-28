@@ -3184,20 +3184,16 @@ html[dir="ltr"] .switch.on::after {
   margin-bottom: var(--space-5);
 }
 
-/* While a field is focused there is extra room under the form (and under the
-   page it sits on), so even the last field can scroll up into the middle of the
-   area the keyboard leaves visible - the room disappears again on blur. */
-body.typing-field .ios-content,
-body.typing-field .ios-sheet {
-  padding-bottom: 45vh;
-}
-
-body.typing-field .ios-sheet.has-sticky-actions {
-  padding-bottom: 45vh;
-}
-
 .form-group {
   margin-bottom: var(--space-4);
+}
+
+/* One short line under a field - hints stay to a single sentence. */
+.field-hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
 .form-label {
@@ -4867,12 +4863,87 @@ body.tutorial-open {
   height: 100%;
 }
 
-.week-donut .chart-ring-center {
-  padding: 0 26px;
+/* The ring carries no text: the numbers sit under it, where nothing can
+   overflow the circle on a narrow screen. */
+.week-donut-col {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
 }
 
-.week-donut .chart-ring-center strong {
-  font-size: 17px;
+.week-donut-caption {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  margin: 0;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.week-donut-caption small {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.week-donut-caption strong {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.week-donut-caption span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Daily balance: bars around a zero line - up for a surplus, down for a deficit. */
+.week-bars-net .week-bar-col {
+  min-width: 0;
+}
+
+.week-net-track {
+  position: relative;
+  height: 100%;
+}
+
+.week-net-track::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 1px dashed var(--border-color);
+}
+
+.week-net-bar {
+  position: absolute;
+  left: 30%;
+  right: 30%;
+}
+
+.week-net-bar.pos {
+  bottom: 50%;
+  background: var(--income);
+  border-radius: 4px 4px 0 0;
+}
+
+.week-net-bar.neg {
+  top: 50%;
+  background: var(--expense);
+  border-radius: 0 0 4px 4px;
+}
+
+.week-cat-bars {
+  gap: 10px;
+}
+
+.week-cat-row-bar .week-cat-bar {
+  flex: 1;
 }
 
 .week-cat-legend {

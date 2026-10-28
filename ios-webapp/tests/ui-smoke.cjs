@@ -699,27 +699,24 @@ d.getElementById('btnCancelDashCust').click();
  const fieldIds=[...d.querySelectorAll('#txModalSheet input, #txModalSheet select, #txModalSheet textarea')].map(el=>el.id);
  assert(fieldIds.indexOf('fAmount')<fieldIds.indexOf('fTitle'),'the amount comes before the title');
  assert(fieldIds.indexOf('fTitle')<fieldIds.indexOf('fTags'),'labels come last');
- // Typing keeps the field in view: the focus handler marks the body and targets
- // the middle of the visible area above the keyboard.
+ // Focusing a field never moves the page by itself (no scroll jump, no extra
+ // padding): only the browser's own scroll-into-view brings the field up, and
+ // the sticky Save/Cancel bar stays pinned at the bottom of the sheet.
+ const sheetBox=d.getElementById('txModalSheet');
+ const scrollBefore=sheetBox.scrollTop;
  d.getElementById('fTitle').focus();
- assert(d.body.classList.contains('typing-field'),'a focused field claims the extra scroll room');
- // The scroll is applied to the container the field lives in, so the field ends
- // up in the middle of the visible area above the keyboard.
- Object.defineProperty(w,'visualViewport',{configurable:true,value:{height:420,offsetTop:0,addEventListener(){}}});
- const scrollField=d.getElementById('fAmount');
- Object.defineProperty(scrollField,'getBoundingClientRect',{configurable:true,value:()=>({top:800,height:40,left:0,width:100,bottom:840,right:100})});
- const scrollSheet=d.getElementById('txModalSheet');
- scrollSheet.style.overflowY='auto';
- Object.defineProperty(scrollSheet,'scrollHeight',{configurable:true,value:2000});
- Object.defineProperty(scrollSheet,'clientHeight',{configurable:true,value:600});
- scrollSheet.scrollTop=0;
- scrollField.focus();
  await new Promise(r=>setTimeout(r,30));
- assert(scrollSheet.scrollTop>0,'the focused field is scrolled up towards the keyboard');
- assert.equal(scrollSheet.scrollTop,Math.min(1400,800+20-210),'the field is centred in the visible area');
+ assert.equal(sheetBox.scrollTop,scrollBefore,'focusing a field does not scroll the sheet');
+ assert(!d.body.className.includes('typing-field'),'no extra padding is added while typing');
+ const footerBox=sheetBox.querySelector('.sheet-footer');
+ assert(footerBox,'the sticky footer survives');
+ assert(d.getElementById('btnSubmitTx')&&d.getElementById('btnCancelTx'));
+ // The labels field explains the comma rule in one short line.
+ const tagHint=d.querySelector('#txModalSheet .field-hint');
+ assert(tagHint,'the tags field carries a hint');
+ assert.equal(tagHint.textContent,w.AppI18n.tr('tags_hint','fa'));
+ assert(tagHint.textContent.includes('ویرگول'));
  d.getElementById('btnCancelTx').click();
- await new Promise(r=>setTimeout(r,120));
- assert(!d.body.classList.contains('typing-field'),'the extra room goes away on blur');
  // The passcode is a 4-6 digit PIN and the field stops at six characters.
  d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="settings"]').click();
  d.querySelector('#iosContent [data-go-tab="security"]').click();
@@ -769,8 +766,23 @@ d.getElementById('btnCancelDashCust').click();
  assert(!weekCards.some(card=>card.textContent.includes('هفته قبل')),'last week\'s transaction is not in the list');
  assert.equal(weekContent.querySelectorAll('.day-label').length,new Set(weekTx.map(t=>t.iso_date)).size);
  // Income and expense appear together in the daily chart.
- assert.equal(weekContent.querySelectorAll('.week-bar-col').length,7,'one column per day');
+ // Income and expense appear together in the daily chart, and the balance bars
+ // give the same week a second (bar-chart) read.
+ const dayColumns=weekContent.querySelectorAll('.week-bar-col').length;
+ assert.equal(dayColumns,14,'one column per day in each of the two bar charts');
+ assert.equal(weekContent.querySelectorAll('.week-bars-net .week-bar-col').length,7,'one balance column per day');
  assert.equal(weekContent.querySelectorAll('.week-bar').length,14,'income and expense side by side');
+ assert.equal(weekContent.querySelectorAll('.week-net-bar').length>0,true,'days with a surplus or deficit get a bar');
+ // The ring keeps its numbers out of the circle: the caption sits below it.
+ const donutCol=weekContent.querySelector('.week-donut-col');
+ assert(donutCol,'the ring has its own column');
+ assert.equal(donutCol.querySelector('.chart-ring-center'),null,'no text is drawn inside the ring');
+ const donutCaption=donutCol.querySelector('.week-donut-caption');
+ assert(donutCaption&&donutCaption.textContent.includes('%'),'the share is printed under the ring');
+ assert(weekContent.querySelector('.week-donut + .week-donut-caption')||donutCol.lastElementChild===donutCaption,'the caption follows the ring');
+ // Categories get a bar chart as well as the ring.
+ assert(weekContent.querySelectorAll('.week-cat-bars .week-cat-row-bar').length>=2,'spending categories are drawn as bars');
+ assert(weekContent.querySelectorAll('.week-cat-bars .week-cat-bar small').length>=2);
  assert(weekContent.querySelector('.week-hero').textContent.includes(w.AppI18n.formatToman(weekIncome-weekExpense,'fa')),'the week balance is income minus expenses');
  // Money towards goals for this week only.
  const goalText=weekContent.querySelector('.week-goal-list').textContent;
