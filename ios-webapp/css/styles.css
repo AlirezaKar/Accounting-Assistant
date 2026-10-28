@@ -4606,6 +4606,472 @@ body.tutorial-open {
   line-height: 1.7;
 }
 
+/* --- Weekly overview page (opened from Home) ----------------------------- */
+.week-entry-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.week-entry-btn:active {
+  background: var(--accent-soft);
+}
+
+.week-entry-icon {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 17px;
+}
+
+.week-entry-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.week-entry-text strong {
+  font-size: 13.5px;
+  font-weight: 780;
+}
+
+.week-entry-text small {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.week-entry-chevron {
+  color: var(--text-secondary);
+  font-size: 16px;
+}
+
+.week-nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.week-nav-btn {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-pill);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.week-nav-btn:last-child {
+  justify-self: end;
+}
+
+.week-nav-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.week-nav-label {
+  font-size: 11.5px;
+  font-weight: 780;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.week-hero {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.week-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.week-hero-label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.week-hero-net {
+  display: block;
+  margin-top: 2px;
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+}
+
+/* One bar split between income (accent green) and spending (red). */
+.week-flow-bar {
+  display: flex;
+  height: 8px;
+  margin: var(--space-1) 0;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--bg-card-elevated);
+}
+
+.week-flow-inc {
+  background: var(--income);
+}
+
+.week-flow-exp {
+  background: var(--expense);
+}
+
+.week-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.week-kpi {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card-elevated);
+}
+
+.week-kpi span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.week-kpi strong {
+  font-size: 13.5px;
+  font-weight: 780;
+}
+
+.week-legend-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.week-legend-inline .legend-dot {
+  margin-inline-start: 4px;
+}
+
+.week-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  align-items: end;
+  height: 140px;
+  padding-top: var(--space-2);
+}
+
+.week-bar-col {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 6px;
+  height: 100%;
+}
+
+.week-bar-pair {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  height: 100%;
+}
+
+.week-bar {
+  width: 40%;
+  max-width: 13px;
+  border-radius: 4px 4px 0 0;
+}
+
+.week-bar.inc {
+  background: var(--income);
+}
+
+.week-bar.exp {
+  background: var(--expense);
+}
+
+.week-bar-day {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.week-donut-row {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.week-donut {
+  position: relative;
+  aspect-ratio: 1;
+}
+
+.week-donut svg {
+  width: 100%;
+  height: 100%;
+}
+
+.week-donut .chart-ring-center {
+  padding: 0 26px;
+}
+
+.week-donut .chart-ring-center strong {
+  font-size: 17px;
+}
+
+.week-cat-legend {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.week-cat-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.week-cat-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.week-cat-amount {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-weight: 780;
+  white-space: nowrap;
+}
+
+.week-cat-amount small {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.week-cat-bar {
+  flex: 1.1;
+  height: 6px;
+  min-width: 40px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-card-elevated);
+  overflow: hidden;
+}
+
+.week-cat-bar small {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.week-goal-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.week-goal-row {
+  display: grid;
+  gap: 6px;
+}
+
+.week-goal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: 12.5px;
+}
+
+.week-goal-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 750;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.week-goal-icon {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+
+.week-goal-meta {
+  font-size: 10.5px;
+  font-weight: 650;
+  color: var(--text-secondary);
+}
+
+.week-section-head {
+  margin: var(--space-4) 0 var(--space-2);
+}
+
+.week-muted {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--text-secondary);
+}
+
+.week-verdict {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.week-verdict-good {
+  background: var(--accent-soft);
+  color: var(--income);
+}
+
+.week-verdict-ok {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.week-verdict-attention {
+  background: var(--expense-soft);
+  color: var(--expense);
+}
+
+.week-prev-body {
+  margin: var(--space-2) 0 0;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+/* The review reads like the onboarding walkthrough: badge, title, sentence. */
+.week-review-hint {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-align: end;
+}
+
+.week-review-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.week-step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.week-step-badge {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.week-step-badge svg {
+  width: 19px;
+  height: 19px;
+}
+
+.week-step-text {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.week-step-text strong {
+  font-size: 12.5px;
+  font-weight: 780;
+}
+
+.week-step-text p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--text-secondary);
+}
+
+.week-rec-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.week-rec-list li {
+  position: relative;
+  padding-inline-start: var(--space-4);
+  font-size: 12px;
+  line-height: 1.85;
+}
+
+.week-rec-list li::before {
+  content: "▸";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  color: var(--accent);
+  font-size: 11px;
+}
+
 @media (max-width: 360px) {
   .tutorial-actions {
     grid-template-columns: 1fr;
@@ -4620,5 +5086,17 @@ body.tutorial-open {
 
   .chart-stat-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Weekly overview: narrow-phone stacking (kept last on purpose). */
+@media (max-width: 380px) {
+  .week-donut-row {
+    grid-template-columns: 1fr;
+  }
+
+  .week-donut {
+    width: min(180px, 60vw);
+    margin: 0 auto;
   }
 }
