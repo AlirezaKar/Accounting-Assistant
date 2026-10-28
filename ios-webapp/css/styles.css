@@ -1989,6 +1989,16 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   font-size: 11px;
   margin-top: var(--space-1);
 }
+
+/* About card: the running build and the update button share one row. */
+.build-row .btn-compact {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.build-row .setting-info strong {
+  font-variant-numeric: tabular-nums;
+}
 /* Theme personalization: appearance card, colour panels and picker */
 .settings-card {
   display: grid;

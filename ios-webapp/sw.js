@@ -1,15 +1,15 @@
-const CACHE_NAME = "accounting-assistant-ios-v42";
+const CACHE_NAME = "accounting-assistant-ios-v43";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./css/styles.css?v=5.0",
-  "./js/i18n.js?v=4.7",
+  "./css/styles.css?v=5.1",
+  "./js/i18n.js?v=4.8",
   "./js/store.js?v=3.1",
   "./js/secure-storage.js?v=2.0",
   "./js/jalali-picker.js?v=2.0",
   "./js/biometric.js?v=1.0",
-  "./js/app.js?v=5.0",
+  "./js/app.js?v=5.1",
   "./assets/icon.svg",
   "./assets/copy-icon.png"
 ];
@@ -19,6 +19,12 @@ self.addEventListener("install", (event) => {
     caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
   );
   self.skipWaiting();
+});
+
+// The page asks for this when it sees a new worker waiting, so the update takes
+// over on the spot instead of at some later launch.
+self.addEventListener("message", (event) => {
+  if (event.data === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
