@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from ui.form_helpers import AmountEntry, enable_clear_buttons
 from ui.jalali_picker import JalaliDateInput
 
 from core.i18n import (
@@ -36,7 +37,7 @@ from core.i18n import (
     normalize_tx_type,
     tr,
 )
-from core.jalali import today_jalali_str, to_english_digits, toman_to_words
+from core.jalali import today_jalali_str
 
 
 class QuickCategoryDialog(QDialog):
@@ -51,6 +52,7 @@ class QuickCategoryDialog(QDialog):
         self.setMinimumWidth(380)
         self.setLayoutDirection(Qt.RightToLeft if lang == "fa" else Qt.LeftToRight)
         self._build_ui()
+        enable_clear_buttons(self)
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
@@ -185,35 +187,13 @@ class TransactionDialog(QDialog):
         title_box.addLayout(title_row)
         form.addRow(tr("lbl_title", self.lang), title_box)
 
-        # 3. Amount in Toman + Quick Multipliers + Live Word Preview
-        amount_box = QVBoxLayout()
-        amount_box.setSpacing(6)
-
-        amount_row = QHBoxLayout()
-        self.amount_input = QLineEdit()
-        self.amount_input.setPlaceholderText(tr("ph_amount", self.lang))
-        self.amount_input.textChanged.connect(self._on_amount_changed)
-        amount_row.addWidget(self.amount_input, stretch=1)
-
-        # Quick additive buttons: micro-transactions get small everyday amounts.
-        self.btn_quick_add_1 = QPushButton(tr("mul_thousand", self.lang))
-        self.btn_quick_add_1.setCursor(Qt.PointingHandCursor)
-        self.btn_quick_add_1.clicked.connect(lambda: self._add_amount(self._quick_factor_1()))
-        amount_row.addWidget(self.btn_quick_add_1)
-
-        self.btn_quick_add_2 = QPushButton(tr("mul_million", self.lang))
-        self.btn_quick_add_2.setCursor(Qt.PointingHandCursor)
-        self.btn_quick_add_2.clicked.connect(lambda: self._add_amount(self._quick_factor_2()))
-        amount_row.addWidget(self.btn_quick_add_2)
-
-        amount_box.addLayout(amount_row)
-
-        self.words_label = QLabel("")
-        self.words_label.setObjectName("WordsPreview")
-        self.words_label.setWordWrap(True)
-        amount_box.addWidget(self.words_label)
-
-        form.addRow(tr("lbl_amount", self.lang), amount_box)
+        # 3. Amount in Toman + Quick Multipliers + Live Word Preview.
+        #    Same shared widget as the goal forms: field, words preview, the
+        #    additive shortcuts and the × 1,000 / × 1,000,000 zero multipliers.
+        self.amount_entry = AmountEntry(self.lang, tr("ph_amount", self.lang))
+        self.amount_input = self.amount_entry.input
+        self.words_label = self.amount_entry.words
+        form.addRow(tr("lbl_amount", self.lang), self.amount_entry)
 
         # 4. Category (from CMS) + Quick Add Category button
         cat_row = QHBoxLayout()
@@ -315,15 +295,11 @@ class TransactionDialog(QDialog):
 
         # Sync once for the initial type (the signal is connected after the index is set).
         self._apply_type_ui()
+        # One-tap clear (×) on the title, merchant, tags and notes fields.
+        enable_clear_buttons(self)
 
     def _is_micro(self) -> bool:
         return self.type_combo.currentData() == "micro"
-
-    def _quick_factor_1(self) -> int:
-        return 5000 if self._is_micro() else 1000
-
-    def _quick_factor_2(self) -> int:
-        return 20000 if self._is_micro() else 1000000
 
     def _populate_categories(self, tx_type: str) -> None:
         self.category_combo.clear()
@@ -336,11 +312,10 @@ class TransactionDialog(QDialog):
                 self.category_combo.addItem(lbl, cat["id"])
 
     def _apply_type_ui(self) -> None:
-        """Keep the hint and quick-add amounts in sync with the selected type."""
+        """Keep the hint and the quick-add shortcuts in sync with the type."""
         is_micro = self.type_combo.currentData() == "micro"
         self.lbl_micro_hint.setVisible(is_micro)
-        self.btn_quick_add_1.setText(tr("mul_five_k" if is_micro else "mul_thousand", self.lang))
-        self.btn_quick_add_2.setText(tr("mul_twenty_k" if is_micro else "mul_million", self.lang))
+        self.amount_entry.set_mode("micro" if is_micro else "standard")
 
     def _on_type_changed(self) -> None:
         tx_type = self.type_combo.currentData()
@@ -377,25 +352,7 @@ class TransactionDialog(QDialog):
             self.category_combo.setCurrentIndex(max(self.category_combo.count() - 1, 0))
 
     def _parse_raw_amount(self) -> float:
-        raw = to_english_digits(self.amount_input.text()).replace(",", "").replace(" ", "").strip()
-        if not raw:
-            return 0.0
-        try:
-            return float(raw)
-        except ValueError:
-            return 0.0
-
-    def _add_amount(self, factor: int) -> None:
-        val = self._parse_raw_amount()
-        new_val = int(round(val + factor))
-        self.amount_input.setText(f"{new_val:,}")
-
-    def _on_amount_changed(self) -> None:
-        val = self._parse_raw_amount()
-        if val > 0:
-            self.words_label.setText(toman_to_words(val, self.lang))
-        else:
-            self.words_label.setText("")
+        return self.amount_entry.amount()
 
     def _populate_existing(self, data: Dict[str, Any]) -> None:
         tx_type = normalize_tx_type(data.get("tx_type"))

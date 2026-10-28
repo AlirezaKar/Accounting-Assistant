@@ -33,6 +33,7 @@ from core.i18n import (
     tr,
 )
 from core.theme import get_palette
+from ui.form_helpers import enable_clear_buttons
 
 CMS_GROUPS = [
     "expense_category",
@@ -69,6 +70,7 @@ class CMSPage(QWidget):
         self._updating_ui = False
 
         self._build_ui()
+        enable_clear_buttons(self)
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
