@@ -570,6 +570,74 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('fTitle').value='عنوان دیگر';d.getElementById('fAmount').value=String(dupAmount);d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));
  assert.equal(dupCount(),3,'same title with another amount saves straight away');
  assert.equal(w.AppStore.listTransactions().filter(t=>t.title==='عنوان دیگر').length,1);
+ // Weekly review: reached from Home, covers this week's transactions, goals,
+ // charts, a tutorial-style review, next week's plan and last week's insight.
+ const isoDay=(offset)=>{const dt=new Date();dt.setDate(dt.getDate()+offset);const p=n=>String(n).padStart(2,'0');return `${dt.getFullYear()}-${p(dt.getMonth()+1)}-${p(dt.getDate())}`;};
+ const sinceSat=(new Date().getDay()+1)%7;
+ const weekStart=isoDay(-sinceSat),weekEnd=isoDay(-sinceSat+6),prevStart=isoDay(-sinceSat-7);
+ const weekGoal=w.AppStore.saveGoal({title:'هدف هفته',icon:'✈',target_toman:10000000});
+ w.AppStore.addGoalEntry(weekGoal.id,{title:'واریز این هفته',amount_toman:1500000,date:isoDay(-sinceSat+1)});
+ w.AppStore.addGoalEntry(weekGoal.id,{title:'واریز هفته قبل',amount_toman:500000,date:prevStart});
+ w.AppStore.saveTransaction({tx_type:'income',title:'درآمد هفته',amount_toman:12000000,category:'salary',account:'main_card',date:weekStart});
+ w.AppStore.saveTransaction({tx_type:'expense',title:'خرید هفته',amount_toman:3000000,category:'groceries',account:'main_card',date:isoDay(-sinceSat+2),necessity:'essential'});
+ w.AppStore.saveTransaction({tx_type:'micro',title:'قهوه هفته',amount_toman:30000,category:'micro_coffee',account:'main_card',date:isoDay(-sinceSat+2)});
+ w.AppStore.saveTransaction({tx_type:'expense',title:'هفته قبل',amount_toman:6000000,category:'shopping',account:'main_card',date:prevStart});
+ await w.AppStore.flush();
+ d.querySelector('[data-tab="dashboard"]').click();
+ const weekCta=d.getElementById('btnOpenWeeklyOverview');
+ assert(weekCta,'Home has a weekly review button');
+ assert(weekCta.textContent.includes(w.AppI18n.formatDateDisplay(weekStart,'','fa')),'the button previews the current week range');
+ weekCta.click();
+ const weekContent=d.getElementById('iosContent');
+ assert.equal(w.history.state.tab,'week','the weekly page is its own tab under Home');
+ assert.equal(w.history.state.parent,'dashboard');
+ assert(weekContent.querySelector('.page-title').textContent.includes('مرور هفته'));
+ // Every transaction of the week, grouped by day (and nothing from last week).
+ const weekTx=w.AppStore.listTransactions().filter(t=>t.iso_date>=weekStart&&t.iso_date<=weekEnd);
+ const weekIncome=weekTx.filter(t=>t.tx_type==='income').reduce((a,t)=>a+t.amount_toman,0);
+ const weekExpense=weekTx.filter(t=>t.tx_type!=='income').reduce((a,t)=>a+t.amount_toman,0);
+ const weekCards=[...weekContent.querySelectorAll('[data-tx-card]')];
+ assert.equal(weekCards.length,weekTx.length,'only this week\'s transactions are listed');
+ assert(weekCards.every(card=>card.textContent.length>0));
+ assert(!weekCards.some(card=>card.textContent.includes('هفته قبل')),'last week\'s transaction is not in the list');
+ assert.equal(weekContent.querySelectorAll('.day-label').length,new Set(weekTx.map(t=>t.iso_date)).size);
+ // Income and expense appear together in the daily chart.
+ assert.equal(weekContent.querySelectorAll('.week-bar-col').length,7,'one column per day');
+ assert.equal(weekContent.querySelectorAll('.week-bar').length,14,'income and expense side by side');
+ assert(weekContent.querySelector('.week-hero').textContent.includes(w.AppI18n.formatToman(weekIncome-weekExpense,'fa')),'the week balance is income minus expenses');
+ // Money towards goals for this week only.
+ const goalText=weekContent.querySelector('.week-goal-list').textContent;
+ assert(goalText.includes('هدف هفته'));
+ assert(goalText.includes(w.AppI18n.formatToman(1500000,'fa')),'goal money uses this week\'s entries only');
+ assert(weekContent.querySelectorAll('.week-donut .donut-slice').length>=2,'the expense breakdown ring is drawn');
+ // Tutorial-style review + a rule-based plan.
+ const steps=[...weekContent.querySelectorAll('.week-step')];
+ assert(steps.length>=3,'the review has walkthrough-style steps');
+ assert(steps.every(step=>step.querySelector('.week-step-badge svg')&&step.querySelector('p').textContent.length>20));
+ const recs=[...weekContent.querySelectorAll('.week-rec-list li')].map(li=>li.textContent.trim());
+ assert(recs.length>=2&&recs.length<=4,'next week gets a short plan');
+ assert(recs.every(text=>text.length>15));
+ // Last week's numbers are compared, not repeated.
+ const prevEnd=isoDay(-sinceSat-1);
+ const prevTx=w.AppStore.listTransactions().filter(t=>t.iso_date>=prevStart&&t.iso_date<=prevEnd);
+ const prevExpense=prevTx.filter(t=>t.tx_type!=='income').reduce((a,t)=>a+t.amount_toman,0);
+ const prevCard=weekContent.querySelector('.week-prev-card');
+ assert(prevExpense>0,'the test needs last week\'s spending');
+ assert(prevCard.textContent.includes(w.AppI18n.formatToman(prevExpense,'fa')),'last week\'s spending is shown');
+ assert(prevCard.textContent.includes('کمتر')||prevCard.textContent.includes('بیشتر')||prevCard.textContent.includes('برابر'),'the comparison says how spending moved');
+ assert(prevCard.querySelector('.week-verdict'));
+ // Week navigation walks back and forward, never into the future.
+ const nextBtn=()=>weekContent.querySelector('[data-week-nav="1"]');
+ assert(nextBtn().disabled,'the current week cannot step forward');
+ weekContent.querySelector('[data-week-nav="-1"]').click();
+ assert(!nextBtn().disabled,'stepping back re-enables forward');
+ assert(d.getElementById('iosContent').textContent.includes(w.AppI18n.formatToman(prevExpense,'fa')),'last week is rendered');
+ d.getElementById('iosContent').querySelector('[data-week-nav="1"]').click();
+ assert(nextBtn().disabled,'stepping forward returns to the current week');
+ // Back button returns Home.
+ d.getElementById('iosContent').querySelector('[data-go-tab="dashboard"]').click();
+ assert.equal(w.history.state.tab,'dashboard');
+ assert(d.getElementById('btnOpenWeeklyOverview'));
  w.AppStore.updateSetting('api_rates_verified',true);w.AppStore.updateCurrencyRates({USD:100000});
  d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="converter"]').click();assert.equal(d.querySelectorAll('#iosContent input').length,1);assert(!d.getElementById('btnRecordConvertedTx'));
  d.getElementById('convFxAmountInput').value='2';d.getElementById('convFxAmountInput').dispatchEvent(new w.Event('input'));assert(d.getElementById('convFxToTomanVal').textContent.includes('۲۰۰'));

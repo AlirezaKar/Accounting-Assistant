@@ -282,7 +282,7 @@ test("the home donut opens a detailed category breakdown page", () => {
   assert.match(app, /expense: \["expense", "micro"\]/);
   assert.match(app, /income: \["income"\]/);
   // Back returns to Home, and the edge swipe works there too.
-  assert.match(app, /TAB_PARENTS = \{ security: "settings", chart: "dashboard" \}/);
+  assert.match(app, /TAB_PARENTS = \{ security: "settings", chart: "dashboard", week: "dashboard" \}/);
   assert.match(app, /backTo: "dashboard"/);
   assert.match(i18n, /chart_page_title/);
   assert.match(css, /\.chart-ring-card/);
@@ -426,6 +426,49 @@ test("blank fields default and duplicate transactions warn first", () => {
   // asserts is unique inside the sheet (the sticky footer).
   assert.match(app, /class="sheet-warning-actions"/);
   assert.match(blockAfter("\n.sheet-warning-actions {"), /display:\s*flex/);
+});
+
+test("weekly review page: week maths, charts, review and a rule-based plan", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  // Reached from a Home button, rendered as its own page under Home.
+  assert.match(app, /id="btnOpenWeeklyOverview"/);
+  assert.match(app, /function openWeeklyOverview\(\)/);
+  assert.match(app, /week: "dashboard"/, "the page sits under the Home dock item");
+  assert.match(app, /else if \(currentTab === "week"\)/);
+  // Weeks run Saturday -> Friday and the current week never steps forward.
+  assert.match(app, /const sinceSaturday = \(new Date\(y, m - 1, d\)\.getDay\(\) \+ 1\) % 7;/);
+  assert.match(app, /Math\.min\(0, weekOffset \+ step\)/);
+  assert.match(app, /\$\{isCurrentWeek \? "disabled" : ""\}/);
+  // Income and expense together, both per day and as one split bar.
+  assert.match(app, /class="week-bar inc"/);
+  assert.match(app, /class="week-bar exp"/);
+  assert.match(app, /week-flow-inc/);
+  assert.match(app, /class="week-flow-exp"/);
+  // Goal money only counts the entries dated inside the reviewed week.
+  assert.match(app, /const entries = allEntries\.filter\(\(entry\) => inRange\(entry\.iso_date\)\);/);
+  // Review walkthrough + recommendations are computed, never asked from a model.
+  assert.match(app, /function weekReviewSteps\(stats, lang\)/);
+  assert.match(app, /function weekRecommendations\(stats, lang\)/);
+  assert.doesNotMatch(app, /fetch\([^)]*week/i);
+  assert.match(app, /class="week-step"/);
+  // The last-week insight compares two week windows.
+  assert.match(app, /function weekPrevInsight\(stats, prev, lang\)/);
+  assert.match(app, /const prev = getWeekStats\(weekOffset - 1\);/);
+  // Copy exists in both languages for every key the page asks for.
+  const used = [...app.matchAll(/tr\("(week_[a-z0-9_]+)"/g)].map((m) => m[1]);
+  const keys = new Set(used);
+  assert.ok(keys.size > 25, "the weekly page uses its own copy keys");
+  for (const key of keys) {
+    assert.match(i18n, new RegExp(`\\b${key}:`), `missing i18n key ${key}`);
+  }
+  // Styles + a narrow-phone override that stays at the end of the file.
+  assert.match(blockAfter("\n.week-entry-btn {"), /display:\s*flex/);
+  assert.match(blockAfter("\n.week-bars {"), /grid-template-columns:\s*repeat\(7/);
+  assert.match(blockAfter("\n.week-step-badge {"), /background:\s*var\(--accent-soft\)/);
+  assert.match(blockAfter("\n.week-verdict-attention {"), /color:\s*var\(--expense\)/);
+  const lastMedia = css.lastIndexOf("@media (max-width: 380px)");
+  assert.ok(lastMedia > css.indexOf(".week-rec-list li"), "narrow-phone weekly rules stay at EOF");
 });
 
 test("settings sections and color panels share one tidy layout", () => {

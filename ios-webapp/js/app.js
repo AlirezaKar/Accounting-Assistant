@@ -394,6 +394,8 @@
 
   // Pages that live under the "More" dock item highlight it as active.
   const DOCK_PARENT = {
+    week: "dashboard",
+    chart: "dashboard",
     cms: "more",
     converter: "more",
     cards: "more",
@@ -992,7 +994,7 @@
 
   // Pages that are nested one level deeper than a dock tab: Security sits under
   // Settings, the category breakdown under Home.
-  const TAB_PARENTS = { security: "settings", chart: "dashboard" };
+  const TAB_PARENTS = { security: "settings", chart: "dashboard", week: "dashboard" };
 
   function isSubPage(tabName) {
     return MORE_SUBPAGES.has(tabName) || Boolean(TAB_PARENTS[tabName]);
@@ -1094,6 +1096,8 @@
       renderDashboard(container);
     } else if (currentTab === "chart") {
       renderCategoryChart(container);
+    } else if (currentTab === "week") {
+      renderWeeklyOverview(container);
     } else if (currentTab === "transactions") {
       renderTransactions(container);
     } else if (currentTab === "goals") {
@@ -1340,6 +1344,9 @@
     const masked = getMasked();
     const selectedGoal = summary.selected_goal;
 
+    // Preview line for the weekly review button (the page recomputes it).
+    const weekEntryStats = getWeekStats(0);
+
     const goalsTarget = Math.max(summary.active_goal_target || 1, 1);
     const goalsSaved = summary.active_goal_saved || 0;
     const goalsPct = Math.min(Math.round((goalsSaved / goalsTarget) * 100), 100);
@@ -1406,6 +1413,15 @@
 
       <button type="button" class="overview-sms-import-btn" id="btnOverviewSmsImport">
         <span aria-hidden="true">✉</span><span>${lang === "fa" ? "ثبت سریع تراکنش از پیامک" : "Import transaction from SMS"}</span><span aria-hidden="true">${lang === "fa" ? "←" : "→"}</span>
+      </button>
+
+      <button type="button" class="week-entry-btn" id="btnOpenWeeklyOverview">
+        <span class="week-entry-icon" aria-hidden="true">▤</span>
+        <span class="week-entry-text">
+          <strong>${tr("week_cta", lang)}</strong>
+          <small class="nazanin-num">${weekRangeLabel(weekEntryStats, lang)} · ${formatNumber(weekEntryStats.count, lang)} ${tr("donut_tx_unit", lang)}</small>
+        </span>
+        <span class="week-entry-chevron" aria-hidden="true">${lang === "fa" ? "‹" : "›"}</span>
       </button>
 
       ${
@@ -1495,6 +1511,9 @@
 
     const btnOverviewSmsImport = document.getElementById("btnOverviewSmsImport");
     if (btnOverviewSmsImport) btnOverviewSmsImport.addEventListener("click", openSmsImportModal);
+
+    const btnOpenWeeklyOverview = document.getElementById("btnOpenWeeklyOverview");
+    if (btnOpenWeeklyOverview) btnOpenWeeklyOverview.addEventListener("click", openWeeklyOverview);
 
     document.getElementById("btnEmptyAddTx")?.addEventListener("click", () => openTransactionModal("expense"));
     document.getElementById("btnEmptyGuide")?.addEventListener("click", () => openTutorial(0));
@@ -1842,6 +1861,506 @@
       window.history.pushState({ ...previous, accountingAssistantApp: true, tab: "chart", parent: "dashboard" }, "", window.location.href);
     } catch (_) {}
     switchTab("chart", { keepHistory: true });
+  }
+
+  // --- Weekly overview page (opened from Home) -----------------------------
+  // One page for a single week: every transaction of that week, the money moved
+  // into goals, income vs. expense charts, a tutorial-style review, a plain
+  // rule-based plan for next week, and an evaluation of the week before. No
+  // AI is involved - every sentence is derived from the numbers on the page.
+  const WEEK_DAYS = {
+    fa: ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"],
+    en: ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"]
+  };
+  // Column labels under the daily bars (one letter/three letters per day).
+  const WEEK_DAY_SHORT = {
+    fa: ["ش", "ی", "د", "س", "چ", "پ", "ج"],
+    en: ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"]
+  };
+  let weekOffset = 0;
+
+  function isoAddDays(iso, days) {
+    const [y, m, d] = String(iso || "").split("-").map(Number);
+    if (!y || !m || !d) return iso;
+    const date = new Date(y, m - 1, d);
+    date.setDate(date.getDate() + Number(days || 0));
+    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+  }
+
+  // Weeks run Saturday → Friday. Offsets are relative to the current week:
+  // 0 = this week, -1 = last week.
+  function weekRange(offset = 0) {
+    const today = todayIso();
+    const [y, m, d] = today.split("-").map(Number);
+    const sinceSaturday = (new Date(y, m - 1, d).getDay() + 1) % 7;
+    const start = isoAddDays(today, -sinceSaturday + Number(offset || 0) * 7);
+    return { start, end: isoAddDays(start, 6) };
+  }
+
+  function weekDayIndex(iso) {
+    const [y, m, d] = String(iso || "").split("-").map(Number);
+    if (!y || !m || !d) return 0;
+    return (new Date(y, m - 1, d).getDay() + 1) % 7;
+  }
+
+  function weekCatLabel(catId, lang) {
+    const meta = getCategoryMeta(catId);
+    return meta[lang] || meta.fa;
+  }
+
+  function getWeekStats(offset = 0) {
+    const { start, end } = weekRange(offset);
+    const inRange = (iso) => Boolean(iso) && iso >= start && iso <= end;
+    const txs = Store.listTransactions().filter((tx) => inRange(tx.iso_date));
+    const byCategory = {};
+    const byIncomeCategory = {};
+    const byNecessity = {};
+    const days = WEEK_DAYS.fa.map(() => ({ income: 0, expense: 0, count: 0 }));
+    let income = 0;
+    let expense = 0;
+    let microCount = 0;
+    let biggest = null;
+
+    for (const tx of txs) {
+      const amount = Number(tx.amount_toman) || 0;
+      const dayIndex = weekDayIndex(tx.iso_date);
+      days[dayIndex].count += 1;
+      if (tx.tx_type === "income") {
+        income += amount;
+        days[dayIndex].income += amount;
+        const cat = tx.category || "uncategorized";
+        byIncomeCategory[cat] = (byIncomeCategory[cat] || 0) + amount;
+      } else {
+        expense += amount;
+        days[dayIndex].expense += amount;
+        if (tx.tx_type === "micro") microCount += 1;
+        const cat = tx.category || "uncategorized";
+        byCategory[cat] = (byCategory[cat] || 0) + amount;
+        const nec = tx.necessity || "unset";
+        byNecessity[nec] = (byNecessity[nec] || 0) + amount;
+        if (!biggest || amount > biggest.amount) biggest = { amount, title: tx.title };
+      }
+    }
+
+    // Money moved into goals during this week (goal entries carry their own date).
+    const goalRows = [];
+    let goalTotal = 0;
+    for (const goal of Store.listGoals()) {
+      const allEntries = Array.isArray(goal.entries) ? goal.entries : [];
+      const entries = allEntries.filter((entry) => inRange(entry.iso_date));
+      if (!entries.length) continue;
+      const amount = entries.reduce((acc, entry) => acc + (Number(entry.amount_toman) || 0), 0);
+      const saved = allEntries.reduce((acc, entry) => acc + (Number(entry.amount_toman) || 0), 0);
+      goalTotal += amount;
+      goalRows.push({
+        id: goal.id,
+        title: goal.title,
+        icon: goal.icon || "◎",
+        color: goal.color || "#27765b",
+        amount,
+        count: entries.length,
+        saved,
+        target: Number(goal.target_toman) || 0
+      });
+    }
+    goalRows.sort((a, b) => b.amount - a.amount);
+
+    const sortedCats = Object.entries(byCategory).sort((a, b) => b[1] - a[1]);
+    const busiestDay = days.reduce((best, day, index) => (day.expense > days[best].expense ? index : best), 0);
+    const inflowDays = days.filter((day) => day.count > 0).length;
+    return {
+      offset,
+      start,
+      end,
+      txs,
+      count: txs.length,
+      income,
+      expense,
+      net: income - expense,
+      savingsRate: income > 0 ? ((income - expense) / income) * 100 : 0,
+      byCategory,
+      byIncomeCategory,
+      byNecessity,
+      sortedCats,
+      days,
+      microCount,
+      biggest,
+      goalRows,
+      goalTotal,
+      totalFlow: income + expense,
+      busiestDay,
+      calmDays: days.filter((day) => day.expense === 0).length,
+      activeDays: inflowDays
+    };
+  }
+
+  function weekRangeLabel(stats, lang) {
+    if (lang === "fa") return `${formatDateDisplay(stats.start, "", "fa")} تا ${formatDateDisplay(stats.end, "", "fa")}`;
+    return `${stats.start} – ${stats.end}`;
+  }
+
+  // Placeholder-aware translator for the sentences below.
+  function weekFill(key, vars, lang) {
+    let out = tr(key, lang);
+    Object.keys(vars || {}).forEach((name) => {
+      out = out.split(`{${name}}`).join(vars[name]);
+    });
+    return out;
+  }
+
+  // The review reads like the onboarding walkthrough: an icon badge, a short
+  // title and a plain sentence about what the numbers say.
+  function weekReviewSteps(stats, lang) {
+    const steps = [];
+    if (!stats.count) return steps;
+    steps.push({
+      icon: "list",
+      title: tr("week_step_summary_title", lang),
+      body: weekFill("week_step_summary_body", {
+        n: formatNumber(stats.count, lang),
+        income: money(stats.income, lang),
+        expense: money(stats.expense, lang),
+        net: money(stats.net, lang)
+      }, lang)
+    });
+    if (stats.sortedCats.length) {
+      const [catId, amount] = stats.sortedCats[0];
+      const share = stats.expense > 0 ? (amount / stats.expense) * 100 : 0;
+      steps.push({
+        icon: "grid",
+        title: tr("week_step_spend_title", lang),
+        body: weekFill("week_step_spend_body", {
+          cat: escapeHtml(weekCatLabel(catId, lang)),
+          amount: money(amount, lang),
+          pct: `${formatNumber(share.toFixed(0), lang)}%`,
+          biggest: escapeHtml(stats.biggest ? stats.biggest.title || tr("tx_untitled", lang) : "—")
+        }, lang)
+      });
+    }
+    steps.push({
+      icon: "welcome",
+      title: tr("week_step_habits_title", lang),
+      body: weekFill("week_step_habits_body", {
+        day: WEEK_DAYS[lang][stats.busiestDay],
+        amount: money(stats.days[stats.busiestDay].expense, lang),
+        calm: formatNumber(stats.calmDays, lang),
+        micro: formatNumber(stats.microCount, lang),
+        n: formatNumber(stats.count, lang)
+      }, lang)
+    });
+    steps.push({
+      icon: "target",
+      title: tr("week_step_goals_title", lang),
+      body: stats.goalTotal > 0
+        ? weekFill("week_step_goals_body", { amount: money(stats.goalTotal, lang), count: formatNumber(stats.goalRows.reduce((acc, row) => acc + row.count, 0), lang) }, lang)
+        : tr("week_step_goals_none", lang)
+    });
+    return steps;
+  }
+
+  // Plain rules, no model: each recommendation is a sentence the numbers justify.
+  function weekRecommendations(stats, lang) {
+    const out = [];
+    if (!stats.count) {
+      out.push(tr("week_rec_start", lang));
+      return out;
+    }
+    // A cap that actually constrains: 85% of income, but never far above what
+    // this week really cost, so the advice stays concrete.
+    const plannedSpend = stats.income > 0
+      ? Math.min(Math.round(stats.income * 0.85), Math.round(stats.expense * 1.1) || Math.round(stats.income * 0.85))
+      : Math.round(stats.expense * 0.9);
+    if (stats.income === 0) {
+      out.push(weekFill("week_rec_no_income", { cap: money(Math.round(stats.expense * 0.9), lang) }, lang));
+    } else if (stats.expense > stats.income) {
+      out.push(weekFill("week_rec_overspend", { over: money(stats.expense - stats.income, lang), cap: money(plannedSpend, lang) }, lang));
+    } else if (stats.savingsRate >= 15) {
+      out.push(weekFill("week_rec_good", { amount: money(Math.round(stats.income * 0.1), lang) }, lang));
+    } else {
+      out.push(weekFill("week_rec_trim", { amount: money(Math.round(stats.expense * 0.9), lang) }, lang));
+    }
+    if (stats.sortedCats.length && stats.expense > 0) {
+      const [catId, amount] = stats.sortedCats[0];
+      const share = (amount / stats.expense) * 100;
+      if (share >= 25) {
+        out.push(weekFill("week_rec_cut_top", {
+          cat: escapeHtml(weekCatLabel(catId, lang)),
+          cap: money(Math.round(amount * 0.85), lang),
+          pct: `${formatNumber(share.toFixed(0), lang)}%`
+        }, lang));
+      }
+    }
+    if (stats.goalTotal === 0 && stats.income > 0) {
+      out.push(weekFill("week_rec_goal", { amount: money(Math.round(stats.income * 0.1), lang) }, lang));
+    }
+    if (stats.microCount >= 4) {
+      out.push(weekFill("week_rec_micro", {
+        n: formatNumber(stats.microCount, lang),
+        amount: money(Math.round((stats.expense / Math.max(stats.count, 1)) * 2), lang)
+      }, lang));
+    }
+    out.push(weekFill("week_rec_daily_cap", { amount: money(Math.round(plannedSpend / 7), lang), total: money(plannedSpend, lang) }, lang));
+    return out.slice(0, 4);
+  }
+
+  function weekPrevInsight(stats, prev, lang) {
+    if (!prev || (prev.count === 0 && prev.goalTotal === 0)) return null;
+    let body = "";
+    let pct = 0;
+    if (prev.expense > 0 && stats.expense > 0) {
+      const diff = ((stats.expense - prev.expense) / prev.expense) * 100;
+      pct = Math.abs(diff);
+      const pctText = `${formatNumber(pct.toFixed(0), lang)}%`;
+      if (diff > 5) body = weekFill("week_prev_more", { expense: money(prev.expense, lang), pct: pctText }, lang);
+      else if (diff < -5) body = weekFill("week_prev_less", { expense: money(prev.expense, lang), pct: pctText }, lang);
+      else body = weekFill("week_prev_same", { expense: money(prev.expense, lang) }, lang);
+    } else if (stats.expense > 0) {
+      body = weekFill("week_prev_no_spend", { expense: money(stats.expense, lang) }, lang);
+    } else {
+      body = weekFill("week_prev_same", { expense: money(prev.expense, lang) }, lang);
+    }
+    const verdictKey = stats.savingsRate >= 15 ? "week_prev_verdict_good" : stats.savingsRate >= 0 ? "week_prev_verdict_ok" : "week_prev_verdict_attention";
+    return { body, verdict: tr(verdictKey, lang), tone: stats.savingsRate >= 15 ? "good" : stats.savingsRate >= 0 ? "ok" : "attention", prev };
+  }
+
+  function renderWeeklyOverview(container) {
+    const lang = getLang();
+    const stats = getWeekStats(weekOffset);
+    const prev = getWeekStats(weekOffset - 1);
+    const prevInsight = weekPrevInsight(stats, prev, lang);
+    const days = WEEK_DAYS[lang];
+    const rangeLabel = weekRangeLabel(stats, lang);
+    const isCurrentWeek = weekOffset === 0;
+    const weekTitle = isCurrentWeek ? tr("week_current_label", lang) : weekRangeLabel(stats, lang);
+
+    const maxDay = Math.max(1, ...stats.days.map((day) => Math.max(day.income, day.expense)));
+    const barHeight = (value) => (value <= 0 ? 0 : Math.max((value / maxDay) * 100, 4));
+    const shareOf = (value, total) => (total > 0 ? (value / total) * 100 : 0);
+
+    const dayBars = stats.days
+      .map((day, index) => `
+        <div class="week-bar-col" title="${escapeHtml(weekFill("week_chart_day_tip", { day: days[index], expense: money(day.expense, lang), income: money(day.income, lang) }, lang))}">
+          <div class="week-bar-pair">
+            <span class="week-bar inc" style="height:${barHeight(day.income)}%"></span>
+            <span class="week-bar exp" style="height:${barHeight(day.expense)}%"></span>
+          </div>
+          <span class="week-bar-day">${WEEK_DAY_SHORT[lang][index]}</span>
+        </div>`)
+      .join("");
+
+    const catEntries = stats.sortedCats.map(([catId, value]) => {
+      const meta = getCategoryMeta(catId);
+      return { id: catId, value, color: meta.color, icon: meta.icon, label: meta[lang] || meta.fa };
+    });
+    const catLegend = catEntries
+      .map((entry) => `
+        <div class="week-cat-row">
+          <span class="week-cat-name"><span class="legend-dot" style="background:${entry.color}"></span>${entry.icon || ""} ${escapeHtml(entry.label)}</span>
+          <span class="week-cat-amount nazanin-num">${money(entry.value, lang)}<small>${formatNumber(shareOf(entry.value, stats.expense), lang, 0)}%</small></span>
+        </div>`)
+      .join("");
+
+    const incomeRows = Object.entries(stats.byIncomeCategory)
+      .sort((a, b) => b[1] - a[1])
+      .map(([catId, value]) => {
+        const meta = getCategoryMeta(catId);
+        return `
+          <div class="week-cat-row">
+            <span class="week-cat-name">${escapeHtml(meta[lang] || meta.fa)}</span>
+            <span class="week-cat-bar" aria-hidden="true"><small style="width:${Math.max(shareOf(value, stats.income), 2)}%"></small></span>
+            <span class="week-cat-amount nazanin-num">${money(value, lang)}</span>
+          </div>`;
+      })
+      .join("");
+
+    const goalRows = stats.goalRows
+      .map((row) => {
+        const pct = row.target > 0 ? Math.min(Math.round((row.saved / row.target) * 100), 100) : 0;
+        return `
+          <div class="week-goal-row">
+            <div class="week-goal-top">
+              <span class="week-goal-name"><span class="week-goal-icon" style="background:${row.color}22;color:${row.color}">${row.icon}</span>${escapeHtml(row.title)}</span>
+              <strong class="nazanin-num" style="color:var(--income)">+${money(row.amount, lang)}</strong>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+            <span class="week-goal-meta nazanin-num">${weekFill("week_goals_row_meta", { saved: money(row.saved, lang), target: money(row.target, lang), pct: `${formatNumber(pct, lang)}%` }, lang)}</span>
+          </div>`;
+      })
+      .join("");
+
+    // Every transaction of the week, grouped by day, same cards as the list page.
+    const grouped = new Map();
+    stats.txs.forEach((tx) => {
+      const key = tx.iso_date || "";
+      if (!grouped.has(key)) grouped.set(key, []);
+      grouped.get(key).push(tx);
+    });
+    const txGroups = [...grouped.entries()]
+      .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+      .map(([iso, items]) => `
+        <div class="day-label"><span>${formatDateDisplay(iso, "", lang)}</span><span class="nazanin-num">${formatNumber(items.length, lang)}</span></div>
+        <div class="ios-card tx-group-card"><div class="tx-list">${items.map((tx) => buildTxCardHtml(tx, lang, true)).join("")}</div></div>`)
+      .join("");
+
+    const reviewSteps = weekReviewSteps(stats, lang);
+    const recommendations = weekRecommendations(stats, lang);
+
+    const reviewHtml = reviewSteps.length
+      ? `<div class="week-review-list">${reviewSteps
+          .map((step) => `
+            <div class="week-step">
+              <span class="week-step-badge">${tutorialIconSvg(step.icon)}</span>
+              <div class="week-step-text"><strong>${escapeHtml(step.title)}</strong><p>${step.body}</p></div>
+            </div>`)
+          .join("")}</div>`
+      : `<p class="week-muted">${tr("week_review_empty", lang)}</p>`;
+
+    container.innerHTML = `
+      ${pageHeadHtml({ title: tr("week_page_title", lang), sub: rangeLabel, backTo: "dashboard", lang })}
+
+      <div class="week-nav" role="group" aria-label="${tr("week_page_title", lang)}">
+        <button type="button" class="week-nav-btn" data-week-nav="-1" aria-label="${tr("week_nav_prev", lang)}">${lang === "fa" ? "›" : "‹"} ${tr("week_nav_prev", lang)}</button>
+        <span class="week-nav-label nazanin-num">${weekTitle}</span>
+        <button type="button" class="week-nav-btn" data-week-nav="1" aria-label="${tr("week_nav_next", lang)}" ${isCurrentWeek ? "disabled" : ""}>${tr("week_nav_next", lang)} ${lang === "fa" ? "‹" : "›"}</button>
+      </div>
+
+      ${
+        stats.count === 0
+          ? `<div class="ios-card empty-state">
+              <div class="empty-icon" aria-hidden="true">▤</div>
+              <h3>${tr("week_empty_title", lang)}</h3>
+              <p>${tr("week_empty_body", lang)}</p>
+              <div class="empty-actions"><button type="button" class="btn-primary btn-compact" id="btnWeekAddTx">${tr("week_empty_btn", lang)}</button></div>
+            </div>`
+          : `
+      <div class="ios-card week-hero">
+        <div class="week-hero-top">
+          <div>
+            <span class="week-hero-label">${tr("week_net", lang)}</span>
+            <strong class="week-hero-net nazanin-num" style="color:${stats.net >= 0 ? "var(--income)" : "var(--expense)"}">${money(stats.net, lang)}</strong>
+          </div>
+          <span class="card-sub-pill nazanin-num">${formatNumber(stats.count, lang)} ${tr("donut_tx_unit", lang)}</span>
+        </div>
+        <div class="week-flow-bar" aria-hidden="true">
+          <span class="week-flow-inc" style="width:${Math.max(shareOf(stats.income, stats.totalFlow), stats.income > 0 ? 2 : 0)}%"></span>
+          <span class="week-flow-exp" style="width:${Math.max(shareOf(stats.expense, stats.totalFlow), stats.expense > 0 ? 2 : 0)}%"></span>
+        </div>
+        <div class="week-kpi-grid">
+          <div class="week-kpi"><span>${tr("kpi_income", lang)}</span><strong class="nazanin-num" style="color:var(--income)">${money(stats.income, lang)}</strong></div>
+          <div class="week-kpi"><span>${tr("kpi_expense", lang)}</span><strong class="nazanin-num" style="color:var(--expense)">${money(stats.expense, lang)}</strong></div>
+          <div class="week-kpi"><span>${tr("week_goals_total", lang)}</span><strong class="nazanin-num" style="color:var(--accent)">${money(stats.goalTotal, lang)}</strong></div>
+          <div class="week-kpi"><span>${tr("kpi_savings_rate", lang)}</span><strong class="nazanin-num">${formatNumber(stats.savingsRate.toFixed(1), lang, 1)}%</strong></div>
+        </div>
+      </div>
+
+      <div class="ios-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("week_chart_title", lang)}</h3>
+          <span class="week-legend-inline"><span class="legend-dot" style="background:var(--income)"></span>${tr("week_legend_income", lang)}<span class="legend-dot" style="background:var(--expense)"></span>${tr("week_legend_expense", lang)}</span>
+        </div>
+        <div class="week-bars" role="img" aria-label="${tr("week_chart_title", lang)}">${dayBars}</div>
+      </div>
+
+      <div class="ios-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("week_expense_split", lang)}</h3>
+          <span class="card-sub-pill nazanin-num">${money(stats.expense, lang)}</span>
+        </div>
+        ${
+          catEntries.length
+            ? `<div class="week-donut-row">
+                <div class="week-donut">
+                  <svg viewBox="0 0 240 240" role="img" aria-label="${tr("week_expense_split", lang)}">${drawDonut(catEntries, { center: 120, radius: 92, thickness: 30, sliceClass: "donut-slice" })}</svg>
+                  <div class="chart-ring-center"><small>${tr("week_biggest_slice", lang)}</small><strong class="nazanin-num">${formatNumber(shareOf(catEntries[0].value, stats.expense), lang, 0)}%</strong><span>${catEntries[0].icon || ""} ${escapeHtml(catEntries[0].label)}</span></div>
+                </div>
+                <div class="week-cat-legend">${catLegend}</div>
+              </div>`
+            : `<p class="week-muted">${tr("week_no_expense", lang)}</p>`
+        }
+      </div>
+
+      <div class="ios-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("week_income_split", lang)}</h3>
+          <span class="card-sub-pill nazanin-num">${money(stats.income, lang)}</span>
+        </div>
+        ${incomeRows ? `<div class="week-cat-legend">${incomeRows}</div>` : `<p class="week-muted">${tr("week_no_income", lang)}</p>`}
+      </div>
+
+      <div class="ios-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("week_goals_title", lang)}</h3>
+          <span class="card-sub-pill nazanin-num">${money(stats.goalTotal, lang)}</span>
+        </div>
+        ${
+          goalRows
+            ? `<div class="week-goal-list">${goalRows}</div>`
+            : `<p class="week-muted">${tr("week_goals_none", lang)}<br />${tr("week_goals_none_hint", lang)}</p>`
+        }
+      </div>
+
+      <div class="card-header week-section-head">
+        <h3 class="card-title">${tr("week_tx_title", lang)}</h3>
+        <span class="card-sub-pill nazanin-num">${formatNumber(stats.count, lang)}</span>
+      </div>
+      ${txGroups}`
+      }
+
+      ${
+        prevInsight
+          ? `<div class="ios-card week-prev-card">
+              <div class="card-header"><h3 class="card-title">${tr("week_prev_title", lang)}</h3><span class="week-verdict week-verdict-${prevInsight.tone}">${escapeHtml(prevInsight.verdict)}</span></div>
+              <div class="week-kpi-grid">
+                <div class="week-kpi"><span>${tr("kpi_income", lang)}</span><strong class="nazanin-num" style="color:var(--income)">${money(prev.income, lang)}</strong></div>
+                <div class="week-kpi"><span>${tr("kpi_expense", lang)}</span><strong class="nazanin-num" style="color:var(--expense)">${money(prev.expense, lang)}</strong></div>
+                <div class="week-kpi"><span>${tr("week_net", lang)}</span><strong class="nazanin-num">${money(prev.net, lang)}</strong></div>
+              </div>
+              <p class="week-prev-body">${prevInsight.body}</p>
+            </div>`
+          : `<div class="ios-card week-prev-card"><div class="card-header"><h3 class="card-title">${tr("week_prev_title", lang)}</h3></div><p class="week-muted">${tr("week_prev_empty", lang)}</p></div>`
+      }
+
+      <div class="ios-card week-review-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("week_review_title", lang)}</h3>
+          <span class="week-review-hint">${tr("week_review_sub", lang)}</span>
+        </div>
+        ${reviewHtml}
+      </div>
+
+      <div class="ios-card week-rec-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("week_rec_title", lang)}</h3>
+          <span class="week-review-hint">${tr("week_rec_sub", lang)}</span>
+        </div>
+        <ul class="week-rec-list">
+          ${recommendations.map((item) => `<li>${item}</li>`).join("")}
+        </ul>
+      </div>
+    `;
+
+    bindGoTabs(container);
+    bindTxItemButtons(container, lang);
+
+    container.querySelectorAll("[data-week-nav]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const step = Number(btn.getAttribute("data-week-nav")) || 0;
+        weekOffset = Math.min(0, weekOffset + step);
+        renderWeeklyOverview(container);
+        container.scrollTop = 0;
+      });
+    });
+    const btnWeekAddTx = document.getElementById("btnWeekAddTx");
+    if (btnWeekAddTx) btnWeekAddTx.addEventListener("click", () => openTransactionModal("expense"));
+  }
+
+  function openWeeklyOverview() {
+    weekOffset = 0;
+    try {
+      const previous = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
+      window.history.pushState({ ...previous, accountingAssistantApp: true, tab: "week", parent: "dashboard" }, "", window.location.href);
+    } catch (_) {}
+    switchTab("week", { keepHistory: true });
   }
 
   // --- CMS (Categories & Custom Data Manager) View ---
@@ -3034,7 +3553,7 @@
 
       <section class="ios-card settings-card" aria-label="${tr("settings_group_about", lang)}">
         <div class="section-label">${tr("settings_group_about", lang)}</div>
-        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.19</strong><ul><li>${lang === "fa" ? "در فرم تراکنش، اگر عنوان خالی بماند «بی نام» و اگر مبلغ خالی بماند «۰» ثبت می‌شود؛ دیگر پیام خطا جلوی ذخیره را نمی‌گیرد." : "Leaving the title blank now saves the transaction as \u201cUntitled\u201d, and leaving the amount blank saves 0 \u2014 the form no longer blocks the save with an error."}</li><li>${lang === "fa" ? "تشخیص تکراری: اگر تراکنشی با همان عنوان و همان مبلغ قبلاً ثبت شده باشد، پیش از ذخیره یک هشدار نشان داده می‌شود و فقط با تأیید «باز هم ثبت کن» تراکنش دوم ساخته می‌شود. عنوان‌ها با اغماض (فاصله، ا/آ، ی/ي، ک/ك و رقم فارسی) مقایسه می‌شوند." : "Duplicate detection: if a transaction with the same title and the same amount already exists, a warning appears before saving and the second one is only created after \u201cSave anyway\u201d. Titles are compared leniently (spacing, ا/آ, ی/ي, ک/ك and Persian digits)."}</li></ul></div><div class="patch-version"><strong>v1.18</strong><ul><li>${lang === "fa" ? "در پنجره ثبت از پیامک یک دکمه دوم اضافه شد: «ثبت و ویرایش جزئیات». با آن فقط همان چیزی که پیامک دارد (نوع، مبلغ، حساب و تاریخ) ثبت می‌شود و فرم ویرایش همان تراکنش باز می‌شود تا عنوان و بقیه را خودت پر کنی." : "The SMS sheet has a second button, \u201cSave & edit details\u201d: it stores only what the message actually contains (type, amount, account, date) and opens that transaction\u2019s edit form so you can fill in the title and the rest."}</li><li>${lang === "fa" ? "در این مسیر هیچ فیلدی خودکار پر نمی‌شود: عنوان، دسته‌بندی، اولویت، طرف حساب، برچسب‌ها و یادداشت خالی می‌مانند و در فهرست دسته‌بندی/اولویت گزینه «— بدون دسته‌بندی —» و «— تعیین‌نشده —» انتخاب‌شده است؛ اگر همان‌طور ذخیره کنی، خالی می‌مانند." : "Nothing is auto-filled on that path: title, category, priority, merchant, tags and notes stay blank, and the dropdowns start on \u201c\u2014 No category \u2014\u201d / \u201c\u2014 Not set \u2014\u201d; saving them untouched keeps them empty."}</li><li>${lang === "fa" ? "تراکنش‌های بدون دسته‌بندی یا اولویت در گزارش‌ها و نمودار زیر «بدون دسته‌بندی» و «تعیین‌نشده» شمرده می‌شوند، نه زیر یک دسته‌بندی حدسی." : "Transactions without a category or priority are grouped under \u201cUncategorized\u201d and \u201cNot set\u201d in reports and the chart instead of being counted under a guessed category."}</li></ul></div><div class="patch-version"><strong>v1.17</strong><ul><li>${lang === "fa" ? "ثبت از پیامک حالا چند قالب بانکی را می‌شناسد: «بلو» (نام حساب در جمله و تاریخ کامل شمسی)، پیامک‌های فقط-شماره-حساب (حساب/برداشت/مانده) و «بانک ملی ایران» (مبلغ با علامت منفی و تاریخ ماه‌روز با ساعت). الگوی قبلی هم به‌عنوان قالب عمومی می‌ماند." : "SMS import now understands several bank shapes: Bloom (holder name in the sentence, full Jalali date), account-number-only messages (account / withdrawal / balance) and Bank Melli (amount with a trailing minus, month+day date with the time). The old five-line shape stays as the generic template."}</li><li>${lang === "fa" ? "پنجره ثبت از پیامک بخش «قالب‌های پشتیبانی‌شده» را نشان می‌دهد و پیش‌نمایش قبل از ثبت، بانک، نام حساب، شماره حساب، مانده و تاریخ/ساعت را می‌نویسد تا مطمئن شوی قالب درست تشخیص داده شده." : "The import sheet lists the supported formats and its preview shows the bank, account name, account number, balance and date/time before saving, so you can see the right template was picked."}</li><li>${lang === "fa" ? "حساب تراکنش از روی شماره حساب، نام صاحب حساب یا نام بانک پیدا یا ساخته می‌شود و اطلاعاتی که کارت از قبل دارد (شماره کارت، شبا، موجودی) دست‌نخورده می‌ماند؛ در قالب‌هایی که نام بانک ندارند، نام بانک خالی می‌ماند." : "The account is matched by account number, holder name or bank name (or created), and details the card already has are kept; formats without a bank name leave the bank blank."}</li></ul></div><div class="patch-version"><strong>v1.16</strong><ul><li>${lang === "fa" ? "کارت نمودار دایره‌ای صفحه اصلی حالا باز می‌شود: با زدن آن صفحه «جزئیات دسته‌بندی‌ها» باز می‌شود که نمودار بزرگ، سهم هر دسته، مبلغ، تعداد تراکنش و میانگین همان دسته را نشان می‌دهد." : "The home donut chart now opens a Category breakdown page: a larger ring plus each category\u2019s share, amount, transaction count and average."}</li><li>${lang === "fa" ? "در آن صفحه بین «هزینه‌ها» و «درآمدها» جابه‌جا می‌شوی، جزئیات کلی (بازه تاریخ، میانگین ماهانه، فعال‌ترین حساب، بیشترین طرف حساب، بزرگ‌ترین تراکنش، پرتراکنش‌ترین دسته و تفکیک ضروری/غیرضروری) را می‌بینی و با دکمه هر دسته، فهرست تراکنش‌های همان دسته را باز می‌کنی." : "Switch between expenses and income there, see the general numbers (date range, monthly average, most active account, top merchant, largest transaction, busiest category, essential vs optional split), and jump from any category row to its filtered transaction list."}</li></ul></div><div class="patch-version"><strong>v1.15</strong><ul><li>${lang === "fa" ? "پیش‌فرض‌های تراکنش خرد حالا در صفحه «مدیریت داده‌ها» هم هستند: تب «پیش‌فرض‌های خرد» فهرست آن‌ها را نشان می‌دهد و با یک دکمه می‌سازی یا ویرایششان می‌کنی؛ فقط نام و مبلغ لازم است." : "Micro-transaction presets now live in Categories & Custom Data too: a \u201cMicro presets\u201d tab lists them, and one button creates or edits them (only a name and an amount are required)."}</li><li>${lang === "fa" ? "دکمه «مدیریت» کادر پیش‌فرض‌ها به «ویرایش» تبدیل شد: در این حالت با زدن هر پیش‌فرض، همان در فرم ویرایش باز می‌شود (نه اینکه مبلغ را پر کند) و می‌توانی مبلغ و فیلدهایش را عوض کنی یا حذفش کنی." : "The preset box\u2019s Manage button is now Edit: while it is on, tapping a preset opens it for editing instead of filling the form, so you can change or delete it."}</li><li>${lang === "fa" ? "برچسب‌ها دیگر تکراری ساخته نمی‌شوند: هنگام تایپ، املای نزدیک (آ/ا، ی/ي، ک/ك، نیم‌فاصله و فاصله) با برچسب‌های ذخیره‌شده مقایسه می‌شود و همان برچسب قبلی استفاده می‌شود؛ دکمه «افزودن برچسب» هم حذف شد." : "Tags no longer duplicate themselves: typed words are matched against saved labels ignoring آ/ا, ی/ي, ک/ك, ZWNJ and spacing, so the existing label is reused \u2014 and the manual \u201cadd tag\u201d button is gone."}</li></ul></div><div class="patch-version"><strong>v1.14</strong><ul><li>${lang === "fa" ? "پنجره ساخت مورد تازه حالا فیلدهای همان مدل را نشان می‌دهد: حساب علاوه بر نام، بانک، صاحب حساب، شماره کارت، شبا، شماره حساب و موجودی را هم می‌پرسد و ورودی‌ها را بررسی می‌کند." : "The create window now shows the fields of the model it creates: an account also asks for bank, holder, card number, Sheba, account number and balance, and validates them before saving."}</li><li>${lang === "fa" ? "در صفحه مدیریت داده‌ها به‌جای فرم همیشه‌باز، یک دکمه «مورد تازه» بالای فهرست موارد ساخته‌شده است و همان پنجره کامل را باز می‌کند؛ ویرایش هم از همان پنجره انجام می‌شود." : "The Categories & Custom Data page now keeps one \u201cNew item\u201d button above the list of saved items instead of a permanently open form, and edit re-opens the same full window."}</li><li>${lang === "fa" ? "بخش قفل، Face ID و کد بازیابی از پایین تنظیمات جدا شد و صفحه اختصاصی «تنظیمات ← امنیت» را دارد؛ همچنین «مدیریت داده‌ها» به گروه داده و تنظیمات صفحه «بیشتر» منتقل شد." : "The lock, Face ID and recovery code moved off the bottom of Settings onto their own Settings \u2192 Security page, and Categories & Custom Data now sits in the Data & settings group of More."}</li></ul></div><div class="patch-version"><strong>v1.13</strong><ul><li>${lang === "fa" ? "ویرایش یک تراکنش دیگر تاریخش را به امروز تغییر نمی‌دهد؛ تاریخ قبلی حفظ می‌شود." : "Editing a transaction no longer moves it to today \u2014 its own date is kept."}</li><li>${lang === "fa" ? "در فهرست دسته‌بندی و حساب، آخرین گزینه «افزودن جدید» است و پنجره‌ای برای ساختن همان‌جا باز می‌کند؛ فهرست خالی هم پیام «چیزی نیست» می‌دهد." : "The category and account lists end with an \u201cadd new\u201d row that opens a create window; empty lists say so instead of showing nothing."}</li><li>${lang === "fa" ? "برچسب‌هایی که در فرم می‌نویسی خودکار ذخیره می‌شوند و دفعه بعد به‌صورت چیپ می‌بینی؛ دکمه «افزودن برچسب» هم پنجره خودش را دارد." : "Tags typed in the form are saved automatically and show up as chips next time; the \u201cadd tag\u201d chip has its own window."}</li></ul></div><div class="patch-version"><strong>v1.12</strong><ul><li>${lang === "fa" ? "رفع آفست لمس روی گوشی: حالا هر جا را که می‌زنی همان‌جا کار می‌کند (بدون نیاز به چند میلی‌متر پایین‌تر). پیش‌فرض‌های خرد هم فشرده‌تر شدند و می‌توانند همه فیلدهای تراکنش را نگه دارند؛ فقط عنوان و مبلغ لازم است." : "Fixed the on-phone touch offset - taps now register exactly where you press. Micro presets are more compact and can store every transaction field; only title and amount are required."}</li></ul></div><div class="patch-version"><strong>v1.11</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، نوع «خرد» حالا پیش‌فرض‌های خودش را دارد: یک‌بار نام و مبلغ را بساز (مثلاً قهوه ۲۵٬۰۰۰) و بعد با یک ضربه مبلغ و عنوان را پر کن. پیش‌فرض‌ها فقط برای تراکنش خرد نمایش داده می‌شوند و از همان بخش قابل حذف‌اند." : "The micro transaction form now has its own presets: save a name and amount once (e.g. Coffee 25,000) and fill both with a single tap. They only appear for micro transactions and can be removed from the same panel."}</li></ul></div><div class="patch-version"><strong>v1.10</strong><ul><li>${lang === "fa" ? "کد بازیابی فقط همان یک بار تو را وارد برنامه می‌کند و چیزی را پاک نمی‌کند: رمز عبور، Face ID و خود کد بازیابی سر جایشان می‌مانند. اگر کد استفاده شود، تنظیمات → امنیت یادآوری می‌کند که کد تازه‌ای بسازی." : "A recovery code now only signs you in that once \u2014 it no longer clears anything, so the passcode, biometrics and the code itself all stay. When a code has been used, Settings \u2192 Security reminds you to create a fresh one."}</li></ul></div><div class="patch-version"><strong>v1.9</strong><ul><li>${lang === "fa" ? "پنجره «بازیابی دسترسی» حالا یک پنجره مستقل با فهرست روش‌هاست (کد بازیابی، پاک‌کردن داده‌ها) و روش‌های تازه را می‌توان به همین فهرست اضافه کرد. غیرفعال‌کردن قفل برنامه هم پیش از انجام، رمز عبور فعلی را می‌خواهد." : "Recovery now opens its own window listing the available methods (recovery code, erase data), so more can be added to the same list. Turning the app lock off now asks for the current passcode first."}</li></ul></div><div class="patch-version"><strong>v1.8</strong><ul><li>${lang === "fa" ? "کد بازیابی: از تنظیمات → امنیت یک کد بازیابی بساز؛ اگر رمز عبور را فراموش کردی، از صفحه قفل با «رمز عبورم را فراموش کرده‌ام» می‌توانی با همان کد وارد شوی یا در آخرین حالت همه داده‌ها را پاک کنی." : "Recovery code: create one in Settings → Security. If you forget your passcode, the lock screen\u2019s \u201cI forgot my passcode\u201d flow lets you get back in with it \u2014 or, as a last resort, erase the data."}</li></ul></div><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به پایین صفحه چسبیدند و هنگام اسکرول همیشه در دسترس می‌مانند و در پایان فرم سر جای خودشان می‌ایستند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form keeps Save and Cancel pinned to the bottom while you scroll; they settle into place at the end of the form, and fields are roomier so everything stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
+        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.20</strong><ul><li>${lang === "fa" ? "از صفحه اصلی، دکمه «مرور هفته» یک صفحه کامل باز می‌کند: همه تراکنش‌های همان هفته گروه‌بندی‌شده، پولی که به اهداف رفته، نمودار درآمد و هزینه روزبه‌روز، حلقه دسته‌بندی هزینه‌ها و منبع درآمد. با «هفته قبل» می‌توانی هفته‌های گذشته را هم مرور کنی." : "A \u201cWeekly review\u201d button on Home opens a full page: every transaction of that week grouped by day, the money moved into goals, a day-by-day income vs. expense chart, and rings for spending categories and income sources. \u201cPrevious week\u201d walks back through older weeks."}</li><li>${lang === "fa" ? "انتهای صفحه یک مرور قدم‌به‌قدم (با همان ظاهر راهنمای اولیه) دارد و بعدش پیشنهادهایی برای هفته بعد؛ این پیشنهادها فقط از روی همین اعداد ساخته می‌شوند (بدون هوش مصنوعی): سقف هزینه، محدود کردن بزرگ‌ترین دسته، واریز به اهداف و صرفه‌جویی روی تراکنش‌های خرد." : "The page ends with a step-by-step review in the same style as the first-run walkthrough, then a plan for next week. The plan is pure arithmetic, no AI: a spending cap, a cap on your biggest category, a goal deposit and savings on micro transactions."}</li><li>${lang === "fa" ? "بخش «نگاهی به هفته قبل» دو هفته را مقایسه می‌کند و با یک برچسب ارزیابی (خوب / قابل قبول / نیازمند توجه) می‌گوید خرجت بهتر شده یا نه." : "A \u201cA look at last week\u201d card compares the two weeks and gives a verdict badge (good / fair / needs attention) on whether your spending improved."}</li></ul></div><div class="patch-version"><strong>v1.19</strong><ul><li>${lang === "fa" ? "در فرم تراکنش، اگر عنوان خالی بماند «بی نام» و اگر مبلغ خالی بماند «۰» ثبت می‌شود؛ دیگر پیام خطا جلوی ذخیره را نمی‌گیرد." : "Leaving the title blank now saves the transaction as \u201cUntitled\u201d, and leaving the amount blank saves 0 \u2014 the form no longer blocks the save with an error."}</li><li>${lang === "fa" ? "تشخیص تکراری: اگر تراکنشی با همان عنوان و همان مبلغ قبلاً ثبت شده باشد، پیش از ذخیره یک هشدار نشان داده می‌شود و فقط با تأیید «باز هم ثبت کن» تراکنش دوم ساخته می‌شود. عنوان‌ها با اغماض (فاصله، ا/آ، ی/ي، ک/ك و رقم فارسی) مقایسه می‌شوند." : "Duplicate detection: if a transaction with the same title and the same amount already exists, a warning appears before saving and the second one is only created after \u201cSave anyway\u201d. Titles are compared leniently (spacing, ا/آ, ی/ي, ک/ك and Persian digits)."}</li></ul></div><div class="patch-version"><strong>v1.18</strong><ul><li>${lang === "fa" ? "در پنجره ثبت از پیامک یک دکمه دوم اضافه شد: «ثبت و ویرایش جزئیات». با آن فقط همان چیزی که پیامک دارد (نوع، مبلغ، حساب و تاریخ) ثبت می‌شود و فرم ویرایش همان تراکنش باز می‌شود تا عنوان و بقیه را خودت پر کنی." : "The SMS sheet has a second button, \u201cSave & edit details\u201d: it stores only what the message actually contains (type, amount, account, date) and opens that transaction\u2019s edit form so you can fill in the title and the rest."}</li><li>${lang === "fa" ? "در این مسیر هیچ فیلدی خودکار پر نمی‌شود: عنوان، دسته‌بندی، اولویت، طرف حساب، برچسب‌ها و یادداشت خالی می‌مانند و در فهرست دسته‌بندی/اولویت گزینه «— بدون دسته‌بندی —» و «— تعیین‌نشده —» انتخاب‌شده است؛ اگر همان‌طور ذخیره کنی، خالی می‌مانند." : "Nothing is auto-filled on that path: title, category, priority, merchant, tags and notes stay blank, and the dropdowns start on \u201c\u2014 No category \u2014\u201d / \u201c\u2014 Not set \u2014\u201d; saving them untouched keeps them empty."}</li><li>${lang === "fa" ? "تراکنش‌های بدون دسته‌بندی یا اولویت در گزارش‌ها و نمودار زیر «بدون دسته‌بندی» و «تعیین‌نشده» شمرده می‌شوند، نه زیر یک دسته‌بندی حدسی." : "Transactions without a category or priority are grouped under \u201cUncategorized\u201d and \u201cNot set\u201d in reports and the chart instead of being counted under a guessed category."}</li></ul></div><div class="patch-version"><strong>v1.17</strong><ul><li>${lang === "fa" ? "ثبت از پیامک حالا چند قالب بانکی را می‌شناسد: «بلو» (نام حساب در جمله و تاریخ کامل شمسی)، پیامک‌های فقط-شماره-حساب (حساب/برداشت/مانده) و «بانک ملی ایران» (مبلغ با علامت منفی و تاریخ ماه‌روز با ساعت). الگوی قبلی هم به‌عنوان قالب عمومی می‌ماند." : "SMS import now understands several bank shapes: Bloom (holder name in the sentence, full Jalali date), account-number-only messages (account / withdrawal / balance) and Bank Melli (amount with a trailing minus, month+day date with the time). The old five-line shape stays as the generic template."}</li><li>${lang === "fa" ? "پنجره ثبت از پیامک بخش «قالب‌های پشتیبانی‌شده» را نشان می‌دهد و پیش‌نمایش قبل از ثبت، بانک، نام حساب، شماره حساب، مانده و تاریخ/ساعت را می‌نویسد تا مطمئن شوی قالب درست تشخیص داده شده." : "The import sheet lists the supported formats and its preview shows the bank, account name, account number, balance and date/time before saving, so you can see the right template was picked."}</li><li>${lang === "fa" ? "حساب تراکنش از روی شماره حساب، نام صاحب حساب یا نام بانک پیدا یا ساخته می‌شود و اطلاعاتی که کارت از قبل دارد (شماره کارت، شبا، موجودی) دست‌نخورده می‌ماند؛ در قالب‌هایی که نام بانک ندارند، نام بانک خالی می‌ماند." : "The account is matched by account number, holder name or bank name (or created), and details the card already has are kept; formats without a bank name leave the bank blank."}</li></ul></div><div class="patch-version"><strong>v1.16</strong><ul><li>${lang === "fa" ? "کارت نمودار دایره‌ای صفحه اصلی حالا باز می‌شود: با زدن آن صفحه «جزئیات دسته‌بندی‌ها» باز می‌شود که نمودار بزرگ، سهم هر دسته، مبلغ، تعداد تراکنش و میانگین همان دسته را نشان می‌دهد." : "The home donut chart now opens a Category breakdown page: a larger ring plus each category\u2019s share, amount, transaction count and average."}</li><li>${lang === "fa" ? "در آن صفحه بین «هزینه‌ها» و «درآمدها» جابه‌جا می‌شوی، جزئیات کلی (بازه تاریخ، میانگین ماهانه، فعال‌ترین حساب، بیشترین طرف حساب، بزرگ‌ترین تراکنش، پرتراکنش‌ترین دسته و تفکیک ضروری/غیرضروری) را می‌بینی و با دکمه هر دسته، فهرست تراکنش‌های همان دسته را باز می‌کنی." : "Switch between expenses and income there, see the general numbers (date range, monthly average, most active account, top merchant, largest transaction, busiest category, essential vs optional split), and jump from any category row to its filtered transaction list."}</li></ul></div><div class="patch-version"><strong>v1.15</strong><ul><li>${lang === "fa" ? "پیش‌فرض‌های تراکنش خرد حالا در صفحه «مدیریت داده‌ها» هم هستند: تب «پیش‌فرض‌های خرد» فهرست آن‌ها را نشان می‌دهد و با یک دکمه می‌سازی یا ویرایششان می‌کنی؛ فقط نام و مبلغ لازم است." : "Micro-transaction presets now live in Categories & Custom Data too: a \u201cMicro presets\u201d tab lists them, and one button creates or edits them (only a name and an amount are required)."}</li><li>${lang === "fa" ? "دکمه «مدیریت» کادر پیش‌فرض‌ها به «ویرایش» تبدیل شد: در این حالت با زدن هر پیش‌فرض، همان در فرم ویرایش باز می‌شود (نه اینکه مبلغ را پر کند) و می‌توانی مبلغ و فیلدهایش را عوض کنی یا حذفش کنی." : "The preset box\u2019s Manage button is now Edit: while it is on, tapping a preset opens it for editing instead of filling the form, so you can change or delete it."}</li><li>${lang === "fa" ? "برچسب‌ها دیگر تکراری ساخته نمی‌شوند: هنگام تایپ، املای نزدیک (آ/ا، ی/ي، ک/ك، نیم‌فاصله و فاصله) با برچسب‌های ذخیره‌شده مقایسه می‌شود و همان برچسب قبلی استفاده می‌شود؛ دکمه «افزودن برچسب» هم حذف شد." : "Tags no longer duplicate themselves: typed words are matched against saved labels ignoring آ/ا, ی/ي, ک/ك, ZWNJ and spacing, so the existing label is reused \u2014 and the manual \u201cadd tag\u201d button is gone."}</li></ul></div><div class="patch-version"><strong>v1.14</strong><ul><li>${lang === "fa" ? "پنجره ساخت مورد تازه حالا فیلدهای همان مدل را نشان می‌دهد: حساب علاوه بر نام، بانک، صاحب حساب، شماره کارت، شبا، شماره حساب و موجودی را هم می‌پرسد و ورودی‌ها را بررسی می‌کند." : "The create window now shows the fields of the model it creates: an account also asks for bank, holder, card number, Sheba, account number and balance, and validates them before saving."}</li><li>${lang === "fa" ? "در صفحه مدیریت داده‌ها به‌جای فرم همیشه‌باز، یک دکمه «مورد تازه» بالای فهرست موارد ساخته‌شده است و همان پنجره کامل را باز می‌کند؛ ویرایش هم از همان پنجره انجام می‌شود." : "The Categories & Custom Data page now keeps one \u201cNew item\u201d button above the list of saved items instead of a permanently open form, and edit re-opens the same full window."}</li><li>${lang === "fa" ? "بخش قفل، Face ID و کد بازیابی از پایین تنظیمات جدا شد و صفحه اختصاصی «تنظیمات ← امنیت» را دارد؛ همچنین «مدیریت داده‌ها» به گروه داده و تنظیمات صفحه «بیشتر» منتقل شد." : "The lock, Face ID and recovery code moved off the bottom of Settings onto their own Settings \u2192 Security page, and Categories & Custom Data now sits in the Data & settings group of More."}</li></ul></div><div class="patch-version"><strong>v1.13</strong><ul><li>${lang === "fa" ? "ویرایش یک تراکنش دیگر تاریخش را به امروز تغییر نمی‌دهد؛ تاریخ قبلی حفظ می‌شود." : "Editing a transaction no longer moves it to today \u2014 its own date is kept."}</li><li>${lang === "fa" ? "در فهرست دسته‌بندی و حساب، آخرین گزینه «افزودن جدید» است و پنجره‌ای برای ساختن همان‌جا باز می‌کند؛ فهرست خالی هم پیام «چیزی نیست» می‌دهد." : "The category and account lists end with an \u201cadd new\u201d row that opens a create window; empty lists say so instead of showing nothing."}</li><li>${lang === "fa" ? "برچسب‌هایی که در فرم می‌نویسی خودکار ذخیره می‌شوند و دفعه بعد به‌صورت چیپ می‌بینی؛ دکمه «افزودن برچسب» هم پنجره خودش را دارد." : "Tags typed in the form are saved automatically and show up as chips next time; the \u201cadd tag\u201d chip has its own window."}</li></ul></div><div class="patch-version"><strong>v1.12</strong><ul><li>${lang === "fa" ? "رفع آفست لمس روی گوشی: حالا هر جا را که می‌زنی همان‌جا کار می‌کند (بدون نیاز به چند میلی‌متر پایین‌تر). پیش‌فرض‌های خرد هم فشرده‌تر شدند و می‌توانند همه فیلدهای تراکنش را نگه دارند؛ فقط عنوان و مبلغ لازم است." : "Fixed the on-phone touch offset - taps now register exactly where you press. Micro presets are more compact and can store every transaction field; only title and amount are required."}</li></ul></div><div class="patch-version"><strong>v1.11</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، نوع «خرد» حالا پیش‌فرض‌های خودش را دارد: یک‌بار نام و مبلغ را بساز (مثلاً قهوه ۲۵٬۰۰۰) و بعد با یک ضربه مبلغ و عنوان را پر کن. پیش‌فرض‌ها فقط برای تراکنش خرد نمایش داده می‌شوند و از همان بخش قابل حذف‌اند." : "The micro transaction form now has its own presets: save a name and amount once (e.g. Coffee 25,000) and fill both with a single tap. They only appear for micro transactions and can be removed from the same panel."}</li></ul></div><div class="patch-version"><strong>v1.10</strong><ul><li>${lang === "fa" ? "کد بازیابی فقط همان یک بار تو را وارد برنامه می‌کند و چیزی را پاک نمی‌کند: رمز عبور، Face ID و خود کد بازیابی سر جایشان می‌مانند. اگر کد استفاده شود، تنظیمات → امنیت یادآوری می‌کند که کد تازه‌ای بسازی." : "A recovery code now only signs you in that once \u2014 it no longer clears anything, so the passcode, biometrics and the code itself all stay. When a code has been used, Settings \u2192 Security reminds you to create a fresh one."}</li></ul></div><div class="patch-version"><strong>v1.9</strong><ul><li>${lang === "fa" ? "پنجره «بازیابی دسترسی» حالا یک پنجره مستقل با فهرست روش‌هاست (کد بازیابی، پاک‌کردن داده‌ها) و روش‌های تازه را می‌توان به همین فهرست اضافه کرد. غیرفعال‌کردن قفل برنامه هم پیش از انجام، رمز عبور فعلی را می‌خواهد." : "Recovery now opens its own window listing the available methods (recovery code, erase data), so more can be added to the same list. Turning the app lock off now asks for the current passcode first."}</li></ul></div><div class="patch-version"><strong>v1.8</strong><ul><li>${lang === "fa" ? "کد بازیابی: از تنظیمات → امنیت یک کد بازیابی بساز؛ اگر رمز عبور را فراموش کردی، از صفحه قفل با «رمز عبورم را فراموش کرده‌ام» می‌توانی با همان کد وارد شوی یا در آخرین حالت همه داده‌ها را پاک کنی." : "Recovery code: create one in Settings → Security. If you forget your passcode, the lock screen\u2019s \u201cI forgot my passcode\u201d flow lets you get back in with it \u2014 or, as a last resort, erase the data."}</li></ul></div><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به پایین صفحه چسبیدند و هنگام اسکرول همیشه در دسترس می‌مانند و در پایان فرم سر جای خودشان می‌ایستند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form keeps Save and Cancel pinned to the bottom while you scroll; they settle into place at the end of the form, and fields are roomier so everything stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
       </section>
     `;
 
