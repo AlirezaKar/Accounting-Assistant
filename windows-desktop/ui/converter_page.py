@@ -5,6 +5,7 @@ from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
 from core.i18n import tr
 from core.jalali import format_toman, to_english_digits, toman_to_words
 from core.live_rates import fetch_live_market_rates
+from ui.form_helpers import enable_clear_buttons
 
 
 class _RateSignals(QObject):
@@ -66,6 +67,7 @@ class ConverterPage(QWidget):
         layout.addWidget(self.lbl_fx_result_words)
         root.addWidget(card)
         root.addStretch()
+        enable_clear_buttons(self)
 
     def load_currencies(self, currencies, lang, theme, api_rates=None):
         self.lang = lang

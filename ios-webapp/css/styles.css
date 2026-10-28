@@ -1653,6 +1653,88 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
+/* Clear (×) button ------------------------------------------------------------------
+   A small round × sits inside every text field and empties just that field.
+   Positioning uses logical inline properties, so in a Persian (RTL) layout it
+   appears on the left of the box and in English (LTR) on the right — always at
+   the end of the line the user is typing. Fields that are themselves `dir="ltr"`
+   inside the RTL layout (card numbers, IBAN, colour codes…) get an LTR wrapper,
+   so their × lands on the right where those values end. */
+.clearable-field {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  /* A zero flex basis so a field in a flex row (search boxes, date + Today)
+     takes the free space instead of pushing its neighbours out. */
+  flex: 1 1 0;
+}
+
+.clearable-field > .ios-input,
+.clearable-field > .ios-textarea {
+  padding-inline-end: calc(var(--space-4) + 22px);
+}
+
+.field-clear-btn {
+  position: absolute;
+  inset-inline-end: var(--space-2);
+  top: 50%;
+  transform: translateY(-50%) scale(0.8);
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  cursor: pointer;
+  z-index: 2;
+  transition: opacity var(--motion-fast), transform var(--motion-fast), color var(--motion-fast);
+}
+
+.field-clear-btn svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+}
+
+/* An empty box has nothing to clear, so the × only shows up once it holds text. */
+.clearable-field.is-filled > .field-clear-btn {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(-50%) scale(1);
+}
+
+.clearable-field.is-filled > .field-clear-btn:active {
+  color: var(--text-primary);
+  transform: translateY(-50%) scale(0.88);
+}
+
+/* Multi-line boxes keep the × in the top corner instead of the middle. */
+.clearable-field.is-multiline > .field-clear-btn {
+  top: 14px;
+  transform: scale(0.8);
+}
+
+.clearable-field.is-multiline.is-filled > .field-clear-btn {
+  transform: scale(1);
+}
+
+.clearable-field.is-multiline.is-filled > .field-clear-btn:active {
+  transform: scale(0.88);
+}
+
 .filter-pills {
   display: flex;
   gap: var(--space-2);
@@ -5206,4 +5288,16 @@ body.tutorial-open {
     width: min(180px, 60vw);
     margin: 0 auto;
   }
+}
+
+/* Fields that set their own padding keep the clear (×) button clear of the text.
+   Declared last so these win over the component padding above. */
+.amount-entry .clearable-field > .ios-input {
+  padding-inline: calc(var(--space-2) + 28px);
+}
+
+.micro-preset-row .clearable-field > .ios-input,
+.micro-preset-field .clearable-field > .ios-input,
+.Search .clearable-field > .ios-input {
+  padding-inline-end: calc(var(--space-2) + 22px);
 }

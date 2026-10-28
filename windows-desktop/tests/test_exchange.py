@@ -37,24 +37,55 @@ class TestExchangeRates(unittest.TestCase):
 
 
 class TestAmountShortcuts(unittest.TestCase):
-    def test_shortcuts_add_from_zero_and_existing_amount(self):
+    """Every Toman form shares one amount widget with the same shortcuts."""
+
+    UI = Path(__file__).resolve().parent.parent / "ui"
+
+    def _method(self, class_name: str, method: str):
         import ast
+        tree = ast.parse((self.UI / "form_helpers.py").read_text())
+        cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == class_name)
+        node = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == method)
+        namespace = {}
+        exec(compile(ast.Module(body=[node], type_ignores=[]), "form_helpers.py", "exec"), namespace)
+        return namespace[method]
+
+    def test_the_three_amount_forms_use_the_shared_widget(self):
+        transaction = (self.UI / "transaction_dialog.py").read_text()
+        analytics = (self.UI / "analytics_page.py").read_text()
+        self.assertIn("AmountEntry(", transaction)
+        # Goal + goal entry.
+        self.assertEqual(analytics.count("AmountEntry("), 2)
+        # The old one-off "+ million" helpers are gone.
+        self.assertNotIn("_add_million", analytics)
+
+    def test_shortcuts_add_from_zero_and_existing_amount(self):
         from types import SimpleNamespace
-        root = Path(__file__).resolve().parent.parent / 'ui'
-        cases = [
-            ('transaction_dialog.py', '_add_amount', '_parse_raw_amount', 'amount_input', (1000,), 1000),
-            ('analytics_page.py', '_add_million', '_parse_amt', 'target_input', (), 1000000),
-            ('analytics_page.py', '_add_million', '_parse_amt', 'amount_input', (), 1000000),
-        ]
-        for file, method, parser, field, args, amount in cases:
-            tree = ast.parse((root / file).read_text())
-            methods = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == method]
-            node = next(node for node in methods if field in ast.unparse(node))
-            module = ast.Module(body=[node], type_ignores=[])
-            namespace = {}
-            exec(compile(module, file, 'exec'), namespace)
-            for initial in [0, 2500]:
-                result = []
-                obj = SimpleNamespace(**{parser: lambda: initial, field: SimpleNamespace(setText=result.append)})
-                namespace[method](obj, *args)
-                self.assertEqual(result, [f'{initial + amount:,}'])
+        add = self._method("AmountEntry", "add")
+        for initial in (0, 2500):
+            written = []
+            obj = SimpleNamespace(
+                amount=lambda initial=initial: initial,
+                set_amount=written.append,
+            )
+            add(obj, 1000)
+            self.assertEqual(written, [initial + 1000])
+
+    def test_zero_multipliers_scale_the_current_amount(self):
+        from types import SimpleNamespace
+        multiply = self._method("AmountEntry", "multiply")
+        for factor in (1000, 1000000):
+            written = []
+            obj = SimpleNamespace(
+                amount=lambda: 25,
+                set_amount=written.append,
+                input=SimpleNamespace(setFocus=lambda: None),
+            )
+            multiply(obj, factor)
+            self.assertEqual(written, [25 * factor])
+
+    def test_every_dialog_offers_a_one_tap_clear(self):
+        for file in ("transaction_dialog.py", "analytics_page.py", "bank_cards.py",
+                     "dashboard_page.py", "cms_page.py", "converter_page.py",
+                     "transactions_page.py", "main_window.py"):
+            self.assertIn("enable_clear_buttons", (self.UI / file).read_text(), file)

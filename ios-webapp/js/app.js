@@ -577,6 +577,245 @@
     }
   }
 
+  // --- One-tap clear (×) for every text field -------------------------------
+  // Each text field is wrapped in a `.clearable-field` span that hosts a small
+  // round × button. The button is positioned with logical (inline-start/end)
+  // properties, and the wrapper copies the field's own `dir`, so the × always
+  // sits at the end of the text: on the left in a Persian (RTL) field, on the
+  // right in an English (LTR) field, and on the right for values that are
+  // explicitly LTR (card number, IBAN, colour code) even inside the RTL layout.
+  const CLEARABLE_FIELDS = "input.ios-input, textarea.ios-textarea";
+  const CLEAR_SKIP_TYPES = ["password", "hidden", "checkbox", "radio", "file", "range", "color", "submit", "reset", "button", "image"];
+
+  function clearGlyph() {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><path d="M8.2 8.2l7.6 7.6M15.8 8.2l-7.6 7.6"/></svg>';
+  }
+
+  function installFieldClearButtons(root) {
+    const scope = root && root.querySelectorAll ? root : document;
+    const fields = Array.from(scope.querySelectorAll(CLEARABLE_FIELDS)).filter(
+      (field) => field && !field.closest(".clearable-field")
+    );
+    fields.forEach((field) => {
+      if (field.dataset.clearReady === "1") return;
+      if (field.hasAttribute("data-no-clear")) return;
+      if (field.disabled || field.readOnly) return;
+      const type = String(field.getAttribute("type") || "text").toLowerCase();
+      if (CLEAR_SKIP_TYPES.includes(type)) return;
+      const parent = field.parentNode;
+      if (!parent) return;
+
+      const isMultiline = field.tagName === "TEXTAREA";
+      const wrap = document.createElement("span");
+      wrap.className = `clearable-field${isMultiline ? " is-multiline" : ""}`;
+      // The × sits at the end of the text, so the wrapper follows the field's own
+      // writing direction: dir="ltr" (card numbers, IBAN, hex colours) puts it on
+      // the right even in the Persian RTL layout, everything else inherits.
+      let fieldDir = String(field.getAttribute("dir") || "").toLowerCase();
+      if (fieldDir !== "ltr" && fieldDir !== "rtl") {
+        try {
+          const computedDir = window.getComputedStyle(field).direction;
+          if (computedDir === "ltr" || computedDir === "rtl") fieldDir = computedDir;
+        } catch (_) {}
+      }
+      if (fieldDir === "ltr" || fieldDir === "rtl") wrap.setAttribute("dir", fieldDir);
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "field-clear-btn";
+      btn.tabIndex = -1;
+      btn.setAttribute("aria-label", tr("field_clear", getLang()));
+      btn.title = tr("field_clear", getLang());
+      btn.innerHTML = clearGlyph();
+
+      // Moving a field in the DOM blurs it, so remember the caret and put it
+      // back: a sheet that focuses a field on open must keep that focus.
+      const focused = document.activeElement === field;
+      const caretStart = focused ? field.selectionStart : null;
+      const caretEnd = focused ? field.selectionEnd : null;
+      parent.insertBefore(wrap, field);
+      wrap.appendChild(field);
+      wrap.appendChild(btn);
+      field.dataset.clearReady = "1";
+      if (focused) {
+        try { field.focus({ preventScroll: true }); } catch (_) { try { field.focus(); } catch (_) {} }
+        if (caretStart !== null && caretEnd !== null) {
+          try { field.setSelectionRange(caretStart, caretEnd); } catch (_) {}
+        }
+      }
+
+      const sync = () => {
+        const filled = String(field.value || "").length > 0;
+        wrap.classList.toggle("is-filled", filled);
+        btn.tabIndex = filled ? 0 : -1;
+      };
+      field.addEventListener("input", sync);
+      field.addEventListener("change", sync);
+
+      // Pressing the × must not take the caret (or the iOS keyboard) away from
+      // the field. The press itself is swallowed and clears the box, so it works
+      // even where a click would be suppressed; the click handler covers
+      // keyboard activation and browsers without pointer events. Whichever runs
+      // second finds an empty box and does nothing.
+      const clearField = () => {
+        if (field.value === "") return;
+        field.value = "";
+        // The same events a real edit fires, so the words preview, the draft and
+        // any validation clear along with the text.
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        field.dispatchEvent(new Event("change", { bubbles: true }));
+        sync();
+        try { field.focus({ preventScroll: true }); } catch (_) { try { field.focus(); } catch (_) {} }
+      };
+      btn.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        clearField();
+      });
+      btn.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        clearField();
+      });
+
+      sync();
+    });
+  }
+
+  // Panels and sheets are re-rendered as HTML strings, so new fields are picked
+  // up as they appear instead of every renderer having to remember to call this.
+  function watchFieldClearButtons() {
+    installFieldClearButtons(document);
+    if (typeof MutationObserver !== "function") return;
+    let queued = false;
+    const observer = new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      const run = () => {
+        queued = false;
+        installFieldClearButtons(document);
+      };
+      // A zero-delay timer coalesces every mutation of one render into a single
+      // scan, and is cancelled cleanly when the page is torn down.
+      setTimeout(run, 0);
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+
+  // --- Shared amount entry --------------------------------------------------
+  // Every form that asks for a Toman amount (transaction, goal, goal entry) is
+  // built from these pieces, so the additive shortcuts, the zero multipliers
+  // and the words preview stay exactly the same everywhere.
+  const AMOUNT_ADDERS = {
+    standard: [
+      { value: 1000, labelKey: "add_k" },
+      { value: 1000000, labelKey: "add_m" },
+      { value: 100000, text: "+100k" },
+      { value: 500000, text: "+500k" },
+      { value: 1000000, text: "+1M" }
+    ],
+    micro: [
+      { value: 5000, labelKey: "micro_add_5k" },
+      { value: 10000, labelKey: "micro_add_10k" },
+      { value: 20000, labelKey: "micro_add_20k" },
+      { value: 50000, labelKey: "micro_add_50k" }
+    ]
+  };
+
+  const AMOUNT_MULTIPLIERS = [
+    { factor: 1000, labelKey: "amount_x1000", hintKey: "amount_x1000_hint" },
+    { factor: 1000000, labelKey: "amount_x1000000", hintKey: "amount_x1000000_hint" }
+  ];
+
+  function amountEntryHtml(opts) {
+    const lang = opts.lang || getLang();
+    const adders = AMOUNT_ADDERS[opts.adders === "micro" ? "micro" : "standard"];
+    const numeric = Number(opts.value);
+    const hasValue = opts.value !== "" && opts.value !== null && opts.value !== undefined && !isNaN(numeric) && numeric > 0;
+    return `
+      <div class="form-group amount-field">
+        <div class="amount-entry">
+          <label class="form-label" for="${opts.id}">${tr(opts.labelKey || "lbl_amount", lang)}</label>
+          <input
+            type="text"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            autocomplete="off"
+            enterkeyhint="done"
+            aria-describedby="${opts.wordsId}"
+            class="ios-input nazanin-num"
+            id="${opts.id}"
+            placeholder="${tr("ph_amount", lang)}"
+            value="${hasValue ? numeric.toLocaleString("en-US") : ""}"
+          />
+          <div class="words-preview" id="${opts.wordsId}">${hasValue ? tomanToWords(numeric, lang) : ""}</div>
+        </div>
+        <div class="chip-row">
+          ${adders
+            .map(
+              (adder) =>
+                `<button type="button" class="chip-btn" data-amount-add="${opts.id}" data-amount-value="${adder.value}">${
+                  adder.labelKey ? tr(adder.labelKey, lang) : adder.text
+                }</button>`
+            )
+            .join("\n          ")}
+        </div>
+        <div class="chip-row chip-row-zeros" aria-label="${tr("amount_zeros_aria", lang)}">
+          ${AMOUNT_MULTIPLIERS.map(
+            (mul) =>
+              `<button type="button" class="chip-btn" data-amount-multiply="${opts.id}" data-amount-factor="${mul.factor}" title="${tr(mul.hintKey, lang)}">${tr(mul.labelKey, lang)}</button>`
+          ).join("\n          ")}
+        </div>
+      </div>`;
+  }
+
+  // Wires one amount box: typing reformats with thousand separators and updates
+  // the words, the additive chips add to whatever is already there, and the
+  // multiplier chips append three or six zeros.
+  function bindAmountEntry(sheet, opts) {
+    const lang = opts.lang || getLang();
+    const input = document.getElementById(opts.id);
+    if (!input) return null;
+    const wordsEl = opts.wordsId ? document.getElementById(opts.wordsId) : null;
+    const readAmount = () => {
+      const value = parseFloat(toEnglishDigits(input.value).replace(/,/g, "").trim());
+      return !isNaN(value) && value > 0 ? value : 0;
+    };
+    const paintWords = () => {
+      const value = readAmount();
+      if (wordsEl) wordsEl.textContent = value > 0 ? tomanToWords(value, lang) : "";
+    };
+    const applyAmount = (next, refocus) => {
+      const rounded = Math.max(0, Math.round(next));
+      input.value = rounded > 0 ? rounded.toLocaleString("en-US") : "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      paintWords();
+      if (refocus) {
+        try { input.focus(); } catch (_) {}
+      }
+    };
+
+    input.addEventListener("input", () => {
+      formatAmountTyping(input);
+      paintWords();
+    });
+
+    const scope = sheet && sheet.querySelectorAll ? sheet : document;
+    scope.querySelectorAll(`[data-amount-add="${opts.id}"]`).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        applyAmount(readAmount() + Number(btn.getAttribute("data-amount-value")), false);
+      });
+    });
+    scope.querySelectorAll(`[data-amount-multiply="${opts.id}"]`).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        applyAmount(readAmount() * Number(btn.getAttribute("data-amount-factor")), true);
+      });
+    });
+
+    paintWords();
+    return { input, wordsEl, readAmount, applyAmount, paintWords };
+  }
+
   // --- Bank SMS templates ---------------------------------------------------
   // Every bank phrases its messages differently, so parsing is a list of
   // templates. Each one recognises a shape and pulls the same handful of facts
@@ -4781,28 +5020,14 @@
         />
       </div>
 
-      <div class="form-group">
-        <label class="form-label">${tr("goal_lbl_target", lang)}</label>
-        <input
-          type="text"
-          inputmode="numeric"
-          pattern="[0-9]*"
-          autocomplete="off"
-          class="ios-input nazanin-num"
-          id="gTarget"
-          placeholder="${tr("ph_amount", lang)}"
-          value="${existing ? Number(existing.target_toman).toLocaleString("en-US") : ""}"
-        />
-        <div class="chip-row">
-          <button type="button" class="chip-btn" data-g-increment="1000">${tr("add_k", lang)}</button>
-          <button type="button" class="chip-btn" data-g-increment="1000000">${tr("add_m", lang)}</button>
-          <button type="button" class="chip-btn" data-g-set="10000000">+10M</button>
-          <button type="button" class="chip-btn" data-g-set="50000000">+50M</button>
-        </div>
-        <div class="words-preview" id="gTargetWords">
-          ${existing ? tomanToWords(existing.target_toman, lang) : ""}
-        </div>
-      </div>
+      ${amountEntryHtml({
+        id: "gTarget",
+        wordsId: "gTargetWords",
+        labelKey: "goal_lbl_target",
+        value: existing ? existing.target_toman : "",
+        adders: "standard",
+        lang
+      })}
 
       <div class="filter-selects-row form-group">
         <div>
@@ -4841,34 +5066,9 @@
       </div>
     `;
 
-    const targetEl = document.getElementById("gTarget");
-    const parseGoalAmt = () => {
-      const v = parseFloat(toEnglishDigits(targetEl.value).replace(/,/g, ""));
-      return !isNaN(v) && v > 0 ? v : 0;
-    };
-
-    targetEl.addEventListener("input", () => {
-      formatAmountTyping(targetEl);
-      const v = parseGoalAmt();
-      document.getElementById("gTargetWords").textContent = v > 0 ? tomanToWords(v, lang) : "";
-    });
-
-    sheet.querySelectorAll("[data-g-increment]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const factor = Number(btn.getAttribute("data-g-increment"));
-        const next = Math.round(parseGoalAmt() + factor);
-        targetEl.value = next.toLocaleString("en-US");
-        document.getElementById("gTargetWords").textContent = tomanToWords(next, lang);
-      });
-    });
-
-    sheet.querySelectorAll("[data-g-set]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const next = parseGoalAmt() + Number(btn.getAttribute("data-g-set"));
-        targetEl.value = next.toLocaleString("en-US");
-        document.getElementById("gTargetWords").textContent = tomanToWords(next, lang);
-      });
-    });
+    const targetField = bindAmountEntry(sheet, { id: "gTarget", wordsId: "gTargetWords", lang });
+    const targetEl = targetField ? targetField.input : document.getElementById("gTarget");
+    const parseGoalAmt = () => (targetField ? targetField.readAmount() : 0);
 
     document.getElementById("btnCloseModal").addEventListener("click", closeTransactionModal);
     document.getElementById("btnCancelGoal").addEventListener("click", closeTransactionModal);
@@ -4933,25 +5133,14 @@
         />
       </div>
 
-      <div class="form-group">
-        <label class="form-label">${tr("goal_entry_lbl_amount", lang)}</label>
-        <input
-          type="text"
-          inputmode="numeric"
-          pattern="[0-9]*"
-          autocomplete="off"
-          class="ios-input nazanin-num"
-          id="geAmount"
-          placeholder="${tr("ph_amount", lang)}"
-        />
-        <div class="chip-row">
-          <button type="button" class="chip-btn" data-ge-increment="1000">${tr("add_k", lang)}</button>
-          <button type="button" class="chip-btn" data-ge-increment="1000000">${tr("add_m", lang)}</button>
-          <button type="button" class="chip-btn" data-ge-set="1000000">+1M</button>
-          <button type="button" class="chip-btn" data-ge-set="5000000">+5M</button>
-        </div>
-        <div class="words-preview" id="geWords"></div>
-      </div>
+      ${amountEntryHtml({
+        id: "geAmount",
+        wordsId: "geWords",
+        labelKey: "goal_entry_lbl_amount",
+        value: "",
+        adders: "standard",
+        lang
+      })}
 
       <div class="filter-selects-row form-group">
         <div>
@@ -4971,35 +5160,9 @@
     `;
 
     window.JalaliPicker.attach(document.getElementById("geDate"), lang);
-    const amtEl = document.getElementById("geAmount");
-    const parseEntryAmt = () => {
-      const v = parseFloat(toEnglishDigits(amtEl.value).replace(/,/g, ""));
-      return !isNaN(v) && v > 0 ? v : 0;
-    };
-
-    amtEl.addEventListener("input", () => {
-      formatAmountTyping(amtEl);
-      const v = parseEntryAmt();
-      document.getElementById("geWords").textContent = v > 0 ? tomanToWords(v, lang) : "";
-    });
-
-    sheet.querySelectorAll("[data-ge-increment]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const factor = Number(btn.getAttribute("data-ge-increment"));
-        const next = Math.round(parseEntryAmt() + factor);
-        amtEl.value = next.toLocaleString("en-US");
-        document.getElementById("geWords").textContent = tomanToWords(next, lang);
-      });
-    });
-
-    sheet.querySelectorAll("[data-ge-set]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const add = Number(btn.getAttribute("data-ge-set"));
-        const next = Math.round(parseEntryAmt() + add);
-        amtEl.value = next.toLocaleString("en-US");
-        document.getElementById("geWords").textContent = tomanToWords(next, lang);
-      });
-    });
+    const amountField = bindAmountEntry(sheet, { id: "geAmount", wordsId: "geWords", lang });
+    const amtEl = amountField ? amountField.input : document.getElementById("geAmount");
+    const parseEntryAmt = () => (amountField ? amountField.readAmount() : 0);
 
     document.getElementById("btnCloseModal").addEventListener("click", closeTransactionModal);
     document.getElementById("btnCancelGoalEntry").addEventListener("click", closeTransactionModal);
@@ -5978,44 +6141,14 @@
       ${txType === "micro" ? `<div class="micro-hint">${tr("micro_hint", lang)}</div>` : ""}
       <!-- Amount first, then the title: the two things every transaction
            needs are the first two fields, above presets and labels. -->
-      <div class="form-group">
-        <div class="amount-entry">
-          <label class="form-label" for="fAmount">${tr("lbl_amount", lang)}</label>
-        <input
-          type="text"
-          inputmode="numeric"
-          pattern="[0-9]*"
-          autocomplete="off"
-          enterkeyhint="done"
-          aria-describedby="fAmountWords"
-          class="ios-input nazanin-num"
-          id="fAmount"
-          placeholder="${tr("ph_amount", lang)}"
-          value="${initAmount !== "" ? Number(initAmount).toLocaleString("en-US") : ""}"
-        />
-        <div class="words-preview" id="fAmountWords">
-          ${initAmount ? tomanToWords(initAmount, lang) : ""}
-        </div>
-        </div>
-        <div class="chip-row">
-          ${
-            txType === "micro"
-              ? `<button type="button" class="chip-btn" data-f-add="5000">${tr("micro_add_5k", lang)}</button>
-          <button type="button" class="chip-btn" data-f-add="10000">${tr("micro_add_10k", lang)}</button>
-          <button type="button" class="chip-btn" data-f-add="20000">${tr("micro_add_20k", lang)}</button>
-          <button type="button" class="chip-btn" data-f-add="50000">${tr("micro_add_50k", lang)}</button>`
-              : `<button type="button" class="chip-btn" data-f-add="1000">${tr("add_k", lang)}</button>
-          <button type="button" class="chip-btn" data-f-add="1000000">${tr("add_m", lang)}</button>
-          <button type="button" class="chip-btn" data-f-add="100000">+100k</button>
-          <button type="button" class="chip-btn" data-f-add="500000">+500k</button>
-          <button type="button" class="chip-btn" data-f-add="1000000">+1M</button>`
-          }
-        </div>
-        <div class="chip-row chip-row-zeros" aria-label="${lang === "fa" ? "افزودن صفر به مبلغ" : "Append zeros to amount"}">
-          <button type="button" class="chip-btn" data-f-multiply="1000" title="${lang === "fa" ? "افزودن سه صفر" : "Append three zeros"}">${tr("amount_x1000", lang)}</button>
-          <button type="button" class="chip-btn" data-f-multiply="1000000" title="${lang === "fa" ? "افزودن شش صفر" : "Append six zeros"}">${tr("amount_x1000000", lang)}</button>
-        </div>
-      </div>
+      ${amountEntryHtml({
+        id: "fAmount",
+        wordsId: "fAmountWords",
+        labelKey: "lbl_amount",
+        value: initAmount,
+        adders: txType === "micro" ? "micro" : "standard",
+        lang
+      })}
 
       <div class="form-group">
         <label class="form-label">${tr("lbl_title", lang)}</label>
@@ -6221,43 +6354,13 @@
       sheet.addEventListener("input", dismissDraftBanner);
       sheet.addEventListener("change", dismissDraftBanner);
     }
-    sheet.querySelectorAll("[data-f-add], [data-f-multiply], .seg-btn").forEach((btn) => {
+    sheet.querySelectorAll("[data-amount-add], [data-amount-multiply], .seg-btn").forEach((btn) => {
       btn.addEventListener("click", dismissDraftBanner);
     });
 
-    const parseModalAmount = () => {
-      const raw = toEnglishDigits(document.getElementById("fAmount").value).replace(/,/g, "").trim();
-      const v = parseFloat(raw);
-      return !isNaN(v) && v > 0 ? v : 0;
-    };
-
     window.JalaliPicker.attach(document.getElementById("fDate"), lang);
-    const amountEl = document.getElementById("fAmount");
-    amountEl.addEventListener("input", () => {
-      formatAmountTyping(amountEl);
-      const v = parseModalAmount();
-      document.getElementById("fAmountWords").textContent = v > 0 ? tomanToWords(v, lang) : "";
-    });
-
-    sheet.querySelectorAll("[data-f-add]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const add = Number(btn.getAttribute("data-f-add"));
-        const cur = parseModalAmount();
-        const next = Math.round(cur + add);
-        amountEl.value = next.toLocaleString("en-US");
-        amountEl.dispatchEvent(new Event("input", { bubbles: true }));
-      });
-    });
-
-    sheet.querySelectorAll("[data-f-multiply]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const factor = Number(btn.getAttribute("data-f-multiply"));
-        const next = Math.round(parseModalAmount() * factor);
-        amountEl.value = next ? next.toLocaleString("en-US") : "";
-        amountEl.dispatchEvent(new Event("input", { bubbles: true }));
-        amountEl.focus();
-      });
-    });
+    const amountField = bindAmountEntry(sheet, { id: "fAmount", wordsId: "fAmountWords", lang });
+    const parseModalAmount = () => (amountField ? amountField.readAmount() : 0);
 
     // ---- Tags: chips + implicit saving of anything newly typed ----
     const readTagParts = () => {
@@ -6524,9 +6627,8 @@
     // Fills the whole form from a preset. Amount and title always apply; the
     // rest only when the preset stored them and the control accepts the value.
     const applyMicroPreset = (preset) => {
-      if (!preset) return;
-      amountEl.value = Number(preset.amount_toman).toLocaleString("en-US");
-      amountEl.dispatchEvent(new Event("input", { bubbles: true }));
+      if (!preset || !amountField) return;
+      amountField.applyAmount(Number(preset.amount_toman), false);
       const setInput = (id, value) => {
         if (!value) return;
         const el = document.getElementById(id);
@@ -6890,6 +6992,8 @@
     bindQuickCreate();
     bindPinConfirmation();
     bindRecoveryWindow();
+    // Every text field gets its one-tap × (also for sheets rendered later).
+    watchFieldClearButtons();
 
     document.getElementById("btnLangToggle").addEventListener("click", () => {
       const next = getLang() === "fa" ? "en" : "fa";

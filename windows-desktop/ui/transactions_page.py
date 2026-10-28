@@ -35,7 +35,7 @@ from core.i18n import (
 )
 from core.jalali import format_date_display, format_toman, toman_to_words
 from core.theme import get_palette
-
+from ui.form_helpers import enable_clear_buttons
 
 class TransactionDetailDialog(QDialog):
     """Popup dialog showing complete details of a transaction when its Title is clicked."""
@@ -179,6 +179,7 @@ class TransactionsPage(QWidget):
         self.theme = "dark"
         self._updating_filters = False
         self._build_ui()
+        enable_clear_buttons(self)
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)

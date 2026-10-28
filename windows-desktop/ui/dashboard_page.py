@@ -37,6 +37,7 @@ from core.jalali import (
     toman_to_words,
 )
 from core.theme import get_palette
+from ui.form_helpers import enable_clear_buttons
 
 
 class DashboardCustomizeDialog(QDialog):
@@ -59,6 +60,7 @@ class DashboardCustomizeDialog(QDialog):
         self.setMinimumWidth(480)
         self.setLayoutDirection(Qt.RightToLeft if lang == "fa" else Qt.LeftToRight)
         self._build_ui()
+        enable_clear_buttons(self)
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)

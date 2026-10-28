@@ -35,6 +35,7 @@ from ui.analytics_page import AnalyticsPage, GoalEntryDialog
 from ui.cms_page import CMSPage
 from ui.converter_page import ConverterPage
 from ui.dashboard_page import DashboardPage
+from ui.form_helpers import enable_clear_buttons
 from ui.settings_page import SettingsPage
 from ui.transaction_dialog import TransactionDialog
 from ui.transactions_page import TransactionsPage
@@ -56,6 +57,9 @@ class MainWindow(QMainWindow):
         self.setAttribute(Qt.WA_StyledBackground, True)
 
         self._build_ui()
+        # Every text field in the window (search boxes, converter, settings)
+        # gets its one-tap clear (×); dialogs do the same for their own fields.
+        enable_clear_buttons(self)
         self._apply_theme_and_language()
         self._switch_page(0)
 

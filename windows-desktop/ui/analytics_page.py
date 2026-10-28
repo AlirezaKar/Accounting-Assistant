@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ui.form_helpers import AmountEntry, enable_clear_buttons
 from ui.jalali_picker import JalaliDateInput
 
 from core.i18n import (
@@ -35,7 +36,7 @@ from core.i18n import (
     get_necessity_label,
     tr,
 )
-from core.jalali import format_number, format_toman, today_jalali_str, to_english_digits, toman_to_words
+from core.jalali import format_number, format_toman, today_jalali_str
 from core.theme import get_palette
 
 
@@ -63,28 +64,15 @@ class GoalDialog(QDialog):
         self.title_input = QLineEdit(self.existing.get("title", "") if self.existing else "")
         form.addRow(tr("goal_lbl_title", self.lang), self.title_input)
 
-        amt_box = QVBoxLayout()
-        amt_row = QHBoxLayout()
-        init_target = (
-            f"{int(round(self.existing['target_toman'])):,}"
-            if self.existing and self.existing.get("target_toman")
-            else ""
-        )
-        self.target_input = QLineEdit(init_target)
-        self.target_input.textChanged.connect(self._on_amt_changed)
-        amt_row.addWidget(self.target_input, stretch=1)
-
-        btn_m = QPushButton(tr("mul_million", self.lang))
-        btn_m.setCursor(Qt.PointingHandCursor)
-        btn_m.clicked.connect(self._add_million)
-        amt_row.addWidget(btn_m)
-        amt_box.addLayout(amt_row)
-
-        self.lbl_words = QLabel()
-        self.lbl_words.setObjectName("WordsPreview")
-        self.lbl_words.setWordWrap(True)
-        amt_box.addWidget(self.lbl_words)
-        form.addRow(tr("goal_lbl_target", self.lang), amt_box)
+        # Same amount widget as the transaction dialog: the field, its words
+        # preview, the additive shortcuts and the × 1,000 / × 1,000,000
+        # zero multipliers.
+        self.amount_entry = AmountEntry(self.lang, tr("ph_amount", self.lang))
+        self.target_input = self.amount_entry.input
+        self.lbl_words = self.amount_entry.words
+        if self.existing and self.existing.get("target_toman"):
+            self.amount_entry.set_amount(self.existing["target_toman"])
+        form.addRow(tr("goal_lbl_target", self.lang), self.amount_entry)
 
         self.icon_combo = QComboBox()
         for ic in ["🎯", "💻", "✈️", "🏠", "🚗", "🎓", "💍", "🛡️", "🛍️", "📈"]:
@@ -104,7 +92,7 @@ class GoalDialog(QDialog):
         form.addRow(tr("goal_lbl_notes", self.lang), self.notes_input)
 
         root.addLayout(form)
-        self._on_amt_changed()
+        enable_clear_buttons(self)
 
         btn_row = QHBoxLayout()
         btn_row.addStretch()
@@ -118,19 +106,7 @@ class GoalDialog(QDialog):
         root.addLayout(btn_row)
 
     def _parse_amt(self) -> float:
-        raw = to_english_digits(self.target_input.text()).replace(",", "").strip()
-        try:
-            return max(float(raw), 0.0)
-        except ValueError:
-            return 0.0
-
-    def _add_million(self) -> None:
-        v = self._parse_amt()
-        self.target_input.setText(f"{int(round(v + 1_000_000)):,}")
-
-    def _on_amt_changed(self) -> None:
-        v = self._parse_amt()
-        self.lbl_words.setText(toman_to_words(v, self.lang) if v > 0 else "")
+        return self.amount_entry.amount()
 
     def _on_save(self) -> None:
         title = self.title_input.text().strip()
@@ -173,21 +149,10 @@ class GoalEntryDialog(QDialog):
         self.title_input = QLineEdit()
         form.addRow(tr("lbl_title", self.lang), self.title_input)
 
-        amt_box = QVBoxLayout()
-        amt_row = QHBoxLayout()
-        self.amount_input = QLineEdit()
-        self.amount_input.textChanged.connect(self._on_amt_changed)
-        amt_row.addWidget(self.amount_input, stretch=1)
-        btn_m = QPushButton(tr("mul_million", self.lang))
-        btn_m.clicked.connect(self._add_million)
-        amt_row.addWidget(btn_m)
-        amt_box.addLayout(amt_row)
-
-        self.lbl_words = QLabel()
-        self.lbl_words.setObjectName("WordsPreview")
-        self.lbl_words.setWordWrap(True)
-        amt_box.addWidget(self.lbl_words)
-        form.addRow(tr("lbl_amount", self.lang), amt_box)
+        self.amount_entry = AmountEntry(self.lang, tr("ph_amount", self.lang))
+        self.amount_input = self.amount_entry.input
+        self.lbl_words = self.amount_entry.words
+        form.addRow(tr("lbl_amount", self.lang), self.amount_entry)
 
         self.date_input = JalaliDateInput(today_jalali_str(), self.lang)
         form.addRow(tr("lbl_date", self.lang), self.date_input)
@@ -196,6 +161,7 @@ class GoalEntryDialog(QDialog):
         form.addRow(tr("lbl_notes", self.lang), self.notes_input)
 
         root.addLayout(form)
+        enable_clear_buttons(self)
 
         btn_row = QHBoxLayout()
         btn_row.addStretch()
@@ -209,19 +175,7 @@ class GoalEntryDialog(QDialog):
         root.addLayout(btn_row)
 
     def _parse_amt(self) -> float:
-        raw = to_english_digits(self.amount_input.text()).replace(",", "").strip()
-        try:
-            return max(float(raw), 0.0)
-        except ValueError:
-            return 0.0
-
-    def _add_million(self) -> None:
-        v = self._parse_amt()
-        self.amount_input.setText(f"{int(round(v + 1_000_000)):,}")
-
-    def _on_amt_changed(self) -> None:
-        v = self._parse_amt()
-        self.lbl_words.setText(toman_to_words(v, self.lang) if v > 0 else "")
+        return self.amount_entry.amount()
 
     def _on_save(self) -> None:
         title = self.title_input.text().strip()

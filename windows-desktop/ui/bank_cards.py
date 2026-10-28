@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QHeaderView,
     QVBoxLayout, QWidget,
 )
+from ui.form_helpers import enable_clear_buttons
 from core.i18n import tr
 from core.bank_cards import normalize_card
 
@@ -45,6 +46,9 @@ class BankCardDialog(QDialog):
         buttons.addWidget(cancel)
         buttons.addWidget(save)
         layout.addLayout(buttons)
+        # One-tap clear (×) on every card field; Qt flips it for RTL layouts and
+        # keeps the card-number / IBAN / account fields LTR.
+        enable_clear_buttons(self)
 
     def _save(self):
         values = {key: field.text().strip() for key, field in self.inputs.items()}

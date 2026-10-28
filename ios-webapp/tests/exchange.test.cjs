@@ -38,54 +38,107 @@ test('API refresh requires both market and global data; failure preserves rates 
   assert.equal(store.getSettings().last_rate_update, updated);
 });
 
-test('amount shortcuts add to existing amounts, including zero', () => {
-  const fs = require('node:fs');
-  const vm = require('node:vm');
-  const source = fs.readFileSync(require.resolve('../js/app.js'), 'utf8');
-  for (const [attribute, parser, input] of [
-    ['data-g-increment', 'parseGoalAmt', 'targetEl'],
-    ['data-ge-increment', 'parseEntryAmt', 'amtEl'],
-    ['data-f-add', 'parseModalAmount', 'amountEl'],
-  ]) {
-    const start = source.indexOf(`    sheet.querySelectorAll("[${attribute}]")`);
-    const end = source.indexOf('\n    });', start) + '\n    });'.length;
-    assert(start > 0);
-    for (const initial of [0, 2500]) {
-      let click;
-      const field = { value: '', dispatchEvent() {} };
-      const context = {
-        sheet: { querySelectorAll: () => [{ getAttribute: () => '1000', addEventListener: (_, fn) => { click = fn; } }] },
-        [parser]: () => initial,
-        [input]: field,
-        document: { getElementById: () => ({}) },
-        tomanToWords: () => '', lang: 'en', Event: class { constructor(type, options) { this.type = type; Object.assign(this, options); } },
-      };
-      vm.runInNewContext(source.slice(start, end), context);
-      click();
-      assert.equal(field.value, (initial + 1000).toLocaleString('en-US'));
+// Pulls a top-level function out of app.js (a browser IIFE) so its behaviour can
+// be exercised directly.
+function extractFunction(source, name) {
+  const at = source.indexOf(`  function ${name}(`);
+  if (at < 0) return '';
+  const brace = source.indexOf('{', at);
+  let depth = 0;
+  for (let i = brace; i < source.length; i++) {
+    if (source[i] === '{') depth++;
+    else if (source[i] === '}') {
+      depth--;
+      if (depth === 0) return source.slice(at, i + 1);
     }
   }
+  return '';
+}
+
+// Runs bindAmountEntry() against a tiny fake DOM: one amount input, one words
+// element and the chips rendered for that input.
+function amountBinder(source, { adders = [], multipliers = [], id = 'amount' } = {}) {
+  const field = { value: '', focus() {}, dispatchEvent() {}, addEventListener() {} };
+  const words = { textContent: '' };
+  const clicks = { add: [], multiply: [] };
+  const chips = (kind, list) =>
+    list.map((value) => {
+      const index = clicks[kind].length;
+      clicks[kind].push(null);
+      return {
+        getAttribute: () => String(value),
+        addEventListener: (_, handler) => { clicks[kind][index] = handler; }
+      };
+    });
+  const addChips = chips('add', adders);
+  const mulChips = chips('multiply', multipliers);
+  const context = {
+    document: { getElementById: (target) => (target === id ? field : words) },
+    sheet: {
+      querySelectorAll: (selector) => (selector.includes('data-amount-add') ? addChips : mulChips)
+    },
+    toEnglishDigits: window.AppI18n.toEnglishDigits,
+    tomanToWords: () => 'words',
+    formatAmountTyping: () => {},
+    Event: class { constructor(type, options) { this.type = type; Object.assign(this, options); } }
+  };
+  require('node:vm').runInNewContext(`(${extractFunction(source, 'bindAmountEntry')})`, context)(context.sheet, {
+    id,
+    wordsId: 'words',
+    lang: 'en'
+  });
+  return {
+    field,
+    words,
+    set: (value) => { field.value = value; },
+    clickAdd: (index) => clicks.add[index](),
+    clickMultiply: (index) => clicks.multiply[index]()
+  };
+}
+
+test('every Toman amount form uses one shared amount block', () => {
+  const fs = require('node:fs');
+  const source = fs.readFileSync(require.resolve('../js/app.js'), 'utf8');
+  // The transaction, goal and goal-entry sheets all render the same helper, so
+  // their additive chips and zero multipliers can never fall out of step.
+  for (const id of ['fAmount', 'gTarget', 'geAmount']) {
+    assert.match(source, new RegExp(`amountEntryHtml\\(\\{[^}]*id: "${id}"`), `${id} uses the shared amount block`);
+  }
+  assert.equal((source.match(/amountEntryHtml\(\{/g) || []).length, 3);
+  assert.match(source, /const AMOUNT_MULTIPLIERS = \[/);
+  assert.match(source, /data-amount-multiply="\$\{opts\.id\}"/);
+  // The old per-form shortcut handlers are gone.
+  assert.doesNotMatch(source, /data-g-increment|data-g-set/);
+  assert.doesNotMatch(source, /data-ge-increment|data-ge-set/);
+  assert.doesNotMatch(source, /data-f-add|data-f-multiply/);
+});
+
+test('amount shortcuts add to existing amounts, including zero', () => {
+  const source = require('node:fs').readFileSync(require.resolve('../js/app.js'), 'utf8');
+  for (const initial of ['', '2,500', '0']) {
+    const binder = amountBinder(source, { adders: [1000], multipliers: [1000, 1000000] });
+    binder.set(initial);
+    binder.clickAdd(0);
+    const expected = initial ? Number(initial.replace(/,/g, '')) + 1000 : 1000;
+    assert.equal(binder.field.value, expected.toLocaleString('en-US'));
+  }
+  // "+ ۱ میلیون" on top of an already large amount keeps both.
+  const binder = amountBinder(source, { adders: [1000000] });
+  binder.set('2,500,000');
+  binder.clickAdd(0);
+  assert.equal(binder.field.value, '3,500,000');
 });
 
 test('zero multiplier shortcuts append three or six zeroes to the current amount', () => {
-  const fs = require('node:fs');
-  const vm = require('node:vm');
-  const source = fs.readFileSync(require.resolve('../js/app.js'), 'utf8');
-  const start = source.indexOf('    sheet.querySelectorAll("[data-f-multiply]")');
-  const end = source.indexOf('\n    });', start) + '\n    });'.length;
-  assert(start > 0);
+  const source = require('node:fs').readFileSync(require.resolve('../js/app.js'), 'utf8');
   for (const factor of [1000, 1000000]) {
-    let click;
-    const field = { value: '', focus() {}, dispatchEvent() {} };
-    const context = {
-      sheet: { querySelectorAll: () => [{ getAttribute: () => String(factor), addEventListener: (_, fn) => { click = fn; } }] },
-      parseModalAmount: () => 25,
-      amountEl: field,
-      document: { getElementById: () => ({ textContent: '' }) },
-      tomanToWords: () => '', lang: 'en', Event: class { constructor(type, options) { this.type = type; Object.assign(this, options); } },
-    };
-    vm.runInNewContext(source.slice(start, end), context);
-    click();
-    assert.equal(field.value, (25 * factor).toLocaleString('en-US'));
+    const binder = amountBinder(source, { multipliers: [factor] });
+    binder.set('25');
+    binder.clickMultiply(0);
+    assert.equal(binder.field.value, (25 * factor).toLocaleString('en-US'));
   }
+  // Nothing entered yet: the multipliers leave the field empty instead of "0".
+  const empty = amountBinder(source, { multipliers: [1000, 1000000] });
+  empty.clickMultiply(0);
+  assert.equal(empty.field.value, '');
 });
