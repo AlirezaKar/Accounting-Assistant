@@ -1,15 +1,15 @@
-const CACHE_NAME = "accounting-assistant-ios-v43";
+const CACHE_NAME = "accounting-assistant-ios-v44";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./css/styles.css?v=5.1",
-  "./js/i18n.js?v=4.8",
+  "./css/styles.css?v=5.2",
+  "./js/i18n.js?v=4.9",
   "./js/store.js?v=3.1",
   "./js/secure-storage.js?v=2.0",
   "./js/jalali-picker.js?v=2.0",
   "./js/biometric.js?v=1.0",
-  "./js/app.js?v=5.1",
+  "./js/app.js?v=5.2",
   "./assets/icon.svg",
   "./assets/copy-icon.png"
 ];
@@ -45,6 +45,11 @@ self.addEventListener("activate", (event) => {
 // Network-first strategy with offline cache fallback so Vercel updates appear immediately
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  // The feedback API is live data, never a cached page: a failed lookup must
+  // not fall back to index.html.
+  try {
+    if (new URL(event.request.url).pathname.startsWith("/api/")) return;
+  } catch (_) {}
   event.respondWith(
     fetch(event.request)
       .then((networkResp) => {

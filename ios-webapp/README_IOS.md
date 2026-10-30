@@ -50,3 +50,42 @@ Run `python server.py` and open `http://localhost:8080` on that same computer. T
 Because `ios-webapp/` is a self-contained static PWA (`index.html`, `manifest.json`, `sw.js`, `css/`, `js/`, `assets/`), you can also enable **GitHub Pages** on the `ios-webapp` folder and install it directly on your iPhone from your HTTPS GitHub Pages URL.
 
 Keep your encrypted backup and its passphrase before clearing Safari website data. Losing the IndexedDB key makes the local encrypted state unreadable.
+
+## 💬 Feedback inbox (optional backend)
+
+The app itself stays local: no account, no sync, no server copy of the ledger. The
+**More → Feedback** page is the one exception, and it sends only the text the user
+types (plus the app version and language, which they can untick).
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/feedback` | creates a ticket; answers `{ id, token, status }` |
+| `POST /api/feedback/lookup` | returns the state of the tickets a device owns (`{ tickets: [{ id, token }] }`) |
+| `GET` / `DELETE /api/feedback/:id` | read or delete one ticket; needs the `x-ticket-token` header |
+| `GET` / `POST /api/admin/tickets` | inbox and replies; needs `Authorization: Bearer <ADMIN_TOKEN>` |
+| `GET /api/health` | says whether storage, admin token and Telegram are configured |
+
+### Enable it on Vercel
+
+1. Create a free Neon project and copy the **pooled** connection string.
+2. Add these environment variables to the `accounting-assistant-ios-webapp` project
+   (Production + Preview), then redeploy:
+
+   | Variable | Required | Notes |
+   | --- | --- | --- |
+   | `DATABASE_URL` | yes | Postgres/Neon connection string; the table is created on first use |
+   | `ADMIN_TOKEN` | yes | long random string; this is the admin page password |
+   | `IP_HASH_SALT` | recommended | salt for the rate-limit IP hash (defaults to `ADMIN_TOKEN`) |
+   | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | optional | a chat message per new ticket |
+
+3. Open `/api/health` — it should report `database: ok`, `admin: configured`.
+4. Open `/feedback-admin`, paste the `ADMIN_TOKEN`, and answer tickets there.
+
+### Privacy rules the code keeps
+
+- The ticket body, the optional email and (optionally) version/language are the only
+  things sent; no transaction, goal, card or amount ever appears in a payload.
+- The server stores only `SHA-256(token)`; the token itself stays in the app's
+  encrypted local state, so a database dump cannot read anyone's reply.
+- IPs are stored only as a salted hash and only to rate-limit (6 tickets/hour).
+- `DELETE /api/feedback/:id` really removes the row, and the app shows the button.

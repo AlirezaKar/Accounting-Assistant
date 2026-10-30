@@ -39,12 +39,71 @@ async function main(){
  // Goals dock tab hosts the goal manager.
  d.querySelector('[data-tab="goals"]').click();assert(d.getElementById('btnCreateNewGoal'));
  // More hub links to the seven sub-pages; Terms explains storage/backups; customization lives under Settings.
- d.querySelector('[data-tab="more"]').click();assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,8);
+ d.querySelector('[data-tab="more"]').click();assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,9);
  // More hub is grouped into Tools / Data & settings / About cards, each row with an icon.
  const moreGroups=[...d.querySelectorAll('#iosContent .settings-group')];assert.equal(moreGroups.length,3);
- assert.deepEqual(moreGroups.map(g=>g.querySelectorAll('[data-go-tab]').length),[3,3,2]);
+ assert.deepEqual(moreGroups.map(g=>g.querySelectorAll('[data-go-tab]').length),[3,3,3]);
  assert(moreGroups.every(g=>g.querySelector('.section-label').textContent.trim().length>0));
- assert(d.querySelectorAll('#iosContent .setting-row .setting-icon svg').length===8);
+ // Feedback: the last row of More opens the only page that talks to a server.
+ const moreRows=[...d.querySelectorAll('#iosContent [data-go-tab]')].map(b=>b.getAttribute('data-go-tab'));
+ assert.equal(moreRows[moreRows.length-1],'feedback','feedback is the last row of More');
+ assert.equal(d.querySelector(`#iosContent [data-go-tab="feedback"] strong`).textContent.trim(),'بازخورد');
+ const sentCalls=[];const realFetch=w.fetch;
+ w.fetch=async(url,options={})=>{
+   sentCalls.push({url:String(url),method:options.method||'GET',body:options.body?JSON.parse(options.body):null,headers:options.headers||{}});
+   if(String(url).endsWith('/lookup'))return{ok:true,status:200,json:async()=>({tickets:[{id:'FB-ABC234',status:'answered',reply:'در نسخه بعدی درست می‌شود.',replied_at:new Date().toISOString()}]})};
+   if(options.method==='DELETE')return{ok:true,status:200,json:async()=>({deleted:true})};
+   return{ok:true,status:201,json:async()=>({id:'FB-ABC234',token:'secret-token',status:'pending',created_at:new Date().toISOString()})};
+ };
+ d.querySelector('#iosContent [data-go-tab="feedback"]').click();
+ assert.equal(d.querySelector('.page-title').textContent.trim(),'بازخورد');
+ assert(d.querySelector('.feedback-privacy').textContent.includes('از دستگاه خارج نمی‌شوند'),'the page says what leaves the device');
+ assert.equal(d.querySelectorAll('[data-feedback-kind]').length,3);
+ assert(d.getElementById('feedbackBody'));assert(d.getElementById('feedbackContact'));assert(d.getElementById('feedbackAttach').checked,'version/language are attached by default');
+ assert(d.querySelector('.feedback-empty'),'an empty history says so');
+ // Nothing leaves the device for a too-short message.
+ d.getElementById('feedbackBody').value='اب';
+ d.getElementById('btnSendFeedback').click();
+ await new Promise(resolve=>setTimeout(resolve,15));
+ assert.equal(sentCalls.length,0,'a too-short message is refused before sending');
+ // A real message carries the text, kind and optional email — and no ledger data.
+ d.getElementById('feedbackBody').value='دکمه‌ها روی گوشی کوچک‌اند';
+ d.getElementById('feedbackBody').dispatchEvent(new w.Event('input',{bubbles:true}));
+ d.querySelector('[data-feedback-kind="critic"]').click();
+ assert(d.querySelector('[data-feedback-kind="critic"]').classList.contains('active'),'the picked kind is highlighted');
+ d.getElementById('feedbackContact').value='me@example.com';
+ d.getElementById('btnSendFeedback').click();
+ await new Promise(resolve=>setTimeout(resolve,60));
+ const posted=sentCalls.find(call=>call.method==='POST'&&call.url.endsWith('/api/feedback'));
+ assert(posted,'the message is posted');
+ assert.equal(posted.body.body,'دکمه‌ها روی گوشی کوچک‌اند');
+ assert.equal(posted.body.kind,'critic');
+ assert.equal(posted.body.contact,'me@example.com');
+ assert.equal(posted.body.website,'');
+ assert.equal(posted.body.locale,'fa');assert(posted.body.appVersion);
+ for(const forbidden of ['transactions','goals','cms_items','amount_toman','card_number'])assert(!(forbidden in posted.body),`no ${forbidden} leaves the device`);
+ // The ticket and its token stay in the encrypted store, and the reply comes back.
+ const storedTickets=w.AppStore.getSettings().feedback_tickets;
+ assert.equal(storedTickets.length,1);assert.equal(storedTickets[0].id,'FB-ABC234');assert.equal(storedTickets[0].token,'secret-token');
+ assert.equal(d.querySelector('.feedback-ticket-id').textContent,'FB-ABC234');
+ const lookup=sentCalls.find(call=>call.url.endsWith('/api/feedback/lookup'));
+ assert(lookup,'opening the page checks the tickets this device owns');
+ assert.deepEqual(lookup.body.tickets,[{id:'FB-ABC234',token:'secret-token'}]);
+ assert(d.querySelector('.feedback-status.answered'),'the reply marks the ticket answered');
+ assert(d.querySelector('.feedback-reply').textContent.includes('در نسخه بعدی'),'the reply text is shown');
+ assert(!d.getElementById('iosContent').textContent.includes('secret-token'),'the token is never rendered');
+ // Deleting needs the token and clears the row.
+ d.querySelector('[data-delete-ticket]').click();
+ await new Promise(resolve=>setTimeout(resolve,40));
+ assert.equal(w.AppStore.getSettings().feedback_tickets.length,0);
+ const removed=sentCalls.find(call=>call.method==='DELETE');
+ assert(removed,'the ticket is deleted on the server too');
+ assert.equal(removed.headers['x-ticket-token'],'secret-token','delete proves ownership with the token');
+ assert(d.querySelector('.feedback-empty'),'the history is empty again');
+ w.fetch=realFetch;
+ d.querySelector('[data-tab="more"]').click();
+ assert(d.querySelector('#iosContent [data-go-tab="cms"]'),'back to the More hub');
+ assert(d.querySelectorAll('#iosContent .setting-row .setting-icon svg').length===9);
  // Labels: the CMS page is now "Data management" and the backup page is "Backup".
  const moreRowTitle=(tab)=>d.querySelector(`#iosContent [data-go-tab="${tab}"] strong`).textContent.trim();
  assert.equal(moreRowTitle('cms'),'مدیریت داده');
@@ -130,7 +189,7 @@ async function main(){
  d.getElementById('btnResetAppearance').click();assert.equal(w.AppStore.getSettings().ui_background,'auto');
  d.querySelector('[data-theme-mode="light"]').click();assert.equal(w.AppStore.getSettings().theme,'light');assert.equal(cssVar('--accent'),'#27765b');assert.equal(cssVar('--bg-app'),'#f7f6f2');
  // An inward edge swipe returns from a More subpage without reloading the app.
- const swipeStart=new w.Event('touchstart',{bubbles:true});Object.defineProperty(swipeStart,'touches',{value:[{clientX:2,clientY:200}]});d.dispatchEvent(swipeStart);const swipeEnd=new w.Event('touchend',{bubbles:true});Object.defineProperty(swipeEnd,'changedTouches',{value:[{clientX:150,clientY:204}]});d.dispatchEvent(swipeEnd);await new Promise(r=>setTimeout(r,180));assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,8);assert.equal(w.history.state.tab,'more');d.querySelector('#iosContent [data-go-tab="settings"]').click();await new Promise(resolve=>{const timer=setTimeout(resolve,60);w.addEventListener('popstate',()=>{clearTimeout(timer);resolve();},{once:true});w.history.back();});assert.equal(w.history.state.tab,'more');assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,8);d.querySelector('#iosContent [data-go-tab="settings"]').click();
+ const swipeStart=new w.Event('touchstart',{bubbles:true});Object.defineProperty(swipeStart,'touches',{value:[{clientX:2,clientY:200}]});d.dispatchEvent(swipeStart);const swipeEnd=new w.Event('touchend',{bubbles:true});Object.defineProperty(swipeEnd,'changedTouches',{value:[{clientX:150,clientY:204}]});d.dispatchEvent(swipeEnd);await new Promise(r=>setTimeout(r,180));assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,9);assert.equal(w.history.state.tab,'more');d.querySelector('#iosContent [data-go-tab="settings"]').click();await new Promise(resolve=>{const timer=setTimeout(resolve,60);w.addEventListener('popstate',()=>{clearTimeout(timer);resolve();},{once:true});w.history.back();});assert.equal(w.history.state.tab,'more');assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,9);d.querySelector('#iosContent [data-go-tab="settings"]').click();
  d.getElementById('btnCustomizeDash').click();assert(d.getElementById('custGoalSelect'));
 d.getElementById('btnCancelDashCust').click();
  // The lock, biometrics and recovery code live on the Security page.
