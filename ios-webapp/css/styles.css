@@ -5311,3 +5311,215 @@ body.tutorial-open {
 .Search .clearable-field > .ios-input {
   padding-inline-end: calc(var(--space-2) + 22px);
 }
+
+/* --- Feedback page (More) ------------------------------------------------- */
+/* The only page that talks to a server: a short form, the privacy line, and the
+   list of messages this device sent with the reply when it arrives. */
+.feedback-privacy {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.feedback-lock {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.feedback-lock svg {
+  width: 16px;
+  height: 16px;
+}
+
+.feedback-privacy .note-text {
+  margin: 0;
+}
+
+.feedback-sent {
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.feedback-sent strong {
+  display: block;
+  font-size: 13px;
+  color: var(--accent);
+  letter-spacing: 0.3px;
+}
+
+.feedback-sent .note-text {
+  margin: 4px 0 0;
+}
+
+.feedback-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.feedback-textarea,
+.feedback-input {
+  width: 100%;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  padding: 11px 12px;
+  line-height: 1.7;
+}
+
+.feedback-textarea {
+  min-height: 108px;
+  resize: vertical;
+}
+
+.feedback-textarea:focus,
+.feedback-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.feedback-counter {
+  margin: 4px 2px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-align: end;
+}
+
+.feedback-attach {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.feedback-attach input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+
+.feedback-send {
+  width: 100%;
+}
+
+.feedback-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.feedback-history-head .section-label {
+  margin: 0;
+}
+
+.feedback-empty {
+  padding: 10px 0 2px;
+}
+
+.feedback-ticket {
+  padding: 12px 0;
+  border-top: 1px solid var(--border-color);
+}
+
+.feedback-ticket:first-of-type {
+  border-top: none;
+}
+
+.feedback-ticket-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.feedback-ticket-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--text-primary);
+}
+
+.feedback-status {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.feedback-status.pending {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.feedback-status.answered {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.feedback-ticket-body {
+  margin: 8px 0 4px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.feedback-ticket-meta {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.feedback-reply {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+
+.feedback-reply-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.feedback-reply p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.feedback-delete {
+  margin-top: 8px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--expense);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}

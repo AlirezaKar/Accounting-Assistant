@@ -1,0 +1,54 @@
+"use strict";
+
+// GET    /api/feedback/:id — read the ticket and its reply (owner only)
+// DELETE /api/feedback/:id — delete the ticket for good (owner only)
+//
+// "Owner" means "the device that still has the token returned at creation"; the
+// server only stores its SHA-256, so a database dump cannot read anyone's reply.
+
+const { ApiError, sendJson, sendError, sha256 } = require("../_lib/http");
+const tickets = require("../_lib/tickets");
+
+function tokenFrom(req) {
+  const header = req.headers["x-ticket-token"];
+  const raw = Array.isArray(header) ? header[0] : header;
+  return String(raw || "").trim();
+}
+
+module.exports = async function handler(req, res) {
+  const id = String(req.query?.id || "").trim().toUpperCase();
+  try {
+    if (!/^FB-[0-9A-Z]{6}$/.test(id)) throw new ApiError(404, "not_found", "Ticket not found.");
+    const token = tokenFrom(req);
+    if (!token) throw new ApiError(401, "token_required", "Ticket token is required.");
+
+    await tickets.ensureSchema();
+    const salt = process.env.IP_HASH_SALT || process.env.ADMIN_TOKEN || "accounting-assistant";
+    const tokenHash = sha256(token, salt);
+
+    if (req.method === "DELETE") {
+      const removed = await tickets.deleteByToken(id, tokenHash);
+      if (!removed) throw new ApiError(404, "not_found", "Ticket not found.");
+      sendJson(res, 200, { deleted: true, id });
+      return;
+    }
+    if (req.method !== "GET") {
+      res.setHeader("Allow", "GET, DELETE");
+      throw new ApiError(405, "method_not_allowed", "Use GET or DELETE.");
+    }
+
+    const row = await tickets.findByToken(id, tokenHash);
+    if (!row) throw new ApiError(404, "not_found", "Ticket not found.");
+    sendJson(res, 200, {
+      id: row.id,
+      kind: row.kind,
+      body: row.body,
+      status: row.status,
+      reply: row.reply || "",
+      replied_at: row.replied_at || null,
+      created_at: row.created_at
+    });
+  } catch (error) {
+    sendError(res, error);
+  }
+};

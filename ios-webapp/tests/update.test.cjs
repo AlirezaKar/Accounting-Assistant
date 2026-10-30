@@ -56,7 +56,12 @@ test('the running build is visible and the update check is wired', async () => {
   checkButton.click();
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.notEqual(d.getElementById('iosToast').textContent, before);
-  assert.equal(w.AppUpdate.build.version, '1.26');
+  // The version shown in About is the one declared in the build, so bumping the
+  // build is a one-line change that cannot drift from the UI.
+  const declared = read('js/app.js').match(/const APP_BUILD = Object\.freeze\(\{ version: "([\d.]+)", label: "v([\d.]+)"/);
+  assert(declared, 'the build version is declared once');
+  assert.equal(w.AppUpdate.build.version, declared[1], 'the running version matches the declared build');
+  assert.equal(declared[1], declared[2], 'the label and the version agree');
   assert.deepEqual(errors, []);
   w.close();
 });
@@ -89,7 +94,11 @@ test('the service worker swaps itself out and the page reloads exactly once', ()
   for (const [asset, version] of fromHtml) {
     assert.equal(fromSw.get(asset), version, `${asset} is pinned to the same version in sw.js`);
   }
-  assert.match(sw, /const CACHE_NAME = "accounting-assistant-ios-v43"/);
+  // The cache name carries a build number: it has to keep growing so an older
+  // worker can never win the race and serve yesterday's scripts.
+  const cache = sw.match(/const CACHE_NAME = "accounting-assistant-ios-v(\d+)"/);
+  assert(cache, 'the service worker cache has a versioned name');
+  assert.ok(Number(cache[1]) >= 43, 'the cache name moves forward with each release');
 });
 
 module.exports = {};

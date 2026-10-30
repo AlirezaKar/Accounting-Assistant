@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<title>بازخورد · Feedback inbox</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #10192b; --muted: #64748b;
+    --line: #e3e8ef; --accent: #0f766e; --accent-soft: #e6f4f1;
+    --warn: #b45309; --warn-soft: #fef3c7; --ok: #15803d; --ok-soft: #e7f6ec;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0b1220; --card:#111a2b; --ink:#e8eefb; --muted:#93a3bb; --line:#22304a; --accent:#2dd4bf; --accent-soft:#0f2b2b; --warn:#fbbf24; --warn-soft:#2a2110; --ok:#4ade80; --ok-soft:#10281a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:20px 16px 60px; background:var(--bg); color:var(--ink);
+    font-family: -apple-system, "SF Pro Text", "Vazirmatn", "Segoe UI", Tahoma, sans-serif; line-height:1.6; }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.sub { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
+  .card { background: var(--card); border:1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap: wrap; }
+  input[type="password"], input[type="text"], textarea {
+    width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px;
+    background:var(--bg); color:var(--ink); font: inherit; font-size:14px;
+  }
+  textarea { min-height: 84px; resize: vertical; }
+  button { font: inherit; font-size:14px; padding:9px 14px; border-radius:10px; border:1px solid var(--line);
+    background:var(--card); color:var(--ink); cursor:pointer; }
+  button.primary { background: var(--accent); border-color: transparent; color:#04110f; font-weight:700; }
+  button:disabled { opacity:.55; cursor:default; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { font-size:12px; padding:3px 9px; border-radius:999px; border:1px solid var(--line); color:var(--muted); }
+  .chip.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  .ticket + .ticket { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .ticket-head { display:flex; justify-content:space-between; gap:10px; align-items:baseline; flex-wrap:wrap; }
+  .ticket-id { font-weight: 800; letter-spacing:.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; }
+  .meta { color: var(--muted); font-size: 12px; }
+  .body { white-space: pre-wrap; margin: 8px 0; font-size: 14px; }
+  .status { font-size:12px; padding:2px 8px; border-radius:999px; }
+  .status.pending { background: var(--warn-soft); color: var(--warn); }
+  .status.answered { background: var(--ok-soft); color: var(--ok); }
+  .reply { margin-top:8px; }
+  .reply-saved { background: var(--accent-soft); color: var(--accent); padding:10px 12px; border-radius:10px; font-size:14px; white-space:pre-wrap; }
+  .empty { color: var(--muted); text-align:center; padding: 24px 0; font-size: 14px; }
+  .toast { position: fixed; inset-inline: 0; bottom: 18px; margin-inline:auto; width:max-content; max-width:90vw;
+    background: var(--ink); color: var(--bg); padding:9px 16px; border-radius:999px; font-size:13px;
+    opacity:0; transform: translateY(8px); transition: .18s; pointer-events:none; }
+  .toast.show { opacity:1; transform:none; }
+  .hidden { display:none !important; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>صندوق بازخورد</h1>
+  <p class="sub">Feedback inbox — tickets sent from the app. Nothing here is needed by the app itself.</p>
+
+  <section class="card" id="loginCard">
+    <div class="row">
+      <input id="tokenInput" type="password" autocomplete="off" placeholder="ADMIN_TOKEN" aria-label="Admin token" style="flex:1 1 240px" />
+      <button class="primary" id="btnLogin" type="button">باز کردن · Open</button>
+    </div>
+    <p class="meta" style="margin:10px 0 0">The token is kept in this tab only (sessionStorage) and sent as a Bearer header.</p>
+  </section>
+
+  <section class="card hidden" id="inboxCard">
+    <div class="row" style="justify-content:space-between">
+      <div class="chips" role="tablist" aria-label="Filter">
+        <button type="button" class="chip on" data-filter="" role="tab" aria-selected="true">همه · All</button>
+        <button type="button" class="chip" data-filter="pending" role="tab" aria-selected="false">در انتظار · Pending</button>
+        <button type="button" class="chip" data-filter="answered" role="tab" aria-selected="false">پاسخ داده · Answered</button>
+      </div>
+      <div class="row">
+        <span class="meta" id="pendingLabel"></span>
+        <button type="button" id="btnRefresh">↻ بروزرسانی</button>
+        <button type="button" id="btnLogout">خروج</button>
+      </div>
+    </div>
+    <div id="ticketList" style="margin-top:14px"></div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const TOKEN_KEY = "aa-feedback-admin-token";
+  const $ = (id) => document.getElementById(id);
+  let token = "";
+  let filter = "";
+  let tickets = [];
+
+  const toast = (message) => {
+    const el = $("toast");
+    el.textContent = message;
+    el.classList.add("show");
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove("show"), 2400);
+  };
+
+  const escapeHtml = (value) =>
+    String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+
+  async function api(path, options = {}) {
+    const response = await fetch(path, {
+      ...options,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(options.headers || {}) }
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || payload.error || `HTTP ${response.status}`);
+    return payload;
+  }
+
+  function fmtDate(value) {
+    if (!value) return "—";
+    try {
+      return new Date(value).toLocaleString("fa-IR", { dateStyle: "medium", timeStyle: "short" });
+    } catch (_) {
+      return String(value);
+    }
+  }
+
+  function renderList() {
+    const list = $("ticketList");
+    const shown = filter ? tickets.filter((t) => t.status === filter) : tickets;
+    if (!shown.length) {
+      list.innerHTML = '<p class="empty">چیزی اینجا نیست · Nothing here yet.</p>';
+      return;
+    }
+    list.innerHTML = shown
+      .map(
+        (ticket) => `
+      <article class="ticket" data-ticket="${escapeHtml(ticket.id)}">
+        <div class="ticket-head">
+          <span class="ticket-id">${escapeHtml(ticket.id)}</span>
+          <span class="status ${ticket.status}">${ticket.status === "answered" ? "پاسخ داده" : "در انتظار"}</span>
+        </div>
+        <div class="meta">
+          ${escapeHtml(ticket.kind)} · ${escapeHtml(ticket.locale || "?")}${ticket.app_version ? ` · v${escapeHtml(ticket.app_version)}` : ""} · ${escapeHtml(fmtDate(ticket.created_at))}
+          ${ticket.contact ? ` · <a href="mailto:${escapeHtml(ticket.contact)}">${escapeHtml(ticket.contact)}</a>` : ""}
+        </div>
+        <p class="body">${escapeHtml(ticket.body)}</p>
+        ${
+          ticket.status === "answered"
+            ? `<div class="reply-saved">${escapeHtml(ticket.reply || "")}</div>
+               <div class="meta">پاسخ در ${escapeHtml(fmtDate(ticket.replied_at))}</div>
+               <div class="row reply">
+                 <textarea data-reply-input="${escapeHtml(ticket.id)}" rows="2" placeholder="ویرایش پاسخ"></textarea>
+                 <button type="button" data-send="${escapeHtml(ticket.id)}">ذخیره پاسخ</button>
+               </div>`
+            : `<div class="row reply">
+                 <textarea data-reply-input="${escapeHtml(ticket.id)}" rows="3" placeholder="پاسخ…"></textarea>
+                 <button class="primary" type="button" data-send="${escapeHtml(ticket.id)}">ارسال پاسخ</button>
+               </div>`
+        }
+      </article>`
+      )
+      .join("");
+  }
+
+  async function load() {
+    const data = await api(`/api/admin/tickets${filter ? `?status=${encodeURIComponent(filter)}` : ""}`);
+    tickets = data.tickets || [];
+    $("pendingLabel").textContent = `${data.pending || 0} در انتظار`;
+    renderList();
+  }
+
+  async function sendReply(id) {
+    const input = document.querySelector(`[data-reply-input="${id}"]`);
+    const reply = (input?.value || "").trim();
+    if (reply.length < 2) {
+      toast("پاسخ خالی است · Reply is empty");
+      return;
+    }
+    try {
+      await api("/api/admin/tickets", { method: "POST", body: JSON.stringify({ id, reply }) });
+      toast("پاسخ ذخیره شد · Reply saved");
+      await load();
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+
+  function showInbox() {
+    $("loginCard").classList.add("hidden");
+    $("inboxCard").classList.remove("hidden");
+    load().catch((error) => toast(error.message));
+  }
+
+  $("btnLogin").addEventListener("click", () => {
+    token = $("tokenInput").value.trim();
+    if (!token) return;
+    try {
+      sessionStorage.setItem(TOKEN_KEY, token);
+    } catch (_) {}
+    showInbox();
+  });
+  $("tokenInput").addEventListener("keydown", (event) => {
+    if (event.key === "Enter") $("btnLogin").click();
+  });
+  $("btnRefresh").addEventListener("click", () => load().catch((error) => toast(error.message)));
+  $("btnLogout").addEventListener("click", () => {
+    token = "";
+    try {
+      sessionStorage.removeItem(TOKEN_KEY);
+    } catch (_) {}
+    $("inboxCard").classList.add("hidden");
+    $("loginCard").classList.remove("hidden");
+  });
+  document.addEventListener("click", (event) => {
+    const chip = event.target.closest("[data-filter]");
+    if (chip) {
+      filter = chip.getAttribute("data-filter");
+      document.querySelectorAll("[data-filter]").forEach((btn) => {
+        const on = btn === chip;
+        btn.classList.toggle("on", on);
+        btn.setAttribute("aria-selected", String(on));
+      });
+      load().catch((error) => toast(error.message));
+      return;
+    }
+    const send = event.target.closest("[data-send]");
+    if (send) sendReply(send.getAttribute("data-send"));
+  });
+
+  try {
+    const saved = sessionStorage.getItem(TOKEN_KEY);
+    if (saved) {
+      token = saved;
+      $("tokenInput").value = saved;
+      showInbox();
+    }
+  } catch (_) {}
+})();
+</script>
+</body>
+</html>

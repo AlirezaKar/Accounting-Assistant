@@ -656,3 +656,90 @@ test("more hub and dock labels never break words mid-way", () => {
   assert.match(labels, /word-break:\s*normal/);
   assert.doesNotMatch(labels, /overflow-wrap:\s*anywhere/, "dock labels must not break mid-word");
 });
+
+// --- Feedback (the one page that talks to a server) ------------------------
+const appSource = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+const i18nSource = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+const swSource = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
+const repoRoot = path.join(__dirname, "..");
+
+test("feedback sits at the end of the More hub", () => {
+  assert.match(appSource, /const MORE_SUBPAGES = new Set\(\[[^\]]*"feedback"\]\)/);
+  const more = appSource.slice(appSource.indexOf("function renderMore(container)"), appSource.indexOf("// --- 10. Terms of Service"));
+  const aboutGroup = more.slice(more.indexOf('key: "about"'));
+  const rows = [...aboutGroup.matchAll(/\["([a-z]+)", "[a-z]+",/g)].map((m) => m[1]);
+  assert.deepEqual(rows.slice(0, 3), ["guide", "terms", "feedback"], "feedback is the last row of More");
+});
+
+test("the feedback page sends only the message, never ledger data", () => {
+  const start = appSource.indexOf("async function sendFeedback(");
+  assert.notEqual(start, -1, "sendFeedback is missing");
+  const body = appSource.slice(start, appSource.indexOf("function renderFeedback("));
+  const payload = body.slice(body.indexOf("body: JSON.stringify("), body.indexOf("})\n    });"));
+  for (const key of ["body", "kind", "contact", "attachInfo", "locale", "appVersion", "website"]) {
+    assert.match(payload, new RegExp(`${key}`), `payload carries ${key}`);
+  }
+  for (const forbidden of ["transactions", "goals", "cms_items", "amount", "card_number"]) {
+    assert.doesNotMatch(payload, new RegExp(forbidden), `payload must not carry ${forbidden}`);
+  }
+  assert.match(appSource, /feedback_privacy_hint/, "the page states what leaves the device");
+});
+
+test("a ticket token stays on the device and is what unlocks the reply", () => {
+  const read = appSource.slice(appSource.indexOf("function readFeedbackTickets("), appSource.indexOf("function writeFeedbackTickets("));
+  assert.match(read, /Store\.getSettings\(\)\.feedback_tickets/);
+  const lookup = appSource.slice(appSource.indexOf("async function refreshFeedbackTickets("), appSource.indexOf("function answerQuestionKey("));
+  assert.match(lookup, /\/lookup/);
+  assert.match(lookup, /token: ticket\.token/);
+  assert.doesNotMatch(lookup, /localStorage\.setItem/, "tokens go through the encrypted store, not plain localStorage");
+});
+
+test("the feedback styles keep the form and the reply readable", () => {
+  assert.match(blockAfter("\n.feedback-textarea {"), /min-height:\s*\d+px/);
+  assert.match(blockAfter("\n.feedback-textarea,"), /width:\s*100%/);
+  assert.match(blockAfter("\n.feedback-ticket-body {"), /white-space:\s*pre-wrap/);
+  assert.match(blockAfter("\n.feedback-status.answered {"), /var\(--accent\)/);
+  assert.match(blockAfter("\n.feedback-reply {"), /background:\s*var\(--accent-soft\)/);
+});
+
+test("the service worker never serves a cached page for the feedback API", () => {
+  const fetchHandler = swSource.slice(swSource.indexOf('self.addEventListener("fetch"'));
+  assert.match(fetchHandler, /pathname\.startsWith\("\/api\/"\)\) return;/, "api requests bypass the cache-first fallback");
+});
+
+test("the feedback functions guard their inputs", () => {
+  const create = fs.readFileSync(path.join(repoRoot, "api", "feedback.js"), "utf8");
+  assert.match(create, /MIN_BODY/);
+  assert.match(create, /MAX_BODY/);
+  assert.match(create, /honeypot/);
+  assert.match(create, /RATE_MAX/);
+  assert.match(create, /sha256\(clientIp\(req\), salt\)/, "the IP is stored only as a salted hash");
+  assert.match(create, /tokenHash/);
+
+  const single = fs.readFileSync(path.join(repoRoot, "api", "feedback", "[id].js"), "utf8");
+  assert.match(single, /x-ticket-token/);
+  assert.match(single, /token_hash = \$2|sha256\(token, salt\)/);
+
+  const admin = fs.readFileSync(path.join(repoRoot, "api", "admin", "tickets.js"), "utf8");
+  assert.match(admin, /ADMIN_TOKEN/);
+  assert.match(admin, /secretsMatch/);
+
+  const store = fs.readFileSync(path.join(repoRoot, "api", "_lib", "tickets.js"), "utf8");
+  assert.match(store, /CREATE TABLE IF NOT EXISTS feedback_tickets/);
+  assert.match(store, /token_hash text NOT NULL/);
+});
+
+test("every feedback string exists in both languages", () => {
+  const block = (marker) => {
+    const start = i18nSource.indexOf(marker);
+    const end = i18nSource.indexOf("  };\n", start);
+    return i18nSource.slice(start, end);
+  };
+  const fa = block("    fa: {\n");
+  const en = block("    en: {\n");
+  const keys = (text) => new Set([...text.matchAll(/^\s{6}(feedback_[a-z0-9_]+):/gm)].map((m) => m[1]));
+  const faKeys = keys(fa);
+  const enKeys = keys(en);
+  assert.ok(faKeys.size >= 25, "feedback copy is present");
+  assert.deepEqual([...faKeys].sort(), [...enKeys].sort(), "fa and en feedback keys match");
+});
