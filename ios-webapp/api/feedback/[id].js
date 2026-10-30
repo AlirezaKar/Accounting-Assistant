@@ -22,7 +22,6 @@ module.exports = async function handler(req, res) {
     const token = tokenFrom(req);
     if (!token) throw new ApiError(401, "token_required", "Ticket token is required.");
 
-    await tickets.ensureSchema();
     const salt = process.env.IP_HASH_SALT || process.env.ADMIN_TOKEN || "accounting-assistant";
     const tokenHash = sha256(token, salt);
 

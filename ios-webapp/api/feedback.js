@@ -56,8 +56,6 @@ module.exports = async function handler(req, res) {
       throw new ApiError(400, "too_fast", "Request rejected.");
     }
 
-    await tickets.ensureSchema();
-
     const salt = process.env.IP_HASH_SALT || process.env.ADMIN_TOKEN || "accounting-assistant";
     const ipHash = sha256(clientIp(req), salt);
     const recent = await tickets.countRecentFrom(ipHash, RATE_WINDOW_MINUTES);

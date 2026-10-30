@@ -1,18 +1,22 @@
 "use strict";
 
-// Ticket storage on Neon Postgres, reached over its HTTP SQL endpoint so the
-// functions need no dependencies and no connection pool. The connection string
-// only ever lives in the server environment.
+// Ticket storage in Neon Postgres.
 //
-// The table is created on the first request of a cold start, which keeps setup
-// to "paste one environment variable".
+// Driver: `pg` (node-postgres) with one module-level Pool that survives across
+// requests. On Vercel the function runs on Fluid compute, so the pool is reused
+// and `attachDatabasePool` lets the platform drain it between invocations.
+// The connection string is the **pooled** one (`DATABASE_URL`, host contains
+// `-pooler`); migrations use the direct string (`DATABASE_URL_UNPOOLED`).
+//
+// Schemas are code: `db/migrations/*.sql` applied by `npm run db:migrate`.
+// Nothing is created at request time - a missing table says so explicitly.
 
 const { ApiError } = require("./http");
 
 const STATUSES = ["pending", "answered"];
 const KINDS = ["idea", "critic", "problem"];
 
-let schemaPromise = null;
+let poolPromise = null;
 
 function connectionString() {
   return String(process.env.DATABASE_URL || process.env.POSTGRES_URL || "").trim();
@@ -22,79 +26,66 @@ function isConfigured() {
   return Boolean(connectionString());
 }
 
-async function sql(query, params = []) {
-  const url = connectionString();
-  if (!url) {
+async function getPool() {
+  if (!connectionString()) {
     throw new ApiError(503, "not_configured", "Feedback storage is not configured on this deployment.");
   }
-  let endpoint = String(process.env.NEON_HTTP_ENDPOINT || "").trim();
-  if (!endpoint) {
-    let host = "";
-    try {
-      host = new URL(url).host;
-    } catch (_) {
-      throw new ApiError(503, "bad_config", "DATABASE_URL is not a valid connection string.");
-    }
-    endpoint = `https://${host}/sql`;
-  }
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Neon-Connection-String": url,
-      "Neon-Raw-Text-Output": "true",
-      "Neon-Array-Mode": "false"
-    },
-    body: JSON.stringify({ query, params })
-  });
-  const text = await response.text();
-  let payload = null;
-  try {
-    payload = text ? JSON.parse(text) : {};
-  } catch (_) {
-    payload = null;
-  }
-  if (!response.ok || (payload && payload.message && !payload.rows)) {
-    const detail = payload && (payload.message || payload.error) ? payload.message || payload.error : `Storage returned ${response.status}.`;
-    throw new ApiError(502, "storage_error", String(detail).slice(0, 300));
-  }
-  return { rows: (payload && payload.rows) || [], rowCount: (payload && payload.rowCount) || 0 };
-}
-
-async function ensureSchema() {
-  if (!schemaPromise) {
-    schemaPromise = (async () => {
-      await sql(
-        `CREATE TABLE IF NOT EXISTS feedback_tickets (
-           id text PRIMARY KEY,
-           token_hash text NOT NULL,
-           kind text NOT NULL DEFAULT 'idea',
-           body text NOT NULL,
-           contact text,
-           contact_allowed boolean NOT NULL DEFAULT false,
-           locale text,
-           app_version text,
-           status text NOT NULL DEFAULT 'pending',
-           reply text,
-           replied_at timestamptz,
-           ip_hash text,
-           created_at timestamptz NOT NULL DEFAULT now()
-         )`
-      );
-      await sql(
-        `CREATE INDEX IF NOT EXISTS feedback_tickets_status_idx
-           ON feedback_tickets (status, created_at DESC)`
-      );
-      await sql(
-        `CREATE INDEX IF NOT EXISTS feedback_tickets_ip_idx
-           ON feedback_tickets (ip_hash, created_at DESC)`
-      );
+  if (!poolPromise) {
+    poolPromise = (async () => {
+      const { Pool } = require("pg");
+      const pool = new Pool({
+        connectionString: connectionString(),
+        max: Number(process.env.PG_POOL_MAX || 5),
+        idleTimeoutMillis: 30_000,
+        connectionTimeoutMillis: 10_000,
+        // Neon terminates TLS; the pooler needs it. Local/dev servers without
+        // sslmode in the URL keep plain TCP.
+        ssl: /sslmode=(require|verify-ca|verify-full)/.test(connectionString())
+          ? { rejectUnauthorized: /sslmode=(verify-ca|verify-full)/.test(connectionString()) }
+          : undefined
+      });
+      // A pooled client that dies (Neon scale-to-zero, network) must not crash
+      // the function with an unhandled error event.
+      pool.on("error", (error) => {
+        console.error("[feedback] idle pg client error:", error.message);
+      });
+      if (process.env.VERCEL) {
+        try {
+          const { attachDatabasePool } = require("@vercel/functions");
+          if (typeof attachDatabasePool === "function") attachDatabasePool(pool);
+        } catch (_) {
+          // Older bundles without @vercel/functions still work; the pool just
+          // is not drained explicitly between invocations.
+        }
+      }
+      return pool;
     })().catch((error) => {
-      schemaPromise = null;
+      poolPromise = null;
       throw error;
     });
   }
-  return schemaPromise;
+  return poolPromise;
+}
+
+async function sql(query, params = []) {
+  const pool = await getPool();
+  try {
+    const result = await pool.query(query, params);
+    return { rows: result.rows || [], rowCount: result.rowCount || 0 };
+  } catch (error) {
+    if (error && error.code === "42P01") {
+      throw new ApiError(503, "schema_missing", "Feedback table is missing; run `npm run db:migrate`.");
+    }
+    if (error && (error.code === "ECONNREFUSED" || error.code === "ENOTFOUND" || error.code === "ETIMEDOUT")) {
+      throw new ApiError(503, "storage_unreachable", "The feedback database could not be reached.");
+    }
+    throw error;
+  }
+}
+
+async function schemaReady() {
+  const { rows } = await sql(`SELECT to_regclass('public.feedback_tickets') IS NOT NULL AS ready`);
+  return Boolean(rows?.[0]?.ready);
 }
 
 async function countRecentFrom(ipHash, windowMinutes = 60) {
@@ -182,17 +173,37 @@ async function pendingCount() {
   return Number(rows?.[0]?.total || 0);
 }
 
+// Used by /api/health and by the local dev server.
+async function doctor() {
+  const report = { driver: "pg", storage: isConfigured() ? "configured" : "missing DATABASE_URL", database: "unknown", schema: "unknown" };
+  if (!isConfigured()) return report;
+  try {
+    const { rows } = await sql("SELECT version() AS version");
+    report.database = "ok";
+    report.server = String(rows?.[0]?.version || "").split(" ").slice(0, 2).join(" ");
+    report.schema = (await schemaReady()) ? "ready" : "missing (run npm run db:migrate)";
+  } catch (error) {
+    report.database = String(error.message || error).slice(0, 200);
+  }
+  return report;
+}
+
 module.exports = {
   STATUSES,
   KINDS,
   isConfigured,
   sql,
-  ensureSchema,
+  schemaReady,
   countRecentFrom,
   insertTicket,
   findByToken,
   deleteByToken,
   listTickets,
   answerTicket,
-  pendingCount
+  pendingCount,
+  doctor,
+  // test hook: drop the cached pool (the migration script and tests use it)
+  _resetPool: () => {
+    poolPromise = null;
+  }
 };

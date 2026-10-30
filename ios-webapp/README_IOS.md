@@ -44,7 +44,7 @@ A standalone **iOS Progressive Web App (PWA)** designed specifically for **iPhon
 ## 📱 How to Use on Your iPhone (iOS)
 
 ### Local testing
-Run `python server.py` and open `http://localhost:8080` on that same computer. To use the app on an iPhone over Wi-Fi, use an HTTPS host/tunnel: plain `http://192.168...` cannot access Web Crypto and is not supported.
+Run `npm run dev` (or `npm run dev:demo` for a throwaway Postgres) and open `http://localhost:8080` on that same computer. To use the app on an iPhone over Wi-Fi, use an HTTPS host/tunnel: plain `http://192.168...` cannot access Web Crypto and is not supported.
 
 ### Option 2: Free Static Hosting (GitHub Pages / Netlify / Vercel)
 Because `ios-webapp/` is a self-contained static PWA (`index.html`, `manifest.json`, `sw.js`, `css/`, `js/`, `assets/`), you can also enable **GitHub Pages** on the `ios-webapp` folder and install it directly on your iPhone from your HTTPS GitHub Pages URL.
@@ -60,26 +60,60 @@ types (plus the app version and language, which they can untick).
 | Endpoint | Purpose |
 | --- | --- |
 | `POST /api/feedback` | creates a ticket; answers `{ id, token, status }` |
-| `POST /api/feedback/lookup` | returns the state of the tickets a device owns (`{ tickets: [{ id, token }] }`) |
-| `GET` / `DELETE /api/feedback/:id` | read or delete one ticket; needs the `x-ticket-token` header |
+| `POST /api/feedback/lookup` | returns the state of the tickets a device owns |
+| `GET` / `DELETE /api/feedback/:id` | read or delete one ticket; needs `x-ticket-token` |
 | `GET` / `POST /api/admin/tickets` | inbox and replies; needs `Authorization: Bearer <ADMIN_TOKEN>` |
-| `GET /api/health` | says whether storage, admin token and Telegram are configured |
+| `GET /api/health` | storage driver, database, schema, admin and Telegram state |
 
-### Enable it on Vercel
+Storage is **Neon Postgres** through `pg` (node-postgres): one module-level pool,
+registered with `attachDatabasePool` on Vercel so Fluid compute can drain it.
+The schema is code: `db/migrations/*.sql`, applied by `npm run db:migrate`. No
+request handler ever creates a table.
 
-1. Create a free Neon project and copy the **pooled** connection string.
-2. Add these environment variables to the `accounting-assistant-ios-webapp` project
-   (Production + Preview), then redeploy:
+### First-time setup
 
-   | Variable | Required | Notes |
-   | --- | --- | --- |
-   | `DATABASE_URL` | yes | Postgres/Neon connection string; the table is created on first use |
-   | `ADMIN_TOKEN` | yes | long random string; this is the admin page password |
-   | `IP_HASH_SALT` | recommended | salt for the rate-limit IP hash (defaults to `ADMIN_TOKEN`) |
-   | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | optional | a chat message per new ticket |
+```bash
+npm install
+neon login                 # opens the browser once
+neon deploy                # applies neon.ts, pulls DATABASE_URL into .env.local
+npm run db:migrate         # creates feedback_tickets (+ schema_migrations)
+npm run dev                # http://localhost:8080 with the real api/ handlers
+```
 
-3. Open `/api/health` — it should report `database: ok`, `admin: configured`.
-4. Open `/feedback-admin`, paste the `ADMIN_TOKEN`, and answer tickets there.
+`neon deploy` writes `.env.local` (git-ignored) with `DATABASE_URL` (pooled) and
+`DATABASE_URL_UNPOOLED` (direct, used by the migration only). Add the rest
+yourself — `.env.example` lists every variable the code reads:
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `DATABASE_URL` | yes | pooled Neon string (`-pooler` host) |
+| `DATABASE_URL_UNPOOLED` | for migrations | direct string |
+| `ADMIN_TOKEN` | yes | `openssl rand -hex 32`; your inbox password |
+| `IP_HASH_SALT` | recommended | `openssl rand -hex 16`; salt for the rate-limit hash |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | optional | one chat message per new ticket |
+
+On Vercel set the same variables for Production + Preview, then redeploy (env
+vars only reach a new deployment). `GET /api/health` should report
+`"database":"ok"` and `"schema":"ready"`.
+
+### Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run build` | verifies the static shell, asset versions, handler loading, deps and that schema still lives in migrations |
+| `npm run dev` | static app + the real `api/` handlers (needs `DATABASE_URL`) |
+| `npm run dev:demo` | same, but boots a throwaway embedded Postgres so you need no Neon account |
+| `npm run db:migrate` | applies pending migrations; `-- --dry-run` lists them |
+| `npm run test` | jsdom UI suite (no database) |
+| `npm run test:api` | end-to-end: real Postgres → migrations → real handlers → HTTP |
+
+### Telegram ping
+
+1. **@BotFather** → `/newbot` → copy the token into `TELEGRAM_BOT_TOKEN`.
+2. Send your bot any message (a bot cannot start a chat), then open
+   `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `chat.id` into
+   `TELEGRAM_CHAT_ID`. For a group, add the bot and use the negative id.
+3. A failed ping never fails a ticket; the ticket is stored either way.
 
 ### Privacy rules the code keeps
 
@@ -89,3 +123,5 @@ types (plus the app version and language, which they can untick).
   encrypted local state, so a database dump cannot read anyone's reply.
 - IPs are stored only as a salted hash and only to rate-limit (6 tickets/hour).
 - `DELETE /api/feedback/:id` really removes the row, and the app shows the button.
+- Prune answered tickets when you like:
+  `delete from feedback_tickets where status = 'answered' and replied_at < now() - interval '90 days';`

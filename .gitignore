@@ -34,3 +34,4 @@ Thumbs.db
 
 # JavaScript test dependencies
 node_modules/
+.neon

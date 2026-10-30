@@ -22,7 +22,6 @@ module.exports = async function handler(req, res) {
       sendJson(res, 200, { tickets: [] });
       return;
     }
-    await tickets.ensureSchema();
     const salt = process.env.IP_HASH_SALT || process.env.ADMIN_TOKEN || "accounting-assistant";
     const rows = await Promise.all(
       asked

@@ -1,0 +1,17 @@
+{
+  "dependencies": {
+    "@neon/config": "^1.9.6",
+    "@neon/env": "^1.6.6"
+  },
+  "name": "accounting-assistant",
+  "private": true,
+  "description": "Local-first accounting app. The iPhone PWA lives in ios-webapp/ and is the Vercel project root.",
+  "scripts": {
+    "build": "npm --prefix ios-webapp run build",
+    "dev": "npm --prefix ios-webapp run dev",
+    "dev:demo": "npm --prefix ios-webapp run dev:demo",
+    "db:migrate": "npm --prefix ios-webapp run db:migrate",
+    "test": "npm --prefix ios-webapp run test",
+    "test:api": "npm --prefix ios-webapp run test:api"
+  }
+}

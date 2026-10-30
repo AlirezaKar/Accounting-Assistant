@@ -27,7 +27,8 @@ Accounting-Assistant/
     ├── index.html                   # iOS-optimized PWA shell with Safe Area Insets
     ├── manifest.json                # Web App Manifest for "Add to Home Screen"
     ├── sw.js                        # Offline Service Worker
-    ├── server.py                    # Local HTTP server (0.0.0.0:8080) for Wi-Fi / preview
+    ├── api/                         # Vercel functions: feedback tickets → Neon Postgres
+    ├── db/migrations/               # Schema as code (npm run db:migrate)
     ├── css/styles.css               # iOS calm flat light/dark design, dock & sheet modals
     ├── js/i18n.js                   # Bilingual FA/EN dictionary, Jalali dates & Toman words
     ├── js/store.js                  # Offline persistence & compatible JSON/CSV backup engine
@@ -78,7 +79,7 @@ On Windows (Python 3.11+ when running from source):
 - **Build standalone `.exe`**: Double-click `windows-desktop\build_exe.bat` to generate `windows-desktop\dist\AccountingAssistant.exe`.
 
 ### 2. iOS / iPhone Web App (`ios-webapp/`)
-- Deploy `ios-webapp/` on HTTPS (for example, Vercel). Local testing on the same computer can use `python ios-webapp/server.py` at `http://localhost:8080`. Plain HTTP over a Wi-Fi IP is not supported by the encrypted browser vault.
+- Deploy `ios-webapp/` on HTTPS (for example, Vercel). Local testing on the same computer can use `npm run dev` in `ios-webapp/` (or `npm run dev:demo` for a throwaway database) at `http://localhost:8080`. Plain HTTP over a Wi-Fi IP is not supported by the encrypted browser vault.
 - In iPhone Safari, tap **Share → Add to Home Screen** to install it as a full-screen offline iOS app.
 
 ## 🔐 Storage, Migration & Recovery

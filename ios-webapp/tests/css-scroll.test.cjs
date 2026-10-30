@@ -725,8 +725,19 @@ test("the feedback functions guard their inputs", () => {
   assert.match(admin, /secretsMatch/);
 
   const store = fs.readFileSync(path.join(repoRoot, "api", "_lib", "tickets.js"), "utf8");
-  assert.match(store, /CREATE TABLE IF NOT EXISTS feedback_tickets/);
-  assert.match(store, /token_hash text NOT NULL/);
+  const migrations = fs
+    .readdirSync(path.join(repoRoot, "db", "migrations"))
+    .filter((file) => file.endsWith(".sql"))
+    .map((file) => fs.readFileSync(path.join(repoRoot, "db", "migrations", file), "utf8"))
+    .join("\n");
+  // Schema is code: the table comes from a migration, never from a request.
+  assert.match(migrations, /CREATE TABLE IF NOT EXISTS feedback_tickets/);
+  assert.match(migrations, /token_hash text NOT NULL/);
+  assert.doesNotMatch(store, /CREATE TABLE/i, "handlers must not create tables");
+  // The wired driver is node-postgres with one shared pool.
+  assert.match(store, /require\("pg"\)/);
+  assert.match(store, /attachDatabasePool/);
+  assert.match(store, /process\.env\.DATABASE_URL/);
 });
 
 test("every feedback string exists in both languages", () => {
