@@ -83,9 +83,24 @@ async function sql(query, params = []) {
   }
 }
 
+// Every table and column the handlers rely on. A half-applied schema is worse
+// than none: health must name what is missing instead of saying "ready".
+const REQUIRED_SCHEMA = [
+  { name: "feedback_tickets", check: "to_regclass('public.feedback_tickets') IS NOT NULL" },
+  { name: "feedback_tickets.device_id", check: "EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'feedback_tickets' AND column_name = 'device_id')" },
+  { name: "devices", check: "to_regclass('public.devices') IS NOT NULL" },
+  { name: "admin_auth_failures", check: "to_regclass('public.admin_auth_failures') IS NOT NULL" },
+  { name: "telegram_messages", check: "to_regclass('public.telegram_messages') IS NOT NULL" }
+];
+
+async function missingSchema() {
+  const { rows } = await sql(`SELECT ${REQUIRED_SCHEMA.map((item) => `(${item.check}) AS "${item.name}"`).join(", ")}`);
+  const row = rows?.[0] || {};
+  return REQUIRED_SCHEMA.filter((item) => !row[item.name]).map((item) => item.name);
+}
+
 async function schemaReady() {
-  const { rows } = await sql(`SELECT to_regclass('public.feedback_tickets') IS NOT NULL AS ready`);
-  return Boolean(rows?.[0]?.ready);
+  return (await missingSchema()).length === 0;
 }
 
 async function countRecentFrom(ipHash, windowMinutes = 60) {
@@ -200,7 +215,8 @@ async function doctor() {
     const { rows } = await sql("SELECT version() AS version");
     report.database = "ok";
     report.server = String(rows?.[0]?.version || "").split(" ").slice(0, 2).join(" ");
-    report.schema = (await schemaReady()) ? "ready" : "missing (run npm run db:migrate)";
+    const missing = await missingSchema();
+    report.schema = missing.length ? `missing (${missing.join(", ")} — run npm run db:migrate)` : "ready";
   } catch (error) {
     report.database = String(error.message || error).slice(0, 200);
   }
@@ -295,6 +311,7 @@ module.exports = {
   isConfigured,
   sql,
   schemaReady,
+  missingSchema,
   countRecentFrom,
   insertTicket,
   findByToken,
