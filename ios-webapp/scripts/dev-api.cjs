@@ -1,0 +1,148 @@
+#!/usr/bin/env node
+"use strict";
+
+// Local dev server: the static app plus the real api/ handlers, so the Feedback
+// page can be exercised against a real Postgres before deploying.
+//
+//   npm run dev            # http://localhost:8080
+//   PORT=8787 npm run dev
+//
+// It is deliberately a thin stand-in for Vercel: same handler signature, same
+// /api routing, same env vars (DATABASE_URL, ADMIN_TOKEN, …). No dev-only
+// behavior lives in the handlers themselves.
+
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const WEB_DIR = path.join(__dirname, "..");
+
+function loadEnvFile(file) {
+  if (!fs.existsSync(file)) return;
+  for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+    const match = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
+    if (!match) continue;
+    const [, key, rawValue] = match;
+    if (process.env[key]) continue;
+    process.env[key] = rawValue.replace(/^["']|["']$/g, "");
+  }
+}
+
+loadEnvFile(path.join(WEB_DIR, ".env.local"));
+loadEnvFile(path.join(WEB_DIR, ".env"));
+
+const PORT = Number(process.env.PORT || 8080);
+
+// Same routing table Vercel derives from the file tree.
+const ROUTES = [
+  { pattern: /^\/api\/feedback$/, file: "api/feedback.js" },
+  { pattern: /^\/api\/feedback\/lookup$/, file: "api/feedback/lookup.js" },
+  { pattern: /^\/api\/feedback\/([^/]+)$/, file: "api/feedback/[id].js", param: "id" },
+  { pattern: /^\/api\/admin\/tickets$/, file: "api/admin/tickets.js" },
+  { pattern: /^\/api\/health$/, file: "api/health.js" }
+];
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".webmanifest": "application/manifest+json",
+  ".ico": "image/x-icon",
+  ".txt": "text/plain; charset=utf-8"
+};
+
+function readJsonBody(req) {
+  return new Promise((resolve) => {
+    const chunks = [];
+    req.on("data", (chunk) => chunks.push(chunk));
+    req.on("end", () => {
+      const raw = Buffer.concat(chunks).toString("utf8");
+      if (!raw) return resolve(undefined);
+      try {
+        resolve(JSON.parse(raw));
+      } catch (_) {
+        resolve(raw);
+      }
+    });
+  });
+}
+
+function decorateResponse(res) {
+  res.status = (code) => {
+    res.statusCode = code;
+    return res;
+  };
+  res.json = (payload) => {
+    if (!res.headersSent) res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.end(JSON.stringify(payload));
+    return res;
+  };
+  res.send = (payload) => {
+    res.end(typeof payload === "string" ? payload : JSON.stringify(payload));
+    return res;
+  };
+  return res;
+}
+
+async function handleApi(req, res, pathname, query) {
+  for (const route of ROUTES) {
+    const match = route.pattern.exec(pathname);
+    if (!match) continue;
+    const { default: handler } = await import(`file://${path.join(WEB_DIR, route.file)}`);
+    req.query = { ...query };
+    if (route.param) req.query[route.param] = decodeURIComponent(match[1]);
+    req.body = await readJsonBody(req);
+    await handler(req, decorateResponse(res));
+    return true;
+  }
+  return false;
+}
+
+function serveStatic(req, res, pathname) {
+  const relative = pathname === "/" ? "index.html" : decodeURIComponent(pathname).replace(/^\/+/, "");
+  const filePath = path.join(WEB_DIR, relative);
+  if (!filePath.startsWith(WEB_DIR)) {
+    res.writeHead(403).end("Forbidden");
+    return;
+  }
+  const target = fs.existsSync(filePath) && fs.statSync(filePath).isDirectory() ? path.join(filePath, "index.html") : filePath;
+  // /feedback-admin -> feedback-admin.html, like Vercel's cleanUrls.
+  const resolved = fs.existsSync(target) ? target : `${target}.html`;
+  if (!fs.existsSync(resolved)) {
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Not found");
+    return;
+  }
+  res.writeHead(200, {
+    "Content-Type": MIME[path.extname(resolved)] || "application/octet-stream",
+    "Cache-Control": "no-cache"
+  });
+  fs.createReadStream(resolved).pipe(res);
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+  try {
+    if (url.pathname.startsWith("/api/")) {
+      const handled = await handleApi(req, res, url.pathname, Object.fromEntries(url.searchParams));
+      if (!handled) res.writeHead(404, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "not_found" }));
+      return;
+    }
+    serveStatic(req, res, url.pathname);
+  } catch (error) {
+    console.error("[dev] handler crashed:", error);
+    if (!res.headersSent) res.writeHead(500, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "server_error", message: error.message }));
+  }
+});
+
+server.listen(PORT, "0.0.0.0", () => {
+  const storage = process.env.DATABASE_URL ? "DATABASE_URL set" : "DATABASE_URL missing (feedback will 503)";
+  console.log("============================================================");
+  console.log("🍏 Accounting Assistant — dev server (static + real api/)");
+  console.log(`   http://localhost:${PORT}`);
+  console.log(`   inbox: /feedback-admin  ·  health: /api/health`);
+  console.log(`   storage: ${storage}  ·  admin: ${process.env.ADMIN_TOKEN ? "ADMIN_TOKEN set" : "ADMIN_TOKEN missing"}`);
+  console.log("============================================================");
+});

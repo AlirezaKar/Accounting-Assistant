@@ -19,7 +19,6 @@ function requireAdmin(req) {
 module.exports = async function handler(req, res) {
   try {
     requireAdmin(req);
-    await tickets.ensureSchema();
 
     if (req.method === "GET") {
       const status = String(req.query?.status || "").trim();
