@@ -1,4 +1,6 @@
 {
+  "buildCommand": "npm run build",
+  "outputDirectory": "public",
   "version": 2,
   "cleanUrls": true,
   "headers": [
