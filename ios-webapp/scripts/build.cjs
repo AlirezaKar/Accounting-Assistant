@@ -136,6 +136,35 @@ check("environment documentation", () => {
   return `${readVars.size} variables documented`;
 });
 
+// Vercel serves `public/`: once a package.json has a build script the project is
+// built, not copied, so the static shell has to be emitted explicitly. `api/`
+// stays out of it - the functions are detected from the project root.
+check("publishable output", () => {
+  const out = path.join(ROOT, "public");
+  fs.rmSync(out, { recursive: true, force: true });
+  const entries = ["index.html", "manifest.json", "sw.js", "robots.txt", "feedback-admin.html", "js", "css", "assets"];
+  let files = 0;
+  for (const entry of entries) {
+    const from = path.join(ROOT, entry);
+    if (!fs.existsSync(from)) throw new Error(`${entry} is missing`);
+    const to = path.join(out, entry);
+    const stat = fs.statSync(from);
+    if (stat.isDirectory()) {
+      fs.cpSync(from, to, { recursive: true });
+      files += fs.readdirSync(to, { recursive: true }).filter((name) => fs.statSync(path.join(to, name)).isFile()).length;
+    } else {
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.copyFileSync(from, to);
+      files += 1;
+    }
+  }
+  if (!fs.existsSync(path.join(out, "index.html"))) throw new Error("public/index.html was not written");
+  for (const forbidden of ["api", "node_modules", "tests", "scripts", ".env.local"]) {
+    if (fs.existsSync(path.join(out, forbidden))) throw new Error(`${forbidden} must not be published`);
+  }
+  return `${files} files in public/`;
+});
+
 console.log("");
 console.log(notes.length ? notes.map((note) => `· ${note}`).join("\n") : "· no warnings");
 if (problems.length) {
