@@ -282,6 +282,40 @@ async function main() {
       check("deleting in the app removes the row", (w.AppStore.getSettings().feedback_tickets || []).length === 0);
       const uiGone = await call(base, "GET", "/api/admin/tickets", { headers: { Authorization: `Bearer ${ADMIN_TOKEN}` } });
       check("and it is gone from the database", !uiGone.body.tickets.some((row) => row.id === uiId));
+
+      // The admin panel, inside the app, against the same database.
+      const otherDevice = await call(base, "POST", "/api/feedback", {
+        body: { body: "پیام از دستگاه دیگر", kind: "problem", elapsed: 5000 }
+      });
+      const titleEl = d.querySelector("#iosContent .page-title");
+      check("no Manage button before the token is entered", !d.getElementById("btnFeedbackManage"));
+      for (let i = 0; i < 5; i += 1) titleEl.click();
+      check("five taps open the admin sign-in", !d.getElementById("feedbackAdminOverlay").hidden);
+      d.getElementById("feedbackAdminToken").value = ADMIN_TOKEN;
+      d.getElementById("btnFeedbackAdminSignIn").click();
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      check("the inbox opens inside the app", d.querySelector("#iosContent .page-title")?.textContent.trim() === "مدیریت بازخورد");
+      check(
+        "the ticket from the other device is listed",
+        Boolean(d.querySelector(`[data-admin-ticket="${otherDevice.body.id}"]`)),
+        otherDevice.body.id
+      );
+      check("the token is never rendered", !d.getElementById("iosContent").textContent.includes(ADMIN_TOKEN));
+      const replyBox = d.querySelector(`[data-admin-reply="${otherDevice.body.id}"]`);
+      replyBox.value = "از داخل برنامه جواب دادم";
+      d.querySelector(`[data-admin-send="${otherDevice.body.id}"]`).click();
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      check("the reply is saved from the app", d.querySelector(".feedback-admin-ticket .feedback-status.answered") !== null);
+      const seenByUser = await call(base, "POST", "/api/feedback/lookup", {
+        body: { tickets: [{ id: otherDevice.body.id, token: otherDevice.body.token }] }
+      });
+      check("the sending device sees it answered", seenByUser.body.tickets?.[0]?.status === "answered");
+      check("with the admin reply text", String(seenByUser.body.tickets?.[0]?.reply || "").includes("از داخل برنامه"));
+      // Signing out hides the button again.
+      d.getElementById("btnFeedbackAdminSignOut").click();
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      check("signing out removes the token", w.AppStore.getSettings().feedback_admin_token === "");
+      check("and the Manage button", !d.getElementById("btnFeedbackManage"));
       w.close();
     }
 

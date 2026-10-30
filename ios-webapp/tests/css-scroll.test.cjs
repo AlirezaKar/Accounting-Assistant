@@ -754,3 +754,44 @@ test("every feedback string exists in both languages", () => {
   assert.ok(faKeys.size >= 25, "feedback copy is present");
   assert.deepEqual([...faKeys].sort(), [...enKeys].sort(), "fa and en feedback keys match");
 });
+
+test("the admin inbox stays hidden until this device holds the token", () => {
+  // No token → no button, no gate class, no request.
+  const render = appSource.slice(appSource.indexOf("function renderFeedback(container)"), appSource.indexOf("function renderTerms("));
+  assert.match(render, /const adminToken = feedbackAdminToken\(\);/);
+  assert.match(render, /adminToken\s*\n\s*\? `<button[^`]*btnFeedbackManage/, "the Manage button is rendered only with a token");
+  assert.match(render, /feedbackView === "admin" && feedbackAdminToken\(\)/, "the admin view itself needs the token");
+  // The token lives in the encrypted settings store, never in localStorage keys or markup.
+  assert.match(appSource, /Store\.updateSetting\("feedback_admin_token"/);
+  assert.doesNotMatch(appSource, /localStorage\.setItem\([^)]*admin_token/i);
+  // Signing in is a discreet five-tap gesture on the page title.
+  const gate = appSource.slice(appSource.indexOf("function bindFeedbackAdminGate("), appSource.indexOf("function bindFeedbackAdminSignIn("));
+  assert.match(gate, /feedbackTitleTaps >= 5/);
+  assert.match(gate, /setTimeout\([\s\S]*2000/, "the tap counter expires");
+});
+
+test("the admin inbox talks to the API with a Bearer token and handles refusal", () => {
+  const fetchFn = appSource.slice(appSource.indexOf("async function fetchAdminTickets("), appSource.indexOf("async function loadFeedbackAdminTickets("));
+  assert.match(fetchFn, /Authorization: `Bearer \$\{token\}`/);
+  assert.match(fetchFn, /status === 401[\s\S]*kind: "auth"/);
+  assert.match(fetchFn, /status === 503[\s\S]*kind: "config"/);
+  const reply = appSource.slice(appSource.indexOf("async function sendFeedbackAdminReply("), appSource.indexOf("function renderFeedbackAdmin(container)"));
+  assert.match(reply, /method: "POST"/);
+  assert.match(reply, /JSON\.stringify\(\{ id, reply \}\)/);
+  assert.match(reply, /status === 401[\s\S]*renderFeedbackAdminTickets\(\)/, "a refused reply re-prompts for sign-in");
+  const ui = appSource.slice(appSource.indexOf("function renderFeedbackAdminTickets("), appSource.indexOf("async function sendFeedbackAdminReply("));
+  assert.match(ui, /feedback_admin_expired/, "an expired token explains itself");
+});
+
+test("the admin panel reuses the page furniture and is styled", () => {
+  assert.match(blockAfter("\n.feedback-admin-filters {"), /margin-bottom/);
+  assert.match(blockAfter("\n.feedback-admin-reply {"), /min-height/);
+  assert.match(blockAfter("\n.feedback-admin-error .note-text {"), /var\(--expense\)/);
+  const panel = appSource.slice(appSource.indexOf("function renderFeedbackAdmin(container)"), appSource.indexOf("function bindFeedbackAdminGate("));
+  assert.match(panel, /pageHeadHtml\(\{/, "the panel keeps the page head + back button");
+  assert.match(panel, /data-admin-filter=/, "filters are chips");
+  assert.match(panel, /btnFeedbackAdminSignOut/, "there is a way out of admin mode");
+  for (const key of ["feedback_manage", "feedback_admin_title", "feedback_admin_signed_out", "feedback_admin_expired"]) {
+    assert.match(i18nSource, new RegExp(`${key}:`), `${key} exists`);
+  }
+});

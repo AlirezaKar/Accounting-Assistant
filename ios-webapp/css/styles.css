@@ -5523,3 +5523,61 @@ body.tutorial-open {
   font-weight: 700;
   cursor: pointer;
 }
+
+/* --- Feedback inbox (admin panel inside the app) -------------------------- */
+/* Visible only on a device that holds the admin token: no token, no button. */
+.feedback-manage {
+  margin-inline-start: auto;
+}
+
+.page-title.feedback-admin-gate {
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.feedback-admin-filters {
+  margin-bottom: var(--space-3);
+}
+
+.feedback-admin-panel {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.feedback-admin-ticket {
+  border-top: 1px solid var(--border-color);
+  padding: 12px 0;
+}
+
+.feedback-admin-ticket:first-child {
+  border-top: none;
+  padding-top: 2px;
+}
+
+.feedback-admin-contact {
+  color: var(--accent);
+  text-decoration: none;
+  word-break: break-all;
+}
+
+.feedback-admin-reply {
+  margin-top: 10px;
+  min-height: 74px;
+}
+
+.feedback-admin-send {
+  margin-top: 8px;
+}
+
+.feedback-admin-error {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 4px 0;
+}
+
+.feedback-admin-error .note-text {
+  margin: 0;
+  color: var(--expense);
+}
