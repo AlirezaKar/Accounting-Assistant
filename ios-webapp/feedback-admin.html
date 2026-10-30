@@ -61,10 +61,10 @@
 
   <section class="card" id="loginCard">
     <div class="row">
-      <input id="tokenInput" type="password" autocomplete="off" placeholder="ADMIN_TOKEN" aria-label="Admin token" style="flex:1 1 240px" />
+      <input id="tokenInput" type="password" autocomplete="current-password" placeholder="ADMIN_PAGE_KEY" aria-label="Admin password" style="flex:1 1 240px" />
       <button class="primary" id="btnLogin" type="button">باز کردن · Open</button>
     </div>
-    <p class="meta" style="margin:10px 0 0">The token is kept in this tab only (sessionStorage) and sent as a Bearer header.</p>
+    <p class="meta" style="margin:10px 0 0">The password is exchanged once for a 12-hour session; only that session is kept in this tab. The machine <code>ADMIN_TOKEN</code> is not accepted here — it never touches a browser.</p>
   </section>
 
   <section class="card hidden" id="inboxCard">
@@ -87,7 +87,7 @@
 
 <script>
 (() => {
-  const TOKEN_KEY = "aa-feedback-admin-token";
+  const TOKEN_KEY = "aa-feedback-admin-session";
   const $ = (id) => document.getElementById(id);
   let token = "";
   let filter = "";
@@ -110,6 +110,9 @@
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(options.headers || {}) }
     });
     const payload = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+      signedOut("The session expired. Enter the password again.");
+    }
     if (!response.ok) throw new Error(payload.message || payload.error || `HTTP ${response.status}`);
     return payload;
   }
@@ -190,25 +193,51 @@
     load().catch((error) => toast(error.message));
   }
 
-  $("btnLogin").addEventListener("click", () => {
-    token = $("tokenInput").value.trim();
-    if (!token) return;
-    try {
-      sessionStorage.setItem(TOKEN_KEY, token);
-    } catch (_) {}
-    showInbox();
-  });
-  $("tokenInput").addEventListener("keydown", (event) => {
-    if (event.key === "Enter") $("btnLogin").click();
-  });
-  $("btnRefresh").addEventListener("click", () => load().catch((error) => toast(error.message)));
-  $("btnLogout").addEventListener("click", () => {
+  function signedOut(message) {
     token = "";
     try {
       sessionStorage.removeItem(TOKEN_KEY);
     } catch (_) {}
     $("inboxCard").classList.add("hidden");
     $("loginCard").classList.remove("hidden");
+    if (message) toast(message);
+  }
+
+  $("btnLogin").addEventListener("click", async () => {
+    const key = $("tokenInput").value.trim();
+    if (!key) return;
+    const button = $("btnLogin");
+    button.disabled = true;
+    try {
+      const response = await fetch("/api/admin/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (response.status === 401) throw new Error("رمز نادرست است · That password is wrong.");
+      if (response.status === 429) throw new Error("تلاش زیاد · Too many attempts. Wait 15 minutes.");
+      if (response.status === 503) throw new Error("ADMIN_PAGE_KEY تنظیم نشده است · ADMIN_PAGE_KEY is not set.");
+      if (!response.ok || !payload.token) throw new Error(payload.message || payload.error || `HTTP ${response.status}`);
+      token = payload.token;
+      $("tokenInput").value = "";
+      try {
+        sessionStorage.setItem(TOKEN_KEY, token);
+      } catch (_) {}
+      showInbox();
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  $("tokenInput").addEventListener("keydown", (event) => {
+    if (event.key === "Enter") $("btnLogin").click();
+  });
+  $("btnRefresh").addEventListener("click", () => load().catch((error) => toast(error.message)));
+  $("btnLogout").addEventListener("click", () => {
+    fetch("/api/admin/session", { method: "DELETE", headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
+    signedOut("");
   });
   document.addEventListener("click", (event) => {
     const chip = event.target.closest("[data-filter]");
@@ -226,14 +255,23 @@
     if (send) sendReply(send.getAttribute("data-send"));
   });
 
-  try {
-    const saved = sessionStorage.getItem(TOKEN_KEY);
-    if (saved) {
-      token = saved;
-      $("tokenInput").value = saved;
+  // A saved session is checked before it is trusted: it may have expired.
+  (async () => {
+    let saved = "";
+    try {
+      saved = sessionStorage.getItem(TOKEN_KEY) || "";
+    } catch (_) {}
+    if (!saved) return;
+    token = saved;
+    try {
+      const response = await fetch("/api/admin/session", { headers: { Authorization: `Bearer ${saved}` } });
+      const payload = await response.json().catch(() => ({}));
+      if (payload.valid === true) showInbox();
+      else signedOut("The session expired. Enter the password again.");
+    } catch (_) {
       showInbox();
     }
-  } catch (_) {}
+  })();
 })();
 </script>
 </body>

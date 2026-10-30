@@ -55,15 +55,27 @@ Keep your encrypted backup and its passphrase before clearing Safari website dat
 
 The app itself stays local: no account, no sync, no server copy of the ledger. The
 **More → Feedback** page is the one exception, and it sends only the text the user
-types (plus the app version and language, which they can untick).
+types, always with the app version and language (they say what the report is
+about, never who wrote it).
+
+Each install also carries a **device identity**: a random 32-byte secret made on
+the device, kept in the encrypted store and sent as `x-device-secret`. The server
+stores only its SHA-256 and hands back a code such as `DV-7K3QX9`. It is not a
+login — nothing is created on the device, no existing data is touched — but it
+behaves like an account for support: a ticket remembers which device sent it, and
+that device can read (or delete) everything it ever sent even if its local list is
+gone. Registering the same secret twice returns the same code.
 
 | Endpoint | Purpose |
 | --- | --- |
-| `POST /api/feedback` | creates a ticket; answers `{ id, token, status }` |
-| `POST /api/feedback/lookup` | returns the state of the tickets a device owns |
-| `GET` / `DELETE /api/feedback/:id` | read or delete one ticket; needs `x-ticket-token` |
-| `GET` / `POST /api/admin/tickets` | inbox and replies; needs `Authorization: Bearer <ADMIN_TOKEN>` |
-| `GET /api/health` | storage driver, database, schema, admin and Telegram state |
+| `POST /api/feedback` | creates a ticket; answers `{ id, token, device_id, status }` |
+| `POST /api/feedback/lookup` | the state of a device's tickets (`x-device-secret`) or of the given tokens |
+| `GET` / `DELETE /api/feedback/:id` | read or delete one ticket; `x-ticket-token` or the device headers |
+| `POST /api/devices/register` | `x-device-secret` → `{ device_id }` (idempotent) |
+| `POST`/`GET`/`DELETE /api/admin/session` | password → 12-hour session · is it still valid · sign out |
+| `GET` / `POST /api/admin/tickets` | inbox and replies; a session or `Authorization: Bearer <ADMIN_TOKEN>` |
+| `POST /api/telegram/webhook` | answers tickets from the Telegram chat |
+| `GET /api/health` | storage driver, database, schema, both admin credentials and Telegram state |
 
 Storage is **Neon Postgres** through `pg` (node-postgres): one module-level pool,
 registered with `attachDatabasePool` on Vercel so Fluid compute can drain it.
@@ -88,9 +100,12 @@ yourself — `.env.example` lists every variable the code reads:
 | --- | --- | --- |
 | `DATABASE_URL` | yes | pooled Neon string (`-pooler` host) |
 | `DATABASE_URL_UNPOOLED` | for migrations | direct string |
-| `ADMIN_TOKEN` | yes | `openssl rand -hex 32`; your inbox password |
-| `IP_HASH_SALT` | recommended | `openssl rand -hex 16`; salt for the rate-limit hash |
+| `ADMIN_PAGE_KEY` | yes | the password you type (5 taps on the Feedback title, or `/feedback-admin`); a long passphrase |
+| `ADMIN_TOKEN` | yes | `openssl rand -hex 32`; machine credential for scripts/curl only — never typed into a browser |
+| `ADMIN_SESSION_SECRET` | optional | `openssl rand -hex 32`; signs sessions (defaults to a value derived from `ADMIN_PAGE_KEY`) |
+| `IP_HASH_SALT` | recommended | `openssl rand -hex 16`; salt for the rate-limit and device hashes |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | optional | one chat message per new ticket |
+| `TELEGRAM_WEBHOOK_SECRET` | for Telegram replies | `openssl rand -hex 24`; registered with the webhook |
 
 On Vercel set the same variables for Production + Preview, then redeploy (env
 vars only reach a new deployment). `GET /api/health` should report
@@ -107,36 +122,62 @@ vars only reach a new deployment). `GET /api/health` should report
 | `npm run test` | jsdom UI suite (no database) |
 | `npm run test:api` | end-to-end: real Postgres → migrations → real handlers → HTTP |
 
-### Telegram ping
+### Telegram ping and replies
 
 1. **@BotFather** → `/newbot` → copy the token into `TELEGRAM_BOT_TOKEN`.
 2. Send your bot any message (a bot cannot start a chat), then open
    `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `chat.id` into
    `TELEGRAM_CHAT_ID`. For a group, add the bot and use the negative id.
 3. A failed ping never fails a ticket; the ticket is stored either way.
+4. To answer tickets **from Telegram**, set `TELEGRAM_WEBHOOK_SECRET` and register
+   the webhook once (needs `ADMIN_TOKEN` and the deployed URL):
+
+   ```bash
+   npm run telegram:webhook -- https://your-app.vercel.app
+   ```
+
+   It calls `setWebhook` with `secret_token`, so only Telegram can post to
+   `/api/telegram/webhook`. Then, in the admin chat:
+
+   | You send | What happens |
+   | --- | --- |
+   | a reply to a ticket notification | that text is saved as the ticket's answer |
+   | `/reply FB-7K3QX9 your answer` | the same, by id |
+   | `/pending` | the tickets still waiting |
+   | `/help` | the three lines above |
+
+   The notification's message id is stored next to the ticket id, so a reply maps
+   back even when Telegram rewrites the text. Messages from any other chat are
+   ignored, and the answer is saved through the same function the panel uses.
 
 ### Managing tickets from the phone
 
-Open **More → Feedback**, then **tap the page title five times**: the admin sign-in
-window asks for `ADMIN_TOKEN` once. From then on that device shows a **Manage**
-button on the Feedback page, which opens an inbox inside the app — every ticket,
-«در انتظار / پاسخ داده» filters, the sender's email as a mailto link, and a reply
-box per ticket. «خروج» forgets the token again.
+Open **More → Feedback**, then **tap the page title five times**: the sign-in
+window asks for `ADMIN_PAGE_KEY`. The password is exchanged once at
+`POST /api/admin/session` for a 12-hour HMAC session; only the session is kept,
+in the encrypted app state. From then on that device shows a **Manage** button,
+which opens an inbox inside the app — every ticket, «در انتظار / پاسخ داده»
+filters, the sender's email as a mailto link, and a reply box per ticket.
+«خروج» drops the session.
 
-- The token is stored in the encrypted app state (not `localStorage`), sent only as
-  `Authorization: Bearer …`, and never rendered.
-- No token → no button, no panel and no admin request: a normal user only sees the
-  feedback form. A refused token (401) shows «کد مدیر پذیرفته نشد» and offers sign-in
-  again instead of failing silently.
-- `/feedback-admin` still exists for a desktop browser; the in-app panel is the same
-  API.
+- Two credentials, on purpose: the password is never stored on a device, and the
+  machine `ADMIN_TOKEN` cannot be obtained from one — so a stolen device or a
+  leaked session can never act as the deployment.
+- Wrong passwords are counted per hashed IP: five in fifteen minutes locks
+  sign-in for fifteen minutes (`admin_auth_failures`, no table for sessions).
+- No session → no button, no panel and no admin request: a normal user only sees
+  the feedback form. A refused session (401) shows the sign-in prompt instead of
+  failing silently.
+- `/feedback-admin` still exists for a desktop browser; it now asks for the same
+  password and keeps only the session in its tab.
 
 ### Privacy rules the code keeps
 
-- The ticket body, the optional email and (optionally) version/language are the only
+- The ticket body, the optional email, the version and the language are the only
   things sent; no transaction, goal, card or amount ever appears in a payload.
-- The server stores only `SHA-256(token)`; the token itself stays in the app's
-  encrypted local state, so a database dump cannot read anyone's reply.
+- The server stores only `SHA-256(token)` and `SHA-256(device secret)`; both secrets
+  stay in the app's encrypted local state, so a database dump cannot read anyone's
+  reply or impersonate a device.
 - IPs are stored only as a salted hash and only to rate-limit (6 tickets/hour).
 - `DELETE /api/feedback/:id` really removes the row, and the app shows the button.
 - Prune answered tickets when you like:

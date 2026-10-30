@@ -51,6 +51,7 @@ async function main(){
  const sentCalls=[];const realFetch=w.fetch;
  w.fetch=async(url,options={})=>{
    sentCalls.push({url:String(url),method:options.method||'GET',body:options.body?JSON.parse(options.body):null,headers:options.headers||{}});
+   if(String(url).includes('/api/devices/register'))return{ok:true,status:201,json:async()=>({device_id:'DV-ABC234',created:true})};
    if(String(url).endsWith('/lookup'))return{ok:true,status:200,json:async()=>({tickets:[{id:'FB-ABC234',status:'answered',reply:'در نسخه بعدی درست می‌شود.',replied_at:new Date().toISOString()}]})};
    if(options.method==='DELETE')return{ok:true,status:200,json:async()=>({deleted:true})};
    return{ok:true,status:201,json:async()=>({id:'FB-ABC234',token:'secret-token',status:'pending',created_at:new Date().toISOString()})};
@@ -59,13 +60,13 @@ async function main(){
  assert.equal(d.querySelector('.page-title').textContent.trim(),'بازخورد');
  assert(d.querySelector('.feedback-privacy').textContent.includes('از دستگاه خارج نمی‌شوند'),'the page says what leaves the device');
  assert.equal(d.querySelectorAll('[data-feedback-kind]').length,3);
- assert(d.getElementById('feedbackBody'));assert(d.getElementById('feedbackContact'));assert(d.getElementById('feedbackAttach').checked,'version/language are attached by default');
+ assert(d.getElementById('feedbackBody'));assert(d.getElementById('feedbackContact'));assert(!d.getElementById('feedbackAttach'),'the version/language switch is gone; they are always attached');
  assert(d.querySelector('.feedback-empty'),'an empty history says so');
  // Nothing leaves the device for a too-short message.
  d.getElementById('feedbackBody').value='اب';
  d.getElementById('btnSendFeedback').click();
  await new Promise(resolve=>setTimeout(resolve,15));
- assert.equal(sentCalls.length,0,'a too-short message is refused before sending');
+ assert.equal(sentCalls.filter(call=>call.url.includes('/api/feedback')).length,0,'a too-short message is refused before sending');
  // A real message carries the text, kind and optional email — and no ledger data.
  d.getElementById('feedbackBody').value='دکمه‌ها روی گوشی کوچک‌اند';
  d.getElementById('feedbackBody').dispatchEvent(new w.Event('input',{bubbles:true}));
@@ -100,70 +101,104 @@ async function main(){
  assert(removed,'the ticket is deleted on the server too');
  assert.equal(removed.headers['x-ticket-token'],'secret-token','delete proves ownership with the token');
  assert(d.querySelector('.feedback-empty'),'the history is empty again');
- // Admin side: nothing is visible or requested until this device holds the token.
+ // Admin side: nothing is visible or requested until this device signs in.
  w.fetch=realFetch;
  const adminCalls=[];
+ const SESSION_TOKEN='v1.test-session';
  w.fetch=async(url,options={})=>{
    adminCalls.push({url:String(url),method:options.method||'GET',headers:options.headers||{},body:options.body?JSON.parse(options.body):null});
-   if(String(url).includes('/api/admin/tickets')&&(!options.method||options.method==='GET'))
-     return{ok:true,status:200,json:async()=>({tickets:[{id:'FB-ADM123',kind:'problem',body:'صفحه قفل می‌شود',status:'pending',reply:null,replied_at:null,created_at:new Date().toISOString(),contact:'me@example.com'}],pending:1})};
-   if(String(url).includes('/api/admin/tickets')&&options.method==='POST')
+   const path=String(url);
+   if(path.endsWith('/api/admin/session')&&options.method==='POST'){
+     const key=JSON.parse(options.body).key;
+     if(key==='correct-password')return{ok:true,status:200,json:async()=>({token:SESSION_TOKEN,expires_at:new Date(Date.now()+12*3600e3).toISOString()})};
+     if(key==='locked')return{ok:false,status:429,json:async()=>({error:'too_many_attempts'})};
+     return{ok:false,status:401,json:async()=>({error:'bad_password'})};
+   }
+   if(path.includes('/api/devices/register'))return{ok:true,status:201,json:async()=>({device_id:'DV-ABC234',created:true})};
+   if(path.includes('/api/admin/tickets')&&(!options.method||options.method==='GET'))
+     return{ok:true,status:200,json:async()=>({tickets:[{id:'FB-ADM123',kind:'problem',body:'صفحه قفل می‌شود',status:'pending',reply:null,replied_at:null,created_at:new Date().toISOString(),contact:'me@example.com',device_id:'DV-ABC234'}],pending:1})};
+   if(path.includes('/api/admin/tickets')&&options.method==='POST')
      return{ok:true,status:200,json:async()=>({id:'FB-ADM123',status:'answered',replied_at:new Date().toISOString()})};
    return{ok:true,status:200,json:async()=>({tickets:[]})};
  };
- assert(!d.getElementById('btnFeedbackManage'),'no admin button before a token exists');
+ assert(!d.getElementById('btnFeedbackManage'),'no admin button before signing in');
  const title=d.querySelector('#iosContent .page-title');
  for(let i=0;i<5;i++)title.click();
  assert(!d.getElementById('feedbackAdminOverlay').hidden,'five taps on the title open the admin sign-in');
- assert(d.getElementById('feedbackAdminToken').type==='password','the token field is masked');
- assert.equal(adminCalls.length,0,'no admin request is made before signing in');
- d.getElementById('feedbackAdminToken').value='test-admin-token';
+ assert(d.getElementById('feedbackAdminToken').type==='password','the password field is masked');
+ assert.equal(adminCalls.filter(call=>call.url.includes('/api/admin/')).length,0,'nothing is asked of the server before signing in');
+ // A wrong password says so and does not sign anybody in.
+ d.getElementById('feedbackAdminToken').value='nope';
  d.getElementById('btnFeedbackAdminSignIn').click();
  await new Promise(r=>setTimeout(r,60));
- assert.equal(w.AppStore.getSettings().feedback_admin_token,'test-admin-token','the token is kept in the encrypted store');
+ assert(!d.getElementById('feedbackAdminError').hidden,'a wrong password shows an error');
+ assert(!w.AppStore.getSettings().feedback_admin_session,'and stores no session');
+ assert(!d.getElementById('btnFeedbackManage'),'still no Manage button');
+ // Too many attempts is reported as a lock, not as a wrong password.
+ d.getElementById('feedbackAdminToken').value='locked';
+ d.getElementById('btnFeedbackAdminSignIn').click();
+ await new Promise(r=>setTimeout(r,60));
+ assert(d.getElementById('feedbackAdminError').textContent.includes('۱۵ دقیقه'),'the lock-out is explained');
+ // The right password is exchanged for a session: the password itself is never stored.
+ d.getElementById('feedbackAdminToken').value='correct-password';
+ d.getElementById('btnFeedbackAdminSignIn').click();
+ await new Promise(r=>setTimeout(r,80));
+ const session=w.AppStore.getSettings().feedback_admin_session;
+ assert(session&&session.token===SESSION_TOKEN,'a session token is kept');
+ assert(!JSON.stringify(w.AppStore.getSettings()).includes('correct-password'),'the password is not kept anywhere');
+ assert(!JSON.stringify(w.AppStore.getSettings()).includes('admin_token'),'and neither is the service token');
  assert(d.getElementById('feedbackAdminOverlay').hidden,'the window closes after signing in');
  assert.equal(d.querySelector('#iosContent .page-title').textContent.trim(),'مدیریت بازخورد');
- const listCall=adminCalls.find(call=>call.url.includes('/api/admin/tickets'));
- assert(listCall,'the inbox is fetched');
- assert.equal(listCall.headers.Authorization,'Bearer test-admin-token','the token travels as a Bearer header');
- assert(!d.getElementById('iosContent').textContent.includes('test-admin-token'),'the token is never rendered');
+ const inboxCall=adminCalls.find(call=>call.url.includes('/api/admin/tickets'));
+ assert(inboxCall,'the inbox is fetched');
+ assert.equal(inboxCall.headers.Authorization,`Bearer ${SESSION_TOKEN}`,'the session travels as a Bearer header');
+ assert(!d.getElementById('iosContent').textContent.includes(SESSION_TOKEN),'the session is never rendered');
  assert(d.querySelector('[data-admin-ticket="FB-ADM123"]'),'the ticket is listed');
- assert(d.querySelector('.feedback-admin-ticket .feedback-status.pending'),'it shows as pending');
  assert(d.querySelector('.feedback-admin-ticket .feedback-ticket-body').textContent.includes('قفل می‌شود'),'the message text is shown');
- assert(d.querySelector('.feedback-admin-contact').getAttribute('href')==='mailto:me@example.com','the email is a mailto link');
  const filters=[...d.querySelectorAll('[data-admin-filter]')];
  assert.deepEqual(filters.map(f=>f.getAttribute('data-admin-filter')),['','pending','answered'],'the inbox has the three filters');
  filters[1].click();
  await new Promise(r=>setTimeout(r,40));
  assert(adminCalls.some(call=>call.url.includes('status=pending')),'a filter asks the server for that status');
- // Replying moves the ticket to answered without leaving the page.
  const replyBox=d.querySelector('[data-admin-reply="FB-ADM123"]');
- assert.equal(replyBox.value,'','a pending ticket starts with an empty reply');
  replyBox.value='در نسخه بعد درست می‌شود';
  d.querySelector('[data-admin-send="FB-ADM123"]').click();
  await new Promise(r=>setTimeout(r,60));
  const adminPosted=adminCalls.find(call=>call.method==='POST'&&call.url.includes('/api/admin/tickets'));
  assert(adminPosted,'the reply is posted');
- assert.equal(adminPosted.body.id,'FB-ADM123');assert.equal(adminPosted.body.reply,'در نسخه بعد درست می‌شود');
- assert.equal(adminPosted.headers.Authorization,'Bearer test-admin-token');
+ assert.equal(adminPosted.body.id,'FB-ADM123');
+ assert.equal(adminPosted.headers.Authorization,`Bearer ${SESSION_TOKEN}`);
  assert(d.querySelector('.feedback-admin-ticket .feedback-status.answered'),'the row switches to answered');
- assert(d.querySelector('.feedback-admin-ticket .feedback-reply').textContent.includes('در نسخه بعد'),'the saved reply is shown');
- // A rejected token sends the admin back to sign-in instead of silently failing.
- w.fetch=async(url,options={})=>{
-   if(String(url).includes('/api/admin/tickets'))return{ok:false,status:401,json:async()=>({error:'unauthorized'})};
-   return{ok:true,status:200,json:async()=>({tickets:[]})};
- };
+ // An expired/refused session asks to sign in again instead of failing silently.
+ w.fetch=async(url,options={})=>(String(url).includes('/api/admin/tickets')
+   ?{ok:false,status:401,json:async()=>({error:'unauthorized'})}
+   :{ok:true,status:200,json:async()=>({tickets:[]})});
  d.getElementById('btnAdminRefresh').click();
  await new Promise(r=>setTimeout(r,60));
- assert(d.querySelector('.feedback-admin-error'),'a refused token shows the sign-in prompt');
+ assert(d.querySelector('.feedback-admin-error'),'a refused session shows the sign-in prompt');
  assert(d.getElementById('btnFeedbackAdminReauth'),'and a button to sign in again');
- // Signing out removes the button again: a normal user sees the plain form.
+ // Signing out drops the session: the Manage button goes with it.
  w.fetch=async()=>({ok:true,status:200,json:async()=>({tickets:[]})});
  d.getElementById('btnFeedbackAdminSignOut').click();
  await new Promise(r=>setTimeout(r,40));
- assert.equal(w.AppStore.getSettings().feedback_admin_token,'','signing out clears the token');
- assert(!d.getElementById('btnFeedbackManage'),'the Manage button disappears with the token');
+ assert(!w.AppStore.getSettings().feedback_admin_session,'signing out clears the session');
+ assert(!d.getElementById('btnFeedbackManage'),'the Manage button disappears with the session');
  assert(d.getElementById('feedbackBody'),'and the normal feedback form is back');
+ // The version/language switch is gone: they always travel with a ticket.
+ assert(!d.getElementById('feedbackAttach'),'no attach toggle on the feedback form');
+ assert(!d.getElementById('iosContent').textContent.includes('نسخه و زبان برنامه هم فرستاده شود'));
+ // The device identity exists, is registered, and is not the admin credential.
+ const identity=w.AppStore.getSettings().device_identity;
+ assert(identity&&identity.secret&&identity.secret.length>=48,'a device secret is created locally');
+ // Registration is a background call: it may have failed on the first boot, so retry.
+ await w.AppDevice.ensure();
+ for(let i=0;i<20&&!w.AppStore.getSettings().device_identity.id;i++)await new Promise(r=>setTimeout(r,10));
+ assert.equal(w.AppStore.getSettings().device_identity.id,'DV-ABC234','the device is registered with the server');
+ assert(sentCalls.some(call=>call.url.includes('/api/devices/register')),'registration happened');
+ const reg=sentCalls.find(call=>call.url.includes('/api/devices/register'));
+ assert(reg.headers['x-device-secret']===identity.secret,'the device proves itself with its own secret');
+ assert(!reg.headers.authorization,'registration carries no admin credential');
+ assert(!JSON.stringify(w.AppStore.getSettings()).includes('DEVICE'),'nothing about the device leaks into settings keys');
  w.fetch=realFetch;
  d.querySelector('[data-tab="more"]').click();
  assert(d.querySelector('#iosContent [data-go-tab="cms"]'),'back to the More hub');

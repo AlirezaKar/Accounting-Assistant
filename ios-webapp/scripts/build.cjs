@@ -62,8 +62,13 @@ check("javascript syntax", () => {
     "sw.js",
     ...fs.readdirSync(path.join(ROOT, "api")).filter((f) => f.endsWith(".js")).map((f) => `api/${f}`),
     ...fs.readdirSync(path.join(ROOT, "api/_lib")).filter((f) => f.endsWith(".js")).map((f) => `api/_lib/${f}`),
-    ...fs.readdirSync(path.join(ROOT, "api/feedback")).filter((f) => f.endsWith(".js")).map((f) => `api/feedback/${f}`),
-    ...fs.readdirSync(path.join(ROOT, "api/admin")).filter((f) => f.endsWith(".js")).map((f) => `api/admin/${f}`)
+    ...["feedback", "admin", "devices", "telegram"]
+      .flatMap((dir) =>
+        fs
+          .readdirSync(path.join(ROOT, "api", dir))
+          .filter((f) => f.endsWith(".js"))
+          .map((f) => `api/${dir}/${f}`)
+      )
   ];
   for (const file of files) execFileSync(process.execPath, ["--check", path.join(ROOT, file)], { stdio: "pipe" });
   return `${files.length} files`;
@@ -76,6 +81,9 @@ check("api handlers", () => {
     "api/feedback/lookup.js",
     "api/feedback/[id].js",
     "api/admin/tickets.js",
+    "api/admin/session.js",
+    "api/devices/register.js",
+    "api/telegram/webhook.js",
     "api/health.js"
   ];
   for (const file of handlers) {
@@ -113,7 +121,11 @@ check("migrations", () => {
     "api/feedback/lookup.js",
     "api/feedback/[id].js",
     "api/admin/tickets.js",
-    "api/health.js"
+    "api/admin/session.js",
+    "api/devices/register.js",
+    "api/telegram/webhook.js",
+    "api/health.js",
+    "api/_lib/adminAuth.js"
   ]
     .map(read)
     .join("\n");

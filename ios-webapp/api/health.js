@@ -7,6 +7,7 @@
 const { sendJson, sendError, ApiError } = require("./_lib/http");
 const tickets = require("./_lib/tickets");
 const { telegramConfigured } = require("./_lib/notify");
+const admin = require("./_lib/adminAuth");
 
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") {
@@ -17,7 +18,11 @@ module.exports = async function handler(req, res) {
   const storage = await tickets.doctor();
   sendJson(res, 200, {
     ...storage,
-    admin: process.env.ADMIN_TOKEN ? "configured" : "missing ADMIN_TOKEN",
-    telegram: telegramConfigured() ? "configured" : "off"
+    admin: {
+      page_key: admin.pageKeyConfigured() ? "configured" : "missing ADMIN_PAGE_KEY",
+      service_token: admin.serviceToken() ? "configured" : "missing ADMIN_TOKEN"
+    },
+    telegram: telegramConfigured() ? "configured" : "off",
+    telegram_replies: process.env.TELEGRAM_WEBHOOK_SECRET ? "configured" : "missing TELEGRAM_WEBHOOK_SECRET"
   });
 };

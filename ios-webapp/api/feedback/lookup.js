@@ -16,6 +16,30 @@ module.exports = async function handler(req, res) {
     return;
   }
   try {
+    // A recognised device asks for everything it ever sent; otherwise the caller
+    // falls back to the per-ticket tokens it kept at creation time.
+    const deviceHeader = req.headers["x-device-id"];
+    const deviceId = await tickets.resolveDevice(
+      Array.isArray(deviceHeader) ? deviceHeader[0] : deviceHeader,
+      req.headers["x-device-secret"]
+    );
+    if (deviceId) {
+      const rows = await tickets.listByDevice(deviceId);
+      sendJson(res, 200, {
+        device_id: deviceId,
+        tickets: rows.map((row) => ({
+          id: row.id,
+          status: row.status,
+          reply: row.reply || "",
+          replied_at: row.replied_at || null,
+          body: row.body,
+          kind: row.kind,
+          created_at: row.created_at
+        }))
+      });
+      return;
+    }
+
     const input = await readJsonBody(req, 24 * 1024);
     const asked = Array.isArray(input.tickets) ? input.tickets.slice(0, MAX_LOOKUPS) : [];
     if (!asked.length) {

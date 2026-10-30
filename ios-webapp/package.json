@@ -1,7 +1,7 @@
 {
   "name": "accounting-assistant-webapp",
   "private": true,
-  "version": "1.27.0",
+  "version": "1.29.0",
   "description": "Local-first iPhone accounting PWA, with optional Neon Postgres feedback inbox.",
   "engines": {
     "node": ">=20"
@@ -13,7 +13,8 @@
     "db:migrate": "node scripts/migrate.cjs",
     "test": "npm --prefix tests test",
     "test:api": "node tests/api.e2e.mjs",
-    "dev:demo": "node scripts/dev-demo.cjs"
+    "dev:demo": "node scripts/dev-demo.cjs",
+    "telegram:webhook": "node scripts/telegram-webhook.cjs"
   },
   "dependencies": {
     "@vercel/functions": "^2.2.0",

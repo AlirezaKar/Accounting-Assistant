@@ -3,8 +3,10 @@
 // GET    /api/feedback/:id — read the ticket and its reply (owner only)
 // DELETE /api/feedback/:id — delete the ticket for good (owner only)
 //
-// "Owner" means "the device that still has the token returned at creation"; the
-// server only stores its SHA-256, so a database dump cannot read anyone's reply.
+// "Owner" means either "the device that still has the token returned at
+// creation" (the server only stores its SHA-256, so a database dump cannot read
+// anyone's reply) or "the device identity that sent it", which is how a device
+// that lost its local list still reads and deletes its own tickets.
 
 const { ApiError, sendJson, sendError, sha256 } = require("../_lib/http");
 const tickets = require("../_lib/tickets");
@@ -15,18 +17,34 @@ function tokenFrom(req) {
   return String(raw || "").trim();
 }
 
+function deviceFrom(req) {
+  const id = req.headers["x-device-id"];
+  const secret = req.headers["x-device-secret"];
+  return {
+    id: Array.isArray(id) ? id[0] : id,
+    secret: Array.isArray(secret) ? secret[0] : secret
+  };
+}
+
 module.exports = async function handler(req, res) {
   const id = String(req.query?.id || "").trim().toUpperCase();
   try {
     if (!/^FB-[0-9A-Z]{6}$/.test(id)) throw new ApiError(404, "not_found", "Ticket not found.");
     const token = tokenFrom(req);
-    if (!token) throw new ApiError(401, "token_required", "Ticket token is required.");
+    let deviceId = null;
+    if (!token) {
+      const device = deviceFrom(req);
+      deviceId = await tickets.resolveDevice(device.id, device.secret);
+      if (!deviceId) throw new ApiError(401, "token_required", "Ticket token is required.");
+    }
 
     const salt = process.env.IP_HASH_SALT || process.env.ADMIN_TOKEN || "accounting-assistant";
-    const tokenHash = sha256(token, salt);
+    const tokenHash = token ? sha256(token, salt) : "";
 
     if (req.method === "DELETE") {
-      const removed = await tickets.deleteByToken(id, tokenHash);
+      const removed = deviceId
+        ? await tickets.deleteByDevice(id, deviceId)
+        : await tickets.deleteByToken(id, tokenHash);
       if (!removed) throw new ApiError(404, "not_found", "Ticket not found.");
       sendJson(res, 200, { deleted: true, id });
       return;
@@ -36,7 +54,7 @@ module.exports = async function handler(req, res) {
       throw new ApiError(405, "method_not_allowed", "Use GET or DELETE.");
     }
 
-    const row = await tickets.findByToken(id, tokenHash);
+    const row = deviceId ? await tickets.findByDevice(id, deviceId) : await tickets.findByToken(id, tokenHash);
     if (!row) throw new ApiError(404, "not_found", "Ticket not found.");
     sendJson(res, 200, {
       id: row.id,
