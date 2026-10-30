@@ -100,6 +100,70 @@ async function main(){
  assert(removed,'the ticket is deleted on the server too');
  assert.equal(removed.headers['x-ticket-token'],'secret-token','delete proves ownership with the token');
  assert(d.querySelector('.feedback-empty'),'the history is empty again');
+ // Admin side: nothing is visible or requested until this device holds the token.
+ w.fetch=realFetch;
+ const adminCalls=[];
+ w.fetch=async(url,options={})=>{
+   adminCalls.push({url:String(url),method:options.method||'GET',headers:options.headers||{},body:options.body?JSON.parse(options.body):null});
+   if(String(url).includes('/api/admin/tickets')&&(!options.method||options.method==='GET'))
+     return{ok:true,status:200,json:async()=>({tickets:[{id:'FB-ADM123',kind:'problem',body:'صفحه قفل می‌شود',status:'pending',reply:null,replied_at:null,created_at:new Date().toISOString(),contact:'me@example.com'}],pending:1})};
+   if(String(url).includes('/api/admin/tickets')&&options.method==='POST')
+     return{ok:true,status:200,json:async()=>({id:'FB-ADM123',status:'answered',replied_at:new Date().toISOString()})};
+   return{ok:true,status:200,json:async()=>({tickets:[]})};
+ };
+ assert(!d.getElementById('btnFeedbackManage'),'no admin button before a token exists');
+ const title=d.querySelector('#iosContent .page-title');
+ for(let i=0;i<5;i++)title.click();
+ assert(!d.getElementById('feedbackAdminOverlay').hidden,'five taps on the title open the admin sign-in');
+ assert(d.getElementById('feedbackAdminToken').type==='password','the token field is masked');
+ assert.equal(adminCalls.length,0,'no admin request is made before signing in');
+ d.getElementById('feedbackAdminToken').value='test-admin-token';
+ d.getElementById('btnFeedbackAdminSignIn').click();
+ await new Promise(r=>setTimeout(r,60));
+ assert.equal(w.AppStore.getSettings().feedback_admin_token,'test-admin-token','the token is kept in the encrypted store');
+ assert(d.getElementById('feedbackAdminOverlay').hidden,'the window closes after signing in');
+ assert.equal(d.querySelector('#iosContent .page-title').textContent.trim(),'مدیریت بازخورد');
+ const listCall=adminCalls.find(call=>call.url.includes('/api/admin/tickets'));
+ assert(listCall,'the inbox is fetched');
+ assert.equal(listCall.headers.Authorization,'Bearer test-admin-token','the token travels as a Bearer header');
+ assert(!d.getElementById('iosContent').textContent.includes('test-admin-token'),'the token is never rendered');
+ assert(d.querySelector('[data-admin-ticket="FB-ADM123"]'),'the ticket is listed');
+ assert(d.querySelector('.feedback-admin-ticket .feedback-status.pending'),'it shows as pending');
+ assert(d.querySelector('.feedback-admin-ticket .feedback-ticket-body').textContent.includes('قفل می‌شود'),'the message text is shown');
+ assert(d.querySelector('.feedback-admin-contact').getAttribute('href')==='mailto:me@example.com','the email is a mailto link');
+ const filters=[...d.querySelectorAll('[data-admin-filter]')];
+ assert.deepEqual(filters.map(f=>f.getAttribute('data-admin-filter')),['','pending','answered'],'the inbox has the three filters');
+ filters[1].click();
+ await new Promise(r=>setTimeout(r,40));
+ assert(adminCalls.some(call=>call.url.includes('status=pending')),'a filter asks the server for that status');
+ // Replying moves the ticket to answered without leaving the page.
+ const replyBox=d.querySelector('[data-admin-reply="FB-ADM123"]');
+ assert.equal(replyBox.value,'','a pending ticket starts with an empty reply');
+ replyBox.value='در نسخه بعد درست می‌شود';
+ d.querySelector('[data-admin-send="FB-ADM123"]').click();
+ await new Promise(r=>setTimeout(r,60));
+ const adminPosted=adminCalls.find(call=>call.method==='POST'&&call.url.includes('/api/admin/tickets'));
+ assert(adminPosted,'the reply is posted');
+ assert.equal(adminPosted.body.id,'FB-ADM123');assert.equal(adminPosted.body.reply,'در نسخه بعد درست می‌شود');
+ assert.equal(adminPosted.headers.Authorization,'Bearer test-admin-token');
+ assert(d.querySelector('.feedback-admin-ticket .feedback-status.answered'),'the row switches to answered');
+ assert(d.querySelector('.feedback-admin-ticket .feedback-reply').textContent.includes('در نسخه بعد'),'the saved reply is shown');
+ // A rejected token sends the admin back to sign-in instead of silently failing.
+ w.fetch=async(url,options={})=>{
+   if(String(url).includes('/api/admin/tickets'))return{ok:false,status:401,json:async()=>({error:'unauthorized'})};
+   return{ok:true,status:200,json:async()=>({tickets:[]})};
+ };
+ d.getElementById('btnAdminRefresh').click();
+ await new Promise(r=>setTimeout(r,60));
+ assert(d.querySelector('.feedback-admin-error'),'a refused token shows the sign-in prompt');
+ assert(d.getElementById('btnFeedbackAdminReauth'),'and a button to sign in again');
+ // Signing out removes the button again: a normal user sees the plain form.
+ w.fetch=async()=>({ok:true,status:200,json:async()=>({tickets:[]})});
+ d.getElementById('btnFeedbackAdminSignOut').click();
+ await new Promise(r=>setTimeout(r,40));
+ assert.equal(w.AppStore.getSettings().feedback_admin_token,'','signing out clears the token');
+ assert(!d.getElementById('btnFeedbackManage'),'the Manage button disappears with the token');
+ assert(d.getElementById('feedbackBody'),'and the normal feedback form is back');
  w.fetch=realFetch;
  d.querySelector('[data-tab="more"]').click();
  assert(d.querySelector('#iosContent [data-go-tab="cms"]'),'back to the More hub');

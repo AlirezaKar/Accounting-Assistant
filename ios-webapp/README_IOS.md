@@ -115,6 +115,22 @@ vars only reach a new deployment). `GET /api/health` should report
    `TELEGRAM_CHAT_ID`. For a group, add the bot and use the negative id.
 3. A failed ping never fails a ticket; the ticket is stored either way.
 
+### Managing tickets from the phone
+
+Open **More → Feedback**, then **tap the page title five times**: the admin sign-in
+window asks for `ADMIN_TOKEN` once. From then on that device shows a **Manage**
+button on the Feedback page, which opens an inbox inside the app — every ticket,
+«در انتظار / پاسخ داده» filters, the sender's email as a mailto link, and a reply
+box per ticket. «خروج» forgets the token again.
+
+- The token is stored in the encrypted app state (not `localStorage`), sent only as
+  `Authorization: Bearer …`, and never rendered.
+- No token → no button, no panel and no admin request: a normal user only sees the
+  feedback form. A refused token (401) shows «کد مدیر پذیرفته نشد» and offers sign-in
+  again instead of failing silently.
+- `/feedback-admin` still exists for a desktop browser; the in-app panel is the same
+  API.
+
 ### Privacy rules the code keeps
 
 - The ticket body, the optional email and (optionally) version/language are the only
