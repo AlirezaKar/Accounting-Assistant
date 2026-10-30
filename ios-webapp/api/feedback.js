@@ -27,6 +27,9 @@ function validate(body) {
   const kind = tickets.KINDS.includes(body.kind) ? body.kind : "idea";
   const contact = cleanText(body.contact, MAX_CONTACT);
   if (contact && !EMAIL_RE.test(contact)) throw new ApiError(400, "bad_contact", "That does not look like an email address.");
+  // The app version and language are always attached: they are what makes a
+  // ticket actionable ("this build, in Persian") and they say nothing about the
+  // person or the ledger.
   const locale = body.locale === "en" ? "en" : body.locale === "fa" ? "fa" : "";
   const appVersion = cleanText(body.appVersion, 24).replace(/[^0-9a-zA-Z._-]/g, "");
   return {
@@ -35,7 +38,6 @@ function validate(body) {
     contact,
     locale,
     appVersion,
-    attachInfo: body.attachInfo !== false,
     honeypot: cleanText(body.website, 200),
     elapsed: Number(body.elapsed)
   };
@@ -63,6 +65,20 @@ module.exports = async function handler(req, res) {
       throw new ApiError(429, "rate_limited", "Too many messages from this device. Try again later.");
     }
 
+    // The device that sends the ticket is recognised by its own secret, so it can
+    // read back every ticket it ever sent (not just the ones it kept the token for).
+    const deviceHeader = req.headers["x-device-id"];
+    const deviceId = await tickets.resolveDevice(
+      Array.isArray(deviceHeader) ? deviceHeader[0] : deviceHeader,
+      req.headers["x-device-secret"]
+    );
+    if (deviceId) {
+      const deviceRecent = await tickets.countByDevice(deviceId, RATE_WINDOW_MINUTES);
+      if (deviceRecent >= RATE_MAX) {
+        throw new ApiError(429, "rate_limited", "Too many messages from this device. Try again later.");
+      }
+    }
+
     const id = ticketNumber();
     const token = randomToken(32);
     const tokenHash = sha256(token, salt);
@@ -74,9 +90,10 @@ module.exports = async function handler(req, res) {
       body: input.text,
       contact: input.contact,
       contactAllowed: Boolean(input.contact),
-      locale: input.attachInfo ? input.locale : "",
-      appVersion: input.attachInfo ? input.appVersion : "",
-      ipHash
+      locale: input.locale,
+      appVersion: input.appVersion,
+      ipHash,
+      deviceId
     });
 
     await notifyNewTicket({ id, kind: input.kind, body: input.text, contact: input.contact, locale: input.locale, appVersion: input.appVersion });
@@ -84,6 +101,7 @@ module.exports = async function handler(req, res) {
     sendJson(res, 201, {
       id,
       token,
+      device_id: deviceId || "",
       status: row?.status || "pending",
       created_at: row?.created_at || new Date().toISOString()
     });

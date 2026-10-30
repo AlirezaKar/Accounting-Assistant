@@ -101,8 +101,8 @@ async function countRecentFrom(ipHash, windowMinutes = 60) {
 async function insertTicket(ticket) {
   const { rows } = await sql(
     `INSERT INTO feedback_tickets
-       (id, token_hash, kind, body, contact, contact_allowed, locale, app_version, status, ip_hash)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9)
+       (id, token_hash, kind, body, contact, contact_allowed, locale, app_version, status, ip_hash, device_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9, $10)
      RETURNING id, status, created_at`,
     [
       ticket.id,
@@ -113,7 +113,8 @@ async function insertTicket(ticket) {
       Boolean(ticket.contactAllowed),
       ticket.locale || null,
       ticket.appVersion || null,
-      ticket.ipHash || null
+      ticket.ipHash || null,
+      ticket.deviceId || null
     ]
   );
   return rows?.[0] || null;
@@ -135,12 +136,30 @@ async function deleteByToken(id, tokenHash) {
   return rowCount > 0;
 }
 
+// A ticket also belongs to the device that sent it, so a device that lost its
+// local list can still read and delete what it wrote.
+async function findByDevice(id, deviceIdValue) {
+  const { rows } = await sql(
+    `SELECT id, kind, body, status, reply, replied_at, created_at, locale
+       FROM feedback_tickets
+      WHERE id = $1 AND device_id = $2
+      LIMIT 1`,
+    [id, deviceIdValue]
+  );
+  return rows?.[0] || null;
+}
+
+async function deleteByDevice(id, deviceIdValue) {
+  const { rowCount } = await sql(`DELETE FROM feedback_tickets WHERE id = $1 AND device_id = $2`, [id, deviceIdValue]);
+  return rowCount > 0;
+}
+
 async function listTickets({ status = "", limit = 50 } = {}) {
   const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 100);
   const wanted = STATUSES.includes(status) ? status : "";
   const { rows } = wanted
     ? await sql(
-        `SELECT id, kind, body, contact, contact_allowed, locale, app_version, status, reply, replied_at, created_at
+        `SELECT id, kind, body, contact, contact_allowed, locale, app_version, device_id, status, reply, replied_at, created_at
            FROM feedback_tickets
           WHERE status = $1
           ORDER BY created_at DESC
@@ -148,7 +167,7 @@ async function listTickets({ status = "", limit = 50 } = {}) {
         [wanted, String(safeLimit)]
       )
     : await sql(
-        `SELECT id, kind, body, contact, contact_allowed, locale, app_version, status, reply, replied_at, created_at
+        `SELECT id, kind, body, contact, contact_allowed, locale, app_version, device_id, status, reply, replied_at, created_at
            FROM feedback_tickets
           ORDER BY (status = 'pending') DESC, created_at DESC
           LIMIT $1`,
@@ -188,8 +207,90 @@ async function doctor() {
   return report;
 }
 
+// --- Devices --------------------------------------------------------------
+// A device proves itself with the random secret it generated locally; only its
+// SHA-256 is stored, so the database cannot be used to impersonate a device.
+function deviceSalt() {
+  return process.env.IP_HASH_SALT || process.env.ADMIN_TOKEN || "accounting-assistant";
+}
+
+async function resolveDevice(deviceIdValue, secret) {
+  const id = String(deviceIdValue || "").trim().toUpperCase();
+  const raw = String(secret || "").trim();
+  if (!/^DV-[0-9A-Z]{6}$/.test(id) || raw.length < 24) return null;
+  const { sha256 } = require("./http");
+  const { rows } = await sql(`SELECT id FROM devices WHERE id = $1 AND secret_hash = $2 LIMIT 1`, [id, sha256(raw, deviceSalt())]);
+  if (!rows?.length) return null;
+  sql(`UPDATE devices SET last_seen_at = now() WHERE id = $1`, [id]).catch(() => {});
+  return rows[0].id;
+}
+
+async function listByDevice(deviceIdValue) {
+  const { rows } = await sql(
+    `SELECT id, kind, body, status, reply, replied_at, created_at
+       FROM feedback_tickets
+      WHERE device_id = $1
+      ORDER BY created_at DESC
+      LIMIT 50`,
+    [deviceIdValue]
+  );
+  return rows || [];
+}
+
+async function countByDevice(deviceIdValue, windowMinutes = 60) {
+  const { rows } = await sql(
+    `SELECT count(*)::int AS total
+       FROM feedback_tickets
+      WHERE device_id = $1 AND created_at > now() - ($2 || ' minutes')::interval`,
+    [deviceIdValue, String(windowMinutes)]
+  );
+  return Number(rows?.[0]?.total || 0);
+}
+
+// --- Telegram -------------------------------------------------------------
+async function rememberTelegramMessage(chatId, messageId, ticketId) {
+  await sql(
+    `INSERT INTO telegram_messages (chat_id, message_id, ticket_id)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (chat_id, message_id) DO UPDATE SET ticket_id = EXCLUDED.ticket_id`,
+    [String(chatId), String(messageId), ticketId]
+  );
+}
+
+async function ticketForTelegramMessage(chatId, messageId) {
+  const { rows } = await sql(
+    `SELECT ticket_id FROM telegram_messages WHERE chat_id = $1 AND message_id = $2 LIMIT 1`,
+    [String(chatId), String(messageId)]
+  );
+  return rows?.[0]?.ticket_id || null;
+}
+
+async function findTicket(id) {
+  const { rows } = await sql(
+    `SELECT id, kind, body, status, reply, replied_at, created_at FROM feedback_tickets WHERE id = $1 LIMIT 1`,
+    [String(id || "").trim().toUpperCase()]
+  );
+  return rows?.[0] || null;
+}
+
+async function listPending(limit = 8) {
+  const { rows } = await sql(
+    `SELECT id, kind, body, created_at FROM feedback_tickets WHERE status = 'pending' ORDER BY created_at ASC LIMIT $1`,
+    [String(Math.min(Math.max(Number(limit) || 8, 1), 20))]
+  );
+  return rows || [];
+}
+
 module.exports = {
   STATUSES,
+  deviceSalt,
+  resolveDevice,
+  listByDevice,
+  countByDevice,
+  rememberTelegramMessage,
+  ticketForTelegramMessage,
+  findTicket,
+  listPending,
   KINDS,
   isConfigured,
   sql,
@@ -198,6 +299,8 @@ module.exports = {
   insertTicket,
   findByToken,
   deleteByToken,
+  findByDevice,
+  deleteByDevice,
   listTickets,
   answerTicket,
   pendingCount,

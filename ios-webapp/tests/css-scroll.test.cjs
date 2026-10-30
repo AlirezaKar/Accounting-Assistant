@@ -676,9 +676,14 @@ test("the feedback page sends only the message, never ledger data", () => {
   assert.notEqual(start, -1, "sendFeedback is missing");
   const body = appSource.slice(start, appSource.indexOf("function renderFeedback("));
   const payload = body.slice(body.indexOf("body: JSON.stringify("), body.indexOf("})\n    });"));
-  for (const key of ["body", "kind", "contact", "attachInfo", "locale", "appVersion", "website"]) {
+  for (const key of ["body", "kind", "contact", "locale", "appVersion", "website"]) {
     assert.match(payload, new RegExp(`${key}`), `payload carries ${key}`);
   }
+  // There is no switch any more: version and language always travel.
+  assert.doesNotMatch(payload, /attachInfo/, "no attach toggle in the payload");
+  assert.doesNotMatch(body, /feedbackAttach/, "the toggle is gone from the page");
+  assert.match(body, /ensureDeviceIdentity\(\)/, "the request carries the device identity");
+  assert.match(body, /\.\.\.deviceHeaders\(\)/, "the device header is added to the request");
   for (const forbidden of ["transactions", "goals", "cms_items", "amount", "card_number"]) {
     assert.doesNotMatch(payload, new RegExp(forbidden), `payload must not carry ${forbidden}`);
   }
@@ -721,8 +726,15 @@ test("the feedback functions guard their inputs", () => {
   assert.match(single, /token_hash = \$2|sha256\(token, salt\)/);
 
   const admin = fs.readFileSync(path.join(repoRoot, "api", "admin", "tickets.js"), "utf8");
-  assert.match(admin, /ADMIN_TOKEN/);
-  assert.match(admin, /secretsMatch/);
+  assert.match(admin, /require\("\.\.\/_lib\/adminAuth"\)/);
+  assert.match(admin, /requireAdmin\(req, "service"|requireAdmin\(req/, "the inbox shares one guard");
+
+  // Two credentials: a machine token for scripts, a page password for people.
+  const guard = fs.readFileSync(path.join(repoRoot, "api", "_lib", "adminAuth.js"), "utf8");
+  assert.match(guard, /ADMIN_TOKEN/);
+  assert.match(guard, /ADMIN_PAGE_KEY/);
+  assert.match(guard, /timingSafeEqual|secretsMatch/);
+  assert.match(guard, /LOCK_MAX_FAILURES/);
 
   const store = fs.readFileSync(path.join(repoRoot, "api", "_lib", "tickets.js"), "utf8");
   const migrations = fs
@@ -758,12 +770,14 @@ test("every feedback string exists in both languages", () => {
 test("the admin inbox stays hidden until this device holds the token", () => {
   // No token → no button, no gate class, no request.
   const render = appSource.slice(appSource.indexOf("function renderFeedback(container)"), appSource.indexOf("function renderTerms("));
-  assert.match(render, /const adminToken = feedbackAdminToken\(\);/);
-  assert.match(render, /adminToken\s*\n\s*\? `<button[^`]*btnFeedbackManage/, "the Manage button is rendered only with a token");
-  assert.match(render, /feedbackView === "admin" && feedbackAdminToken\(\)/, "the admin view itself needs the token");
-  // The token lives in the encrypted settings store, never in localStorage keys or markup.
-  assert.match(appSource, /Store\.updateSetting\("feedback_admin_token"/);
-  assert.doesNotMatch(appSource, /localStorage\.setItem\([^)]*admin_token/i);
+  assert.match(render, /feedbackAdminSignedIn\(\)/, "the button follows the signed-in state");
+  assert.match(render, /btnFeedbackManage/, "the Manage button exists for the admin");
+  assert.match(render, /feedbackView === "admin" && feedbackAdminSignedIn\(\)/, "the admin view itself needs a session");
+  // The session lives in the encrypted settings store, never in localStorage keys or markup.
+  assert.match(appSource, /Store\.updateSetting\("feedback_admin_session"/);
+  assert.match(appSource, /\/api\/admin\/session/, "signing in exchanges the password for a session");
+  assert.doesNotMatch(appSource, /localStorage\.setItem\([^)]*admin_/i, "no admin secret in plain localStorage");
+  assert.doesNotMatch(appSource, /feedbackAdminToken\(\)/, "the old token getter is gone");
   // Signing in is a discreet five-tap gesture on the page title.
   const gate = appSource.slice(appSource.indexOf("function bindFeedbackAdminGate("), appSource.indexOf("function bindFeedbackAdminSignIn("));
   assert.match(gate, /feedbackTitleTaps >= 5/);
@@ -772,7 +786,8 @@ test("the admin inbox stays hidden until this device holds the token", () => {
 
 test("the admin inbox talks to the API with a Bearer token and handles refusal", () => {
   const fetchFn = appSource.slice(appSource.indexOf("async function fetchAdminTickets("), appSource.indexOf("async function loadFeedbackAdminTickets("));
-  assert.match(fetchFn, /Authorization: `Bearer \$\{token\}`/);
+  assert.match(fetchFn, /Authorization: `Bearer \$\{session\.token\}`/);
+  assert.doesNotMatch(fetchFn, /ADMIN_TOKEN|feedbackAdminToken/, "the page never holds the machine token");
   assert.match(fetchFn, /status === 401[\s\S]*kind: "auth"/);
   assert.match(fetchFn, /status === 503[\s\S]*kind: "config"/);
   const reply = appSource.slice(appSource.indexOf("async function sendFeedbackAdminReply("), appSource.indexOf("function renderFeedbackAdmin(container)"));
