@@ -23,7 +23,7 @@ test('the running build is visible and the update check is wired', async () => {
   w.TextEncoder = TextEncoder;
   w.TextDecoder = TextDecoder;
   w.setInterval = () => 0;
-  for (const file of ['i18n', 'secure-storage', 'store', 'jalali-picker', 'biometric', 'app']) {
+  for (const file of ['i18n', 'secure-storage', 'store', 'jalali-picker', 'biometric', 'motivation', 'app']) {
     w.eval(read('js/' + file + '.js'));
   }
   await w.AppStore.ready;

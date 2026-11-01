@@ -240,9 +240,11 @@ async function main(){
  assert(d.querySelector('#iosContent .privacy-note'));assert(!d.querySelector('#iosContent .more-note-card'));
  d.querySelector('#iosContent [data-go-tab="terms"]').click();const termsText=d.getElementById('iosContent').textContent;assert(termsText.includes('AES-256-GCM'));assert(termsText.includes('PBKDF2-SHA256'));assert(termsText.includes('Nobitex'));
  const termsBack=d.querySelector('#iosContent [data-go-tab="more"]');const termsBackDone=new Promise(resolve=>{const timer=setTimeout(resolve,80);w.addEventListener('popstate',()=>{clearTimeout(timer);resolve();},{once:true});});termsBack.click();await termsBackDone;d.querySelector('#iosContent [data-go-tab="settings"]').click();assert(d.getElementById('btnCustomizeDash'));
- // Settings is sorted into labelled cards: appearance, typography, home, behavior, security, about.
+ // Settings is sorted into labelled cards: appearance, typography, home, personalisation, behavior, security, about.
  const settingCards=[...d.querySelectorAll('#iosContent .settings-card')];
- assert.equal(settingCards.length,6);
+ assert.equal(settingCards.length,7);
+ // Personalisation sits among them and opens the questions window.
+ assert(d.getElementById('btnOpenMotivation'),'settings is missing the personalisation entry');
  // Security is its own tab of Settings now, not a card buried at the bottom.
  assert(d.querySelector('#iosContent [data-go-tab="security"]'),'settings links to the security page');
  assert(settingCards.every(c=>c.querySelector('.section-label')));

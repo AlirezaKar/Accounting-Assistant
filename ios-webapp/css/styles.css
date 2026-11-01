@@ -4944,6 +4944,419 @@ body.tutorial-open {
   overflow: hidden;
 }
 
+/* ==========================================================================
+   Personalisation: the questions window, the dashboard card, the reminder
+   ========================================================================== */
+body.motivation-open {
+  overflow: hidden;
+}
+
+.motivation-card-win {
+  gap: var(--space-2);
+  max-height: min(90dvh, 680px);
+}
+
+/* The card grows with the answer list instead of trapping it in a fixed box. */
+.motivation-body {
+  display: grid;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.motivation-options {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* One option per row, the whole row tappable, the tick on the trailing edge. */
+.motivation-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 58px;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--motion-standard), background-color var(--motion-standard);
+}
+
+.motivation-option.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.motivation-option:active {
+  transform: scale(0.99);
+}
+
+.motivation-option-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.motivation-option.active .motivation-option-icon {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.motivation-option-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.motivation-option-text strong {
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.motivation-option-text small {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+/* A coming-soon row is inert: dimmed, no pointer, no focus ring. */
+.motivation-option.is-soon {
+  opacity: 0.55;
+  border-style: dashed;
+  cursor: default;
+  pointer-events: none;
+  user-select: none;
+}
+
+.motivation-option.is-soon .motivation-option-text strong,
+.motivation-option.is-soon .motivation-option-icon {
+  color: var(--text-secondary);
+}
+
+.motivation-option.is-soon .motivation-option-icon {
+  background: transparent;
+  border: 1px dashed var(--border-color);
+}
+
+.motivation-soon-badge {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px dashed var(--border-color);
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+/* Summary: every answer is its own numbered, tappable row. */
+.motivation-summary {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.motivation-summary-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.motivation-summary-row.is-empty {
+  border-style: dashed;
+  color: var(--text-secondary);
+}
+
+.motivation-summary-index {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.motivation-summary-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.motivation-summary-text small {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.motivation-summary-text strong {
+  font-size: 12.5px;
+  font-weight: 750;
+}
+
+.motivation-summary-edit {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-weight: 750;
+  color: var(--accent);
+}
+
+/* --- the dashboard card -------------------------------------------------- */
+.motivation-card {
+  display: grid;
+  gap: 6px;
+}
+
+.motivation-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.motivation-card-title {
+  font-size: 11.5px;
+  font-weight: 750;
+  color: var(--text-secondary);
+  letter-spacing: 0.2px;
+}
+
+.motivation-headline {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 780;
+  letter-spacing: -0.2px;
+  line-height: 1.5;
+}
+
+.motivation-metric {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.motivation-metric-value {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.motivation-metric-label {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--text-secondary);
+}
+
+.motivation-rail {
+  position: relative;
+  height: 8px;
+  margin-top: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--border-color);
+  overflow: visible;
+}
+
+.motivation-rail-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  transition: width var(--motion-standard);
+}
+
+/* Milestone ticks sit on the rail at their real place (10/25/50/75/100%). */
+.motivation-stop {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: var(--at);
+  width: 2px;
+  height: 14px;
+  margin-top: -7px;
+  margin-inline-start: -1px;
+  border-radius: 1px;
+  background: var(--bg-card);
+  opacity: 0.85;
+}
+
+.motivation-stop.hit {
+  background: var(--on-accent);
+}
+
+.motivation-rail-note {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--text-secondary);
+}
+
+.motivation-chips,
+.motivation-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.motivation-chip,
+.motivation-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.motivation-chip.up {
+  background: color-mix(in srgb, var(--success, #2f9e6a) 16%, transparent);
+  color: var(--success, #2f9e6a);
+}
+
+.motivation-chip.down {
+  background: var(--warning-soft, var(--accent-soft));
+  color: var(--text-secondary);
+}
+
+.motivation-badge {
+  background: var(--bg-elevated, var(--bg-card));
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.motivation-detail {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.8;
+  color: var(--text-secondary);
+}
+
+.motivation-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.motivation-quiet {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.motivation-quick-add {
+  min-height: 36px;
+  padding-inline: var(--space-4);
+}
+
+/* The reminder: an in-app banner that is closable and never hides the dock. */
+.motivation-banner {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  z-index: 260;
+  width: min(92vw, 460px);
+  transform: translate(-50%, -10px);
+  border-radius: 16px;
+  background: var(--hero-bg);
+  color: var(--hero-text);
+  box-shadow: var(--shadow-card);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s ease, transform 0.34s cubic-bezier(0.22, 0.9, 0.28, 1.06);
+}
+
+.motivation-banner[hidden] {
+  display: none;
+}
+
+.motivation-banner.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+
+.motivation-banner-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+}
+
+.motivation-banner-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.motivation-banner-text strong {
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.motivation-banner-text span {
+  font-size: 11.5px;
+  line-height: 1.7;
+  opacity: 0.85;
+}
+
+.motivation-banner-open {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: var(--radius-pill);
+  padding: 7px 12px;
+  background: var(--hero-text);
+  color: var(--hero-bg);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.motivation-banner-close.notice-close {
+  position: static;
+  flex: 0 0 auto;
+  color: var(--hero-text);
+}
+
+.motivation-setting-row {
+  align-items: flex-start;
+}
+
+.motivation-permission-note {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  line-height: 1.8;
+  color: var(--text-secondary);
+}
+
+.motivation-permission-note.is-denied {
+  color: var(--danger, #c0392b);
+}
+
 /* Guide page (More -> Getting started) */
 .guide-card {
   display: grid;
