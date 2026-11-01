@@ -479,17 +479,31 @@ test("the transaction list is ordered by the date each record really has", () =>
   assert.match(i18n, /if \(!yearFirst && yearLast\) parts = \[c, b, a\]/);
 });
 
-test("focusing a field never moves the page by itself", () => {
+test("the keyboard never hides the field being typed in", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  // No focus-driven scrolling, no temporary padding, no visualViewport maths:
-  // the browser's own scroll-into-view is the only thing that moves.
-  assert.doesNotMatch(app, /centerFocusedField/);
-  assert.doesNotMatch(app, /keepFocusedFieldVisible/);
-  assert.doesNotMatch(app, /typing-field/);
-  assert.doesNotMatch(css, /typing-field/);
-  // The sticky Save/Cancel bar at the bottom of the sheet is untouched.
+  // A phone keyboard shrinks the visual viewport, not the layout viewport, so
+  // the shell is bound to visualViewport while a keyboard is up: the focused
+  // field, the sheet's sticky footer and the end of the page all stay reachable.
+  assert.match(app, /function initKeyboardViewport\(\)/);
+  assert.match(app, /window\.visualViewport/);
+  assert.match(app, /--kb-height/);
+  assert.match(app, /document\.body\.classList\.toggle\("kb-open", open\)/);
+  // The focused field is scrolled into the visible band, inside its own scroller.
+  assert.match(app, /function keepFocusedFieldVisible\(\)/);
+  assert.match(app, /active\.closest\("\.ios-sheet"\) \|\| active\.closest\("\.ios-content"\)/);
+  // …and the document-level "snap back to 0,0" must not fight the panned
+  // visual viewport while typing.
+  assert.match(app, /if \(document\.body\.classList\.contains\("kb-open"\)\) return;/);
+  // CSS: the shell, the backdrop and the sheet follow the visual viewport, and
+  // the dock gives its space to the form instead of sitting under the keyboard.
+  assert.match(css, /body\.kb-open \.app-shell \{[^}]*height:\s*var\(--vv-height/s);
+  assert.match(css, /body\.kb-open \.modal-backdrop \{[^}]*height:\s*var\(--vv-height/s);
+  assert.match(css, /body\.kb-open \.ios-tabbar \{[^}]*display:\s*none/s);
+  // The sticky Save/Cancel bar still rides the bottom edge of the sheet.
   assert.match(blockAfter("\n.sheet-footer {"), /position:\s*sticky/);
   assert.match(blockAfter("\n.sheet-footer {"), /bottom:\s*0/);
+  // The phone block stays a single media query (cascade order matters).
+  assert.equal(css.indexOf("@media (max-width: 599px)", css.indexOf("@media (max-width: 599px)") + 1), -1);
 });
 
 test("the labels field explains the comma rule in one short line", () => {
