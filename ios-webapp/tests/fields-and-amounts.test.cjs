@@ -25,7 +25,7 @@ async function boot(lang) {
   w.TextEncoder = TextEncoder;
   w.TextDecoder = TextDecoder;
   w.setInterval = () => 0;
-  for (const file of ['i18n', 'secure-storage', 'store', 'jalali-picker', 'biometric', 'app']) {
+  for (const file of ['i18n', 'secure-storage', 'store', 'jalali-picker', 'biometric', 'bank-cards', 'app']) {
     w.eval(fs.readFileSync(root + 'js/' + file + '.js', 'utf8'));
   }
   await w.AppStore.ready;

@@ -913,3 +913,36 @@ test("feedback: payload, token, guard, styles and the admin inbox", () => {
   }
   }
 });
+
+test("the bank card face: one artwork per bank, the printed shape, and the copy window", () => {
+  // The face is the size of a real card, and it is a block that the tools row
+  // below it does not float over.
+  assert.match(blockAfter("\n.bank-card {"), /aspect-ratio:\s*1\.6/, "card proportions");
+  assert.match(blockAfter("\n.bank-card {"), /position:\s*relative/, "the sheen and ridge live inside the face");
+  assert.match(blockAfter("\n.bank-card-tools {"), /display:\s*flex/);
+
+  // Every bank in the catalogue has a style rule, so a new bank is artwork plus
+  // one data entry, never a code branch.
+  const moduleSource = fs.readFileSync(path.join(__dirname, "..", "js", "bank-cards.js"), "utf8");
+  const styles = [...moduleSource.matchAll(/style:\s*"([a-z]+)"/g)].map((match) => match[1]);
+  assert.ok(styles.length >= 3, "the catalogue lists the banks");
+  for (const style of new Set([...styles, "generic"])) {
+    assert.match(blockAfter(`\n.bank-card--${style} {`), /background:/, `${style} paints its card`);
+  }
+
+  // The number is printed in groups, never wrapped mid-group.
+  assert.match(blockAfter("\n.bank-card-number {"), /letter-spacing|font-variant/);
+  assert.match(blockAfter("\n.bank-card-middle {"), /justify-content:\s*space-between/, "holder left, balance right");
+  assert.match(blockAfter("\n.bank-card-balance {"), /font-weight|font-size/);
+  assert.match(blockAfter("\n.bank-card-label {"), /font-size/);
+  assert.match(blockAfter("\n.bank-card-fav {"), /opacity|color/, "the star dims until the card is favourite");
+
+  // The copy window is a list of toggles with a tick that only shows on a
+  // selected row.
+  assert.match(blockAfter("\n.copy-field-list {"), /display:\s*grid|display:\s*flex/);
+  assert.match(blockAfter("\n.copy-field {"), /width:\s*100%/);
+  // The tick is always in the layout (`color: transparent` while off) so the
+  // label never jumps sideways when a row is selected.
+  assert.match(blockAfter("\n.copy-field-tick {"), /color:\s*transparent/);
+  assert.match(blockAfter(".copy-field[aria-pressed=\"true\"] .copy-field-tick"), /color:\s*var\(--on-accent\)/);
+});

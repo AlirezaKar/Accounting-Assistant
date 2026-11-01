@@ -1960,6 +1960,349 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   cursor: pointer;
 }
 
+/* --- Bank card faces ------------------------------------------------------
+   A saved card is drawn the way the bank prints it: the bank's own colours and
+   mark, the chip, the grouped number, the holder, and the balance at the
+   bottom. Each bank gets its own style; a bank that is not in the catalogue
+   gets a neutral one. Only non-secret fields are ever painted. */
+.bank-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 420px;
+  aspect-ratio: 1.62 / 1;
+  min-height: 168px;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  color: #fff;
+  box-shadow: 0 10px 26px rgba(15, 30, 24, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  isolation: isolate;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A soft sheen across the top, like the plastic of a real card. */
+.bank-card::after {
+  content: "";
+  position: absolute;
+  inset: -40% -20% auto;
+  height: 90%;
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0) 62%);
+  transform: rotate(-9deg);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.bank-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.bank-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.bank-card-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.bank-card-logo {
+  height: 30px;
+  width: auto;
+  max-width: 84px;
+  /* aspect-ratio comes inline from the catalogue, so a new bank's mark is
+     never stretched when the artwork is not square. */
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+}
+
+/* The neutral fallback: the bank's own initial, in a frosted disc. */
+.bank-card-initial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.bank-card-bank {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The star: this card is the one the app treats as the favourite. */
+.bank-card-fav {
+  flex: 0 0 auto;
+  font-size: 19px;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.42);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.bank-card.is-favorite .bank-card-fav,
+.bank-card-fav.is-on {
+  color: #ffb020;
+}
+
+/* The contact chip. */
+.bank-card-chip {
+  width: 34px;
+  height: 26px;
+  border-radius: 6px;
+  background:
+    linear-gradient(90deg, transparent 0 44%, rgba(120, 90, 20, 0.55) 44% 56%, transparent 56%),
+    linear-gradient(0deg, transparent 0 44%, rgba(120, 90, 20, 0.55) 44% 56%, transparent 56%),
+    linear-gradient(135deg, #f6dc9a, #c9a53f 55%, #f2d791);
+  box-shadow: inset 0 0 0 1px rgba(120, 90, 20, 0.35);
+  flex: 0 0 auto;
+}
+
+.bank-card-number {
+  text-align: center;
+  margin-top: auto;
+  font-size: clamp(15px, 4.6vw, 19px);
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  word-spacing: 0.18em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+/* A Sheba is one long line, so it is set smaller to stay on the card. */
+.bank-card-number.is-iban {
+  font-size: clamp(11px, 3.2vw, 13px);
+  letter-spacing: 0.05em;
+}
+
+.bank-card-middle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  /* The card is printed this way round regardless of the app language. */
+  direction: ltr;
+  margin-top: auto;
+  min-width: 0;
+}
+
+.bank-card-holder {
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: right;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bank-card-label {
+  font-size: 11px;
+  opacity: 0.82;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bank-card-balance {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  font-size: clamp(14px, 4vw, 17px);
+  font-weight: 800;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  white-space: nowrap;
+}
+
+.bank-card-balance small {
+  font-size: 10.5px;
+  font-weight: 700;
+  opacity: 0.85;
+  letter-spacing: 0.04em;
+}
+
+/* --- the bank styles (colours come from the reference cards) -------------- */
+
+/* Karafarin: mint green, a soft arc sweeping up from the left corner. */
+.bank-card--karafarin {
+  background:
+    radial-gradient(120% 150% at 6% 118%, rgba(255, 255, 255, 0.5) 0 26%, rgba(255, 255, 255, 0) 62%),
+    radial-gradient(140% 120% at 100% 0%, #a8e6a0 0 22%, rgba(168, 230, 160, 0) 60%),
+    linear-gradient(135deg, #d8f3cf 0%, #a9df9d 42%, #6cc264 100%);
+  color: #14301b;
+  text-shadow: none;
+}
+
+.bank-card--karafarin .bank-card-bank,
+.bank-card--karafarin .bank-card-holder,
+.bank-card--karafarin .bank-card-balance,
+.bank-card--karafarin .bank-card-number {
+  text-shadow: 0 1px 1px rgba(255, 255, 255, 0.5);
+}
+
+.bank-card--karafarin .bank-card-fav {
+  text-shadow: none;
+}
+
+/* Melli: the blue of the card face, with the Alborz ridge across the bottom. */
+.bank-card--melli {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0) 52%, rgba(9, 60, 96, 0.34) 52%),
+    linear-gradient(180deg, #1d5fa8 0%, #2f7cc4 46%, #3f8f57 46%, #2c6b3f 100%);
+}
+
+/* A white ridge of snow, drawn with clip so it scales with the card. */
+.bank-card--melli::before {
+  content: "";
+  position: absolute;
+  left: -6%;
+  right: -6%;
+  bottom: 40%;
+  height: 30%;
+  background: linear-gradient(180deg, #f4f8fb 0 55%, rgba(244, 248, 251, 0.16) 100%);
+  clip-path: polygon(0% 100%, 12% 62%, 22% 80%, 34% 30%, 46% 72%, 55% 22%, 68% 68%, 78% 44%, 90% 78%, 100% 54%, 100% 100%);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.bank-card--melli .bank-card-logo {
+  height: 42px;
+  /* The crest stands upright and carries its own white field. */
+  max-width: 34px;
+}
+
+/* Blu: the flat digital blue with the b mark and a faint wave. */
+.bank-card--blu {
+  background:
+    radial-gradient(120% 90% at 92% -10%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 58%),
+    linear-gradient(160deg, #2e78e0 0%, #2569d0 52%, #1b57b4 100%);
+}
+
+.bank-card--blu .bank-card-logo {
+  height: 34px;
+  max-width: 34px;
+  border-radius: var(--radius-xs);
+  background: rgba(255, 255, 255, 0.16);
+  padding: 2px;
+}
+
+/* Any other bank: ink and slate, so it never pretends to be one of the three. */
+.bank-card--generic {
+  background:
+    radial-gradient(120% 120% at 100% 0%, rgba(123, 198, 161, 0.32), rgba(0, 0, 0, 0) 58%),
+    linear-gradient(150deg, #34414b 0%, #22303a 55%, #18242c 100%);
+}
+
+/* The actions that never fit on the plastic itself. */
+.text-danger {
+  color: var(--expense) !important;
+}
+
+.bank-card-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.bank-card-tools .btn-secondary,
+.bank-card-tools .btn-ghost {
+  width: auto;
+  flex: 1 1 auto;
+}
+
+/* --- the copy window ------------------------------------------------------ */
+.copy-field-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
+
+.copy-field {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card-elevated);
+  cursor: pointer;
+  text-align: start;
+  font-family: inherit;
+  color: var(--text-primary);
+  min-width: 0;
+}
+
+.copy-field[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.copy-field-tick {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-color);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: transparent;
+}
+
+.copy-field[aria-pressed="true"] .copy-field-tick {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.copy-field-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.copy-field-body strong {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.copy-field-body span {
+  direction: ltr;
+  text-align: start;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
 /* More hub & settings rows */
 .setting-row {
   display: flex;

@@ -22,7 +22,7 @@ async function main(){
  w.addEventListener('error',e=>errors.push(e.error));w.alert=message=>{throw new Error(message)};w.confirm=()=>true;
  Object.defineProperty(w,'crypto',{value:webcrypto});w.indexedDB=indexedDB;w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;
  w.setInterval=()=>0;
- for(const file of ['i18n','currency-converter','secure-storage','store','jalali-picker','biometric','app'])w.eval(fs.readFileSync(root+'js/'+file+'.js','utf8'));
+ for(const file of ['i18n','currency-converter','secure-storage','store','jalali-picker','biometric','motivation','bank-cards','app'])w.eval(fs.readFileSync(root+'js/'+file+'.js','utf8'));
  await w.AppStore.ready;await new Promise(resolve=>setTimeout(resolve,20));
  // UI v2: fresh installs default to the light theme; dock is Home/Transactions/Add/Goals/More.
  assert.equal(d.documentElement.getAttribute('data-theme'),'light');
@@ -590,7 +590,28 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('btnQuickCreateCancel').click();
  const cmsBack=d.querySelector('#iosContent [data-go-tab="more"]');const cmsBackDone=new Promise(resolve=>{const timer=setTimeout(resolve,80);w.addEventListener('popstate',()=>{clearTimeout(timer);resolve();},{once:true});});cmsBack.click();await cmsBackDone;
  d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="cards"]').click();assert(d.getElementById('btnAddBankCard'));
- d.getElementById('btnAddBankCard').click();d.getElementById('bank_name_fa').value='Private Card';d.getElementById('bank_card_number').value='1234567890123456';const cardBalance=d.getElementById('bank_balance_rial');assert(cardBalance);cardBalance.value='12500000';cardBalance.dispatchEvent(new w.Event('input'));assert.equal(cardBalance.value,'12,500,000');d.getElementById('btnSaveBankCard').click();await w.AppStore.flush();await Promise.resolve();assert.equal(w.AppStore.listCmsItems('account').find(c=>c.card_number==='1234567890123456').balance_rial,12500000);
+ d.getElementById('btnAddBankCard').click();d.getElementById('bank_name_fa').value='Private Card';d.getElementById('bank_card_number').value='6037991461584087';const cardBalance=d.getElementById('bank_balance_rial');assert(cardBalance);cardBalance.value='12500000';cardBalance.dispatchEvent(new w.Event('input'));assert.equal(cardBalance.value,'12,500,000');
+// the bank picker: choosing a bank names it and repaints the face in that bank's style
+d.querySelector('[data-bank-choice="melli"]').click();d.getElementById('btnSaveBankCard').click();await w.AppStore.flush();await Promise.resolve();
+const savedCard=w.AppStore.listCmsItems('account').find(c=>c.card_number==='6037991461584087');assert.equal(savedCard.balance_rial,12500000);assert.equal(savedCard.bank_name,'بانک ملی ایران');
+const face=d.querySelector('[data-bank-card="'+savedCard.id+'"]');assert(face,'card face rendered');assert(face.classList.contains('bank-card--melli'),'melli style: '+face.className);
+assert(face.querySelector('.bank-card-logo').getAttribute('src').includes('bank-melli'),'melli logo');
+assert.equal(face.querySelector('.bank-card-number').textContent,'6037 9914 6158 4087','four groups of four');
+// editing an old card whose bank was typed by hand shows that bank picked
+d.querySelector('[data-edit-bank-card="'+savedCard.id+'"]').click();await Promise.resolve();
+const activeChip=d.querySelector('[data-bank-choice].active');
+assert.equal(activeChip.getAttribute('data-bank-choice'),'melli','the editor remembers the bank');
+assert.equal(d.querySelector('[data-bank-choice="other"] ~ input#bank_bank_name, #bank_bank_name').hidden,true,'the name box stays hidden for a known bank');
+d.getElementById('btnCancelBankCard').click();await Promise.resolve();
+// star toggles the favourite card and the list re-renders
+d.querySelector('[data-fav-bank-card="'+savedCard.id+'"]').click();await w.AppStore.flush();await Promise.resolve();
+assert.equal(w.AppStore.getSettings().favorite_card_id,savedCard.id,'favourite set');
+assert(d.querySelector('[data-bank-card="'+savedCard.id+'"]').classList.contains('is-favorite'),'face shows the star');
+d.querySelector('[data-fav-bank-card="'+savedCard.id+'"]').click();await w.AppStore.flush();await Promise.resolve();
+assert.equal(w.AppStore.getSettings().favorite_card_id,'','favourite cleared');
+// share window lists the copyable fields
+d.querySelector('[data-copy-bank-card="'+savedCard.id+'"]').click();await Promise.resolve();
+const copyFields=[...d.querySelectorAll('.copy-field')];assert.equal(copyFields.length,3,'card number, bank name and balance are offered');assert(copyFields[0].querySelector('.copy-field-body span').textContent==='6037 9914 6158 4087','number shown grouped');assert(d.getElementById('btnDoCopyCard'),'copy action');assert(copyFields[1].getAttribute('aria-pressed')==='true','extra fields opt-in');copyFields[0].click();assert(copyFields[0].getAttribute('aria-pressed')==='false','toggle off');d.getElementById('btnCancelCopyCard').click();await Promise.resolve();assert(!d.getElementById('txModalBackdrop').classList.contains('open'),'window closed');
  // A new-transaction draft survives closing the sheet and visiting another page, then can be discarded.
  d.getElementById('btnFabAdd').click();d.getElementById('fTitle').value='Draft Test';d.getElementById('fTitle').dispatchEvent(new w.Event('input'));const draftAmount=d.getElementById('fAmount');assert.equal(draftAmount.getAttribute('inputmode'),'numeric');assert.equal(draftAmount.readOnly,false);draftAmount.value='45';draftAmount.dispatchEvent(new w.Event('input'));assert.equal(draftAmount.value,'45');d.getElementById('btnCancelTx').click();
  d.querySelector('[data-tab="goals"]').click();d.getElementById('btnFabAdd').click();assert.equal(d.getElementById('fTitle').value,'Draft Test');assert.equal(d.getElementById('fAmount').value,'45');assert(d.getElementById('btnDiscardDraft'));
@@ -1114,15 +1135,15 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('convFromAmount').value='2';d.getElementById('convFromAmount').dispatchEvent(new w.Event('input'));
  await settle(90);
  assert.equal(d.getElementById('convToResult').textContent.trim(),w.AppI18n.formatNumber(200000,'fa'));
- await w.AppStore.flush();const raw=w.localStorage.getItem('accounting_assistant_ios_v1');assert(!raw.includes('1234567890123456'));assert(!raw.includes('Private Card'));
- const data=await w.SecureStorage.decryptState(raw);assert(data.cms_items.some(c=>c.card_number==='1234567890123456'));
+ await w.AppStore.flush();const raw=w.localStorage.getItem('accounting_assistant_ios_v1');assert(!raw.includes('6037991461584087'));assert(!raw.includes('Private Card'));
+ const data=await w.SecureStorage.decryptState(raw);assert(data.cms_items.some(c=>c.card_number==='6037991461584087'));
  const encrypted=await w.SecureStorage.encryptBackup(w.AppStore.exportJsonBackup(),'test-password');
  const clear=await w.SecureStorage.decryptBackup(encrypted,'test-password');assert(JSON.parse(clear).cms_items.some(c=>c.card_number));
  await assert.rejects(w.SecureStorage.decryptBackup(encrypted,'wrong-password'));
  // Re-open the vault through IndexedDB, rather than the cached key promise.
  w.eval(fs.readFileSync(root+'js/secure-storage.js','utf8'));
  const reopened=await w.SecureStorage.decryptState(raw);
- assert(reopened.cms_items.some(c=>c.card_number==='1234567890123456'));
+ assert(reopened.cms_items.some(c=>c.card_number==='6037991461584087'));
  assert.deepEqual(errors,[]);console.log('PASS: encrypted storage and backups; layered calendar; Today; v2 dock, More hub, mask, day groups; single converter; card balance; native numeric-keyboard amount entry; swipe back; PIN/biometric unlock; undo; post-save navigation; drafts; theme palettes, custom accent/background and design tokens.');w.close();
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
