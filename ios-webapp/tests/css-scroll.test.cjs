@@ -13,34 +13,79 @@ function blockAfter(marker) {
   return css.slice(open, close);
 }
 
-test(" scroll container can shrink inside the flex shell", () => {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// --- Feedback (the one page that talks to a server) ------------------------
+const appSource = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+const i18nSource = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+const swSource = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
+const repoRoot = path.join(__dirname, "..");
+
+test("phone and desktop shells scroll without a deadzone", () => {
+  // One scroll container per mode, one phone media block, and no composited
+  // layer that can offset a tap from what is painted under the finger.
+  {
   const block = blockAfter("\n.ios-content {");
   assert.match(block, /overflow-y:\s*auto/);
   assert.match(block, /min-height:\s*0/);
-});
+  }
 
-test("desktop frame mode reserves end clearance above the overlay dock", () => {
+  {
   const spacer = blockAfter("body.iphone-frame-mode .ios-content::after");
   const m = spacer.match(/height:\s*(\d+)px/);
   assert.ok(m, "frame-mode spacer height missing");
   // Dock is ~70px tall in frame mode; clearance must exceed it.
   assert.ok(Number(m[1]) >= 72, `spacer ${m[1]}px is shorter than the dock`);
-});
+  }
 
-test("desktop frame mode has a single (app) scrollbar", () => {
+  {
   const body = blockAfter("body.iphone-frame-mode {");
   assert.match(body, /overflow:\s*hidden/);
   assert.match(body, /height:\s*100dvh/);
-});
+  }
 
-test("phone layout keeps the dock in flow (no overlay clearance needed)", () => {
+  {
   const i = css.indexOf("@media (max-width: 599px)");
   assert.notEqual(i, -1);
   const mobile = css.slice(i, i + 700);
   assert.match(mobile, /\.ios-tabbar\s*\{[^}]*position:\s*relative/);
   assert.match(mobile, /\.ios-content\s*\{[^}]*min-height:\s*0/);
-});
-test("phone block wins the cascade over the overlay dock rules", () => {
+  }
+
+  {
   // Same specificity (.ios-tabbar) => the later declaration wins, so the phone
   // block must come after the desktop (fixed) dock definition or the dock
   // floats over the last rows of every page again.
@@ -58,9 +103,9 @@ test("phone block wins the cascade over the overlay dock rules", () => {
   const phone = css.slice(phoneBlock, css.length);
   assert.match(phone, /html,\s*body\s*\{[^}]*overflow:\s*hidden/s);
   assert.match(phone, /\.app-shell\s*\{[^}]*height:\s*100dvh/s);
-});
+  }
 
-test("mobile and frame shells bound the flex scroller without clipping its full page", () => {
+  {
   const mobileStart = css.indexOf("@media (max-width: 599px)");
   assert.notEqual(mobileStart, -1);
   const mobile = css.slice(mobileStart, mobileStart + 900);
@@ -69,90 +114,17 @@ test("mobile and frame shells bound the flex scroller without clipping its full 
   assert.match(frame, /flex-basis:\s*0/);
   assert.match(frame, /height:\s*0/);
   assert.match(blockAfter("\n.ios-content {"), /overscroll-behavior-y:\s*contain/);
-});
+  }
 
-test("compact dock reserves safe-area space without reducing touch targets", () => {
+  {
   const dock = blockAfter("\n.ios-tabbar {");
   assert.match(dock, /padding:\s*var\(--space-1\)\s+var\(--space-2\)\s+calc\(var\(--space-1\) \+ env\(safe-area-inset-bottom, 6px\)\)/);
   assert.match(blockAfter(".tab-item {"), /min-height:\s*var\(--control-height\)/);
   assert.match(blockAfter(".tab-fab {"), /min-height:\s*var\(--control-height\)/);
   assert.match(blockAfter("body.iphone-frame-mode .ios-tabbar {"), /padding-bottom:\s*var\(--space-2\)/);
-});
+  }
 
-test("native amount entry removes the in-sheet keypad; undo and draft banners stay phone-friendly", () => {
-  assert.doesNotMatch(css, /\.amount-keypad|\.amount-key\s*\{/);
-  assert.match(blockAfter(".undo-banner"), /position:\s*fixed/);
-  assert.match(blockAfter(".undo-progress span"), /width:\s*100%/);
-  assert.match(blockAfter(".draft-banner"), /display:\s*flex/);
-});
-test("undo banner drains for 3s then glides up out of the phone", () => {
-  assert.match(blockAfter(".undo-banner {"), /transition:[^;]*transform/);
-  const leaving = blockAfter(".undo-banner.leaving");
-  assert.match(leaving, /opacity:\s*0/);
-  assert.match(leaving, /transform:\s*translate\(-50%,\s*-\d+%\)/);
-  assert.match(leaving, /transition:[^;]*cubic-bezier/);
-  assert.match(blockAfter(".undo-progress span"), /border-radius/);
-});
-
-test("transaction sheet keeps save and cancel in a sticky bottom bar", () => {
-  const bar = blockAfter("\n.sheet-footer {");
-  assert.match(bar, /position:\s*sticky/);
-  assert.match(bar, /bottom:\s*0;/);
-  assert.match(bar, /margin:[^;]*calc\(-1 \* var\(--space-5\)\)/);
-  assert.match(bar, /background:\s*var\(--bg-app\)/);
-  assert.match(bar, /env\(safe-area-inset-bottom/);
-  assert.doesNotMatch(css, /\.sheet-topbar/);
-  const sheet = blockAfter("\n.ios-sheet.has-sticky-actions {");
-  assert.match(sheet, /padding-bottom:\s*0/);
-  assert.match(sheet, /scroll-padding-bottom:/);
-  assert.match(blockAfter(".ios-sheet.has-sticky-actions .form-group"), /margin-bottom:\s*var\(--space-5\)/);
-});
-
-test("lock screen opens a recovery window that lists every method", () => {
-  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  assert.match(html, /id="btnForgotPin"/);
-  assert.match(html, /id="recoveryOptionsOverlay"/);
-  assert.match(html, /id="recoveryMethodList"/);
-  assert.match(html, /id="recoveryCodeInput"/);
-  assert.match(html, /id="pinConfirmOverlay"/);
-  // Methods are data, so adding one is a single entry.
-  assert.match(app, /const RECOVERY_METHODS = \[/);
-  assert.match(app, /function renderRecoveryMethods/);
-  assert.match(app, /data-recovery-method/);
-  assert.match(app, /function generateRecoveryCode/);
-  assert.match(app, /function normalizeRecoveryCode/);
-  assert.match(app, /app_recovery_code/);
-  // Turning the lock off must ask for the current passcode.
-  assert.match(app, /pin_confirm_disable_title/);
-  assert.match(css, /\.lock-forgot-btn/);
-  assert.match(css, /\.recovery-window/);
-  assert.match(css, /\.recovery-option/);
-  assert.match(css, /\.recovery-code-value/);
-});
-
-test("micro transactions get a preset picker of their own", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
-  const store = fs.readFileSync(path.join(__dirname, "..", "js", "store.js"), "utf8");
-  // Presets are stored in settings and only rendered for the micro type.
-  assert.match(store, /micro_presets: \[\]/);
-  assert.match(app, /function getMicroPresets/);
-  assert.match(app, /txType === "micro" \? getMicroPresets\(\) : \[\]/);
-  assert.match(app, /data-micro-preset-add/);
-  assert.match(app, /data-micro-preset-delete/);
-  assert.match(app, /function saveMicroPresets|const saveMicroPresets/);
-  assert.match(i18n, /micro_presets_title/);
-  assert.match(css, /\.micro-presets \{/);
-  assert.match(css, /\.preset-chip/);
-  assert.match(css, /\.micro-preset-editor/);
-  // Compact layout: name + amount share a row, optional fields fold away.
-  assert.match(blockAfter(".micro-preset-row"), /grid-template-columns:\s*1\.4fr 1fr/);
-  assert.match(blockAfter(".micro-preset-grid"), /grid-template-columns:\s*1fr 1fr/);
-  assert.match(css, /\.micro-preset-more/);
-});
-
-test("phones never get a tap-target deadzone", () => {
+  {
   // Only the inner scroller may move; the document is pinned to the viewport so
   // the painted app can never drift away from its hit areas.
   const phoneStart = css.indexOf("@media (max-width: 599px)");
@@ -177,9 +149,114 @@ test("phones never get a tap-target deadzone", () => {
   // Nothing hidden may intercept a tap.
   assert.match(css, /\[hidden\]\s*\{[^}]*pointer-events:\s*none/s);
   assert.match(css, /\.modal-backdrop:not\(\.open\)/);
+  }
 });
 
-test("fa and en dictionaries define the same keys", () => {
+test("the transaction sheet keeps save/cancel reachable and the undo banner animates", () => {
+  // Native amount entry (no in-sheet keypad), a sticky footer, and the
+  // three-second drain that lifts the undo card out of the phone.
+  {
+  assert.doesNotMatch(css, /\.amount-keypad|\.amount-key\s*\{/);
+  assert.match(blockAfter(".undo-banner"), /position:\s*fixed/);
+  assert.match(blockAfter(".undo-progress span"), /width:\s*100%/);
+  assert.match(blockAfter(".draft-banner"), /display:\s*flex/);
+  }
+
+  {
+  assert.match(blockAfter(".undo-banner {"), /transition:[^;]*transform/);
+  const leaving = blockAfter(".undo-banner.leaving");
+  assert.match(leaving, /opacity:\s*0/);
+  assert.match(leaving, /transform:\s*translate\(-50%,\s*-\d+%\)/);
+  assert.match(leaving, /transition:[^;]*cubic-bezier/);
+  assert.match(blockAfter(".undo-progress span"), /border-radius/);
+  }
+
+  {
+  const bar = blockAfter("\n.sheet-footer {");
+  assert.match(bar, /position:\s*sticky/);
+  assert.match(bar, /bottom:\s*0;/);
+  assert.match(bar, /margin:[^;]*calc\(-1 \* var\(--space-5\)\)/);
+  assert.match(bar, /background:\s*var\(--bg-app\)/);
+  assert.match(bar, /env\(safe-area-inset-bottom/);
+  assert.doesNotMatch(css, /\.sheet-topbar/);
+  const sheet = blockAfter("\n.ios-sheet.has-sticky-actions {");
+  assert.match(sheet, /padding-bottom:\s*0/);
+  assert.match(sheet, /scroll-padding-bottom:/);
+  assert.match(blockAfter(".ios-sheet.has-sticky-actions .form-group"), /margin-bottom:\s*var\(--space-5\)/);
+  }
+});
+
+test("design system: tokens, states, compact buttons, settings and dock layout", () => {
+  // Tokens drive spacing/radius/controls, interactive states are visible, and
+  // compact buttons win the cascade over the full-width base buttons.
+  {
+  for (const token of ["--space-1:", "--space-2:", "--space-3:", "--space-4:", "--space-5:", "--space-6:", "--radius-sm:", "--radius-md:", "--radius-lg:", "--icon-size-md:", "--control-height:"]) {
+    assert.ok(css.includes(token), `missing token ${token}`);
+  }
+  assert.match(blockAfter("\n.ios-content {"), /gap:\s*var\(--space-4\)/);
+  assert.match(blockAfter(".ios-card"), /padding:\s*var\(--space-4\)/);
+  assert.match(blockAfter("\n.btn-primary {"), /min-height:\s*var\(--control-height\)/);
+  assert.match(blockAfter(".icon-action-btn svg"), /width:\s*var\(--icon-size-sm\)/);
+  }
+
+  {
+  assert.match(css, /:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--focus-ring\)/s);
+  assert.match(blockAfter("button:disabled"), /cursor:\s*not-allowed/);
+  assert.match(blockAfter(".is-loading::after"), /animation:\s*loading-spin/);
+  assert.match(css, /\[aria-invalid="true"\]/);
+  assert.match(blockAfter('.theme-swatch[aria-pressed="true"]'), /border-color:\s*var\(--accent\)/);
+  assert.match(blockAfter("\n.theme-swatch {"), /min-height:\s*var\(--control-height\)/);
+  }
+
+  {
+  // .btn-primary/.btn-secondary are width:100%; a later compact modifier must
+  // override that or in-card actions render as giant full-width bars.
+  const base = css.indexOf("\n.btn-primary {");
+  const modifier = css.indexOf(".btn-primary.btn-compact,");
+  assert.notEqual(base, -1, "missing .btn-primary base");
+  assert.notEqual(modifier, -1, "missing compact button modifier");
+  assert.ok(modifier > base, "compact modifier must be declared after the base buttons");
+  const block = css.slice(css.indexOf("{", modifier), css.indexOf("}", modifier));
+  assert.match(block, /width:\s*auto/);
+  assert.match(block, /min-height:\s*var\(--control-height-sm\)/);
+  }
+
+  {
+  assert.match(blockAfter("\n.settings-card {"), /display:\s*grid/);
+  const block = blockAfter("\n.setting-block {");
+  assert.match(block, /border-top:\s*1px solid var\(--border-color\)/, "blocks separate with hairlines");
+  assert.match(blockAfter("\n.segmented {"), /grid-auto-flow:\s*column/);
+  assert.match(blockAfter("\n.option-row {"), /min-height:\s*var\(--control-height\)/);
+  assert.match(blockAfter("\n.option-row.active .option-check"), /background:\s*var\(--accent\)/);
+  assert.match(blockAfter("\n.color-studio {"), /border:\s*1px solid var\(--border-color\)/);
+  assert.match(blockAfter("\n.color-code-row {"), /border-top:\s*1px solid var\(--border-color\)/);
+  }
+
+  {
+  assert.match(blockAfter("\n.settings-group {"), /display:\s*grid/);
+  assert.match(blockAfter("\n.setting-row + .setting-row"), /border-top:\s*1px solid var\(--border-color\)/);
+  const labels = blockAfter("\n.tab-item span:last-child,");
+  assert.match(labels, /word-break:\s*normal/);
+  assert.doesNotMatch(labels, /overflow-wrap:\s*anywhere/, "dock labels must not break mid-word");
+  }
+
+  {
+  assert.match(blockAfter("\n.color-wheel {"), /touch-action:\s*none/);
+  const wheel = blockAfter("\n.color-wheel-wrap {");
+  assert.ok(/conic-gradient/.test(wheel), "wheel needs a gradient fallback");
+  assert.match(blockAfter("\n.color-wheel-knob {"), /pointer-events:\s*none/);
+  assert.match(blockAfter("\n.color-hex-input {"), /direction:\s*ltr/);
+  assert.match(blockAfter(".color-hex-input.invalid"), /border-color:\s*var\(--expense\)/);
+  assert.match(blockAfter(".color-preset {" ), /border-radius:\s*50%/);
+  assert.match(blockAfter(".theme-swatch-dot-custom"), /conic-gradient/);
+  assert.match(blockAfter(".color-lightness-input::-webkit-slider-runnable-track"), /linear-gradient/);
+  }
+});
+
+test("every phrase in both dictionaries matches and stays short", () => {
+  // fa and en define the same keys, no Persian leaks into English, hints stay
+  // to one line, and every key a page asks for exists in both languages.
+  {
   const src = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
   const faBlock = src.slice(src.indexOf("    fa: {"), src.indexOf("    en: {"));
   const enStart = src.indexOf("    en: {");
@@ -191,216 +268,55 @@ test("fa and en dictionaries define the same keys", () => {
   assert.deepEqual([...en].filter((k) => !fa.has(k)), [], "keys missing from fa");
   // And no Persian copy may leak into the English dictionary.
   assert.doesNotMatch(enBlock, /[\u0600-\u06FF]/);
-});
-
-test("dropdowns can create a new category/account; tags save themselves", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
-  // The trailing row is part of the select and always rendered last.
-  assert.match(app, /sel_add_category/);
-  assert.match(app, /sel_add_account/);
-  assert.match(app, /value="__create__"/);
-  assert.match(app, /function bindSelectCreate/);
-  assert.match(app, /function refreshTxSelect/);
-  // Empty groups say so instead of showing an empty dropdown.
-  assert.match(app, /sel_empty_category/);
-  assert.match(app, /sel_empty_account/);
-  // One window serves category, account and tag creation.
-  assert.match(app, /function openQuickCreate/);
-  assert.match(app, /group_type: groupType/);
-  assert.match(i18n, /quick_create_tag/);
-  // Typed tags are persisted to the CMS list...
-  assert.match(app, /function persistNewTags|const persistNewTags/);
-  assert.match(app, /group_type: "tag"/);
-  // ...but a word that already exists in a slightly different spelling is
-  // recognised instead of being saved twice.
-  assert.match(app, /function normalizeTagKey/);
-  assert.match(app, /function findSavedTag/);
-  assert.match(app, /replace\(\/\[أإآٱ\]\/g, "ا"\)/);
-  assert.match(css, /\.quick-create-card/);
-  // The manual "new label" button is gone: typing is enough.
-  assert.ok(!/tag-add-chip/.test(css), "no add-tag chip styling");
-  assert.ok(!/btnAddTagChip/.test(app), "no add-tag chip button");
-  assert.ok(!/sel_add_tag/.test(i18n), "no add-tag copy");
-});
-
-test("bank SMS parsing is a list of templates, one per bank shape", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
-  // A registry of shapes instead of one hard-coded message.
-  assert.match(app, /const SMS_TEMPLATES = \[/);
-  for (const id of ['"bloom"', '"melli"', '"numbered"', '"generic"']) {
-    assert.ok(app.includes(`id: ${id}`), `missing SMS template ${id}`);
   }
-  assert.match(app, /detect: \(text(, lines)?\) =>/);
-  assert.match(app, /template: template\.id/);
-  // Balance lines ("موجودی" and "مانده") never become the amount.
-  assert.match(app, /lines\.filter\(\(line\) => !\/\(موجودی\|مانده\)\/\.test\(line\)\)/);
-  // Dates: full Jalali, two-digit years and the compact month+day form.
-  assert.match(app, /function parseSmsDate/);
-  assert.match(app, /function pickSmsIso/);
-  assert.match(app, /1400 \+ a/);
-  // Templates with no bank name keep the card's bank blank.
-  assert.match(app, /bank_name: parsed\.bank_name/);
-  assert.match(i18n, /sms_account_name/);
-  assert.match(i18n, /sms_templates_title/);
-  assert.match(css, /\.sms-templates/);
-  // A second submit stores only what the message knew and opens the edit sheet.
-  assert.match(app, /id="btnImportBankSmsEdit"/);
-  assert.match(app, /openTransactionModal\(saved\.tx_type, saved\.id\)/);
-  assert.match(app, /category: "",\s*\n\s*necessity: ""/);
-  assert.match(app, /function resolveSmsAccount|const resolveSmsAccount/);
-  // Blank values survive a save when the caller passes "" explicitly...
-  const store = fs.readFileSync(path.join(__dirname, "..", "js", "store.js"), "utf8");
-  assert.match(store, /const provided = \(key\) => Object\.prototype\.hasOwnProperty\.call\(data, key\)/);
-  assert.match(store, /provided\("category"\)/);
-  assert.match(store, /provided\("necessity"\)/);
-  // ...and the edit form offers an explicit empty choice for them.
-  assert.match(app, /sel_no_category/);
-  assert.match(app, /sel_no_necessity/);
-  assert.match(i18n, /sms_save_and_edit:/);
-  assert.match(i18n, /sel_no_category:/);
-});
 
-test("the home donut opens a detailed category breakdown page", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  {
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
-  // The home card is a real control, not a dead image.
-  assert.match(app, /id="btnOpenCategoryChart" role="button" tabindex="0"/);
-  assert.match(app, /function openCategoryChart/);
-  assert.match(app, /function renderCategoryChart/);
-  assert.match(app, /function getCategoryBreakdown/);
-  assert.match(app, /else if \(currentTab === "chart"\)/);
-  // Rows carry the share, the amount, the transaction count and the average.
-  assert.match(app, /class="chart-cat-row"/);
-  assert.match(app, /chart_col_amount/);
-  assert.match(app, /chart_col_avg/);
-  assert.match(app, /chart_col_biggest/);
-  assert.match(app, /class="chart-stat"/);
-  assert.match(app, /class="chart-ring-wrap"/);
-  // Expenses and income are separate scopes.
-  assert.match(app, /expense: \["expense", "micro"\]/);
-  assert.match(app, /income: \["income"\]/);
-  // Back returns to Home, and the edge swipe works there too.
-  assert.match(app, /TAB_PARENTS = \{ security: "settings", chart: "dashboard", week: "dashboard" \}/);
-  assert.match(app, /backTo: "dashboard"/);
-  assert.match(i18n, /chart_page_title/);
-  assert.match(css, /\.chart-ring-card/);
-  assert.match(css, /\.chart-cat-row/);
-  assert.match(css, /\.donut-slice\.is-active/);
-});
-
-test("presets are managed from the CMS page and the preset box has an edit mode", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
-  // A micro-preset tab lives next to the other CMS models.
-  assert.match(app, /"micro_preset",/);
-  assert.match(app, /function presetToCmsItem/);
-  assert.match(app, /function cmsGroupItems/);
-  assert.match(i18n, /cms_group_micro_preset/);
-  // The window renders the preset model (amount + optional transaction fields).
-  assert.match(app, /micro_preset: \[/);
-  assert.match(app, /key: "amount_toman"/);
-  assert.match(app, /type: "select", source: "micro_category"/);
-  assert.match(app, /function cmsFieldOptions/);
-  // Presets are edited through settings, not as CMS rows.
-  assert.match(app, /saveMicroPresets\(getMicroPresets\(\)\.filter/);
-  // The preset box button turns on an editing mode instead of just opening a form.
-  assert.match(app, /function startPresetEdit|const startPresetEdit/);
-  assert.match(app, /const presetEditorIsEditing/);
-  assert.match(app, /data-micro-preset-edit/);
-  assert.match(i18n, /micro_preset_save_changes/);
-  assert.match(css, /\.micro-preset-edit/);
-});
-
-test("item windows render their own model and the CMS page opens them", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
-  // One declarative field list per model: accounts carry more than a name.
-  assert.match(app, /const CMS_MODEL_FIELDS = \{/);
-  assert.match(app, /function cmsModelFields/);
-  assert.match(app, /function cmsModelHasVisuals/);
-  assert.match(app, /bank_name|card_holder/);
-  assert.match(app, /id="qc_\$\{field\.key\}"/);
-  // The transaction form and the CMS page share that window.
-  assert.match(app, /function openCmsItemForm/);
-  assert.match(app, /function openQuickCreate/);
-  // CMS page = one "new item" button above the list, no permanently parked form.
-  assert.match(app, /id="btnAddCmsItem"/);
-  assert.match(app, /function cmsItemDetail/);
-  assert.ok(!/id="btnSaveCmsItem"/.test(app), "the parked CMS form is gone");
-  assert.ok(!/id="cmsNameFa"/.test(app), "the parked CMS name fields are gone");
-  assert.match(i18n, /cms_btn_new_item/);
-  assert.match(i18n, /cms_empty_group/);
-  // CMS now sits in the same More group as Backup and Settings.
-  const dataGroup = app.slice(app.indexOf('key: "data"'), app.indexOf('key: "about"'));
-  assert.match(dataGroup, /\["cms", "cms"/);
-  // Security owns a page reached from Settings.
-  assert.match(app, /function renderSecurity/);
-  assert.match(app, /else if \(currentTab === "security"\)/);
-  assert.match(app, /MORE_SUBPAGES = new Set\(\[[^\]]*"security"/);
-  assert.match(app, /moreRowHtml\("security"/);
-  assert.match(i18n, /page_security_title/);
-  assert.match(css, /\.quick-create-fields/);
-});
-
-test("updating a transaction never re-dates it", () => {
-  const store = fs.readFileSync(path.join(__dirname, "..", "js", "store.js"), "utf8");
-  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
-  // parseDateInput accepts a fallback and only defaults to today when nothing
-  // usable is available at all.
-  assert.match(i18n, /function parseDateInput\(dateStr, fallbackStr = ""\)/);
-  assert.match(i18n, /return parseDateInput\(fallback, ""\)/);
-  // saveTransaction feeds the record's previous date in as that fallback.
-  assert.match(store, /const previousDate = previous \? previous\.jalali_date \|\| previous\.iso_date/);
-  assert.match(store, /parseDateInput\(incomingDate, previousDate\)/);
-});
-
-test("design tokens define one spacing, radius, icon and control system", () => {
-  for (const token of ["--space-1:", "--space-2:", "--space-3:", "--space-4:", "--space-5:", "--space-6:", "--radius-sm:", "--radius-md:", "--radius-lg:", "--icon-size-md:", "--control-height:"]) {
-    assert.ok(css.includes(token), `missing token ${token}`);
+  const faBlock = i18n.slice(i18n.indexOf("    fa: {"), i18n.indexOf("    en: {"));
+  const enBlock = i18n.slice(i18n.indexOf("    en: {"), i18n.indexOf("\n  };", i18n.indexOf("    en: {")));
+  const hintKeys = /(hint|desc|_sub|subtitle|_tip)$/;
+  const long = [];
+  for (const [lang, block] of [["fa", faBlock], ["en", enBlock]]) {
+    const entries = block.matchAll(/^ {6}(\w+): "((?:[^"\\]|\\.)*)",$/gm);
+    for (const [, key, value] of entries) {
+      if (hintKeys.test(key) && value.length > 80) long.push(`${lang}.${key} (${value.length})`);
+    }
   }
-  assert.match(blockAfter("\n.ios-content {"), /gap:\s*var\(--space-4\)/);
-  assert.match(blockAfter(".ios-card"), /padding:\s*var\(--space-4\)/);
-  assert.match(blockAfter("\n.btn-primary {"), /min-height:\s*var\(--control-height\)/);
-  assert.match(blockAfter(".icon-action-btn svg"), /width:\s*var\(--icon-size-sm\)/);
+  assert.deepEqual(long, [], "hints and descriptions must stay brief");
+  }
+
+  {
+  const block = (marker) => {
+    const start = i18nSource.indexOf(marker);
+    const end = i18nSource.indexOf("  };\n", start);
+    return i18nSource.slice(start, end);
+  };
+  const fa = block("    fa: {\n");
+  const en = block("    en: {\n");
+  const keys = (text) => new Set([...text.matchAll(/^\s{6}(feedback_[a-z0-9_]+):/gm)].map((m) => m[1]));
+  const faKeys = keys(fa);
+  const enKeys = keys(en);
+  assert.ok(faKeys.size >= 25, "feedback copy is present");
+  assert.deepEqual([...faKeys].sort(), [...enKeys].sort(), "fa and en feedback keys match");
+  }
+
+  {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  const tagsField = app.slice(app.indexOf('id="fTags"'), app.indexOf('id="fNotes"'));
+  assert.match(tagsField, /<p class="field-hint">\$\{tr\("tags_hint", lang\)\}<\/p>/);
+  const faHint = i18n.match(/tags_hint: "([^"]+)"/);
+  assert.ok(faHint, "tags_hint is missing");
+  assert.match(faHint[1], /ویرگول/);
+  assert.ok(faHint[1].length <= 45, `hint is too long: ${faHint[1]}`);
+  assert.match(blockAfter("\n.field-hint {"), /font-size:\s*11px/);
+  }
 });
 
-test("interactive states cover focus, disabled, loading, error and selected themes", () => {
-  assert.match(css, /:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--focus-ring\)/s);
-  assert.match(blockAfter("button:disabled"), /cursor:\s*not-allowed/);
-  assert.match(blockAfter(".is-loading::after"), /animation:\s*loading-spin/);
-  assert.match(css, /\[aria-invalid="true"\]/);
-  assert.match(blockAfter('.theme-swatch[aria-pressed="true"]'), /border-color:\s*var\(--accent\)/);
-  assert.match(blockAfter("\n.theme-swatch {"), /min-height:\s*var\(--control-height\)/);
-});
-
-test("custom palette ships a circular color picker with color-code input", () => {
-  assert.match(blockAfter("\n.color-wheel {"), /touch-action:\s*none/);
-  const wheel = blockAfter("\n.color-wheel-wrap {");
-  assert.ok(/conic-gradient/.test(wheel), "wheel needs a gradient fallback");
-  assert.match(blockAfter("\n.color-wheel-knob {"), /pointer-events:\s*none/);
-  assert.match(blockAfter("\n.color-hex-input {"), /direction:\s*ltr/);
-  assert.match(blockAfter(".color-hex-input.invalid"), /border-color:\s*var\(--expense\)/);
-  assert.match(blockAfter(".color-preset {" ), /border-radius:\s*50%/);
-  assert.match(blockAfter(".theme-swatch-dot-custom"), /conic-gradient/);
-  assert.match(blockAfter(".color-lightness-input::-webkit-slider-runnable-track"), /linear-gradient/);
-});
-
-test("settings layout: compact button modifiers win over full-width base buttons", () => {
-  // .btn-primary/.btn-secondary are width:100%; a later compact modifier must
-  // override that or in-card actions render as giant full-width bars.
-  const base = css.indexOf("\n.btn-primary {");
-  const modifier = css.indexOf(".btn-primary.btn-compact,");
-  assert.notEqual(base, -1, "missing .btn-primary base");
-  assert.notEqual(modifier, -1, "missing compact button modifier");
-  assert.ok(modifier > base, "compact modifier must be declared after the base buttons");
-  const block = css.slice(css.indexOf("{", modifier), css.indexOf("}", modifier));
-  assert.match(block, /width:\s*auto/);
-  assert.match(block, /min-height:\s*var\(--control-height-sm\)/);
-});
-
-test("title and amount are required and duplicate transactions warn first", () => {
+test("the new-transaction form validates, de-duplicates and labels itself", () => {
+  // Title + amount are required, duplicates warn first, labels are only saved
+  // once the transaction exists, and editing never re-dates a record.
+  {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
   // Both fields must be filled in: an empty one is marked and focused instead of
@@ -437,9 +353,9 @@ test("title and amount are required and duplicate transactions warn first", () =
   // asserts is unique inside the sheet (the sticky footer).
   assert.match(app, /class="sheet-warning-actions"/);
   assert.match(blockAfter("\n.sheet-warning-actions {"), /display:\s*flex/);
-});
+  }
 
-test("new labels are only registered once the transaction is created", () => {
+  {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const submit = app.slice(app.indexOf("const submitTransaction"), app.indexOf('const saveButton = document.getElementById("btnSubmitTx")'));
   assert.match(submit, /tags: resolveTagParts\(\)\.join\(", "\)/);
@@ -457,9 +373,70 @@ test("new labels are only registered once the transaction is created", () => {
   assert.doesNotMatch(tagBlock, /addEventListener\("blur"/);
   assert.doesNotMatch(tagBlock, /persistNewTags/);
   assert.match(app, /const resolveTagParts = \(\) => \{/);
+  }
+
+  {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  // Chips carry state, and a shared helper keeps it in sync with the field.
+  assert.match(app, /class="chip-btn tag-chip" aria-pressed="false" data-add-tag=/);
+  assert.match(app, /const syncTagChipState = \(\) => \{/);
+  assert.match(app, /btn\.classList\.toggle\("active", isOn\)/);
+  assert.match(app, /btn\.setAttribute\("aria-pressed", String\(isOn\)\)/);
+  // Tapping an active chip removes the label, tapping a plain one adds it.
+  assert.match(app, /if \(btn\.classList\.contains\("active"\)\) removeTagFromField\(tag\);\s*\n\s*else addTagToField\(tag\);/);
+  // Typing in the field re-syncs the highlight, and so does a fresh render.
+  assert.match(app, /tagsField\.addEventListener\("input", syncTagChipState\)/);
+  assert.match(app, /bindTagChipRow\(\);\s*\n\s*syncTagChipState\(\);/);
+  assert.match(blockAfter("\n.tag-chip.active {"), /background:\s*var\(--accent\)/);
+  assert.match(blockAfter("\n.tag-chip.active {"), /color:\s*var\(--on-accent\)/);
+  }
+
+  {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  // The trailing row is part of the select and always rendered last.
+  assert.match(app, /sel_add_category/);
+  assert.match(app, /sel_add_account/);
+  assert.match(app, /value="__create__"/);
+  assert.match(app, /function bindSelectCreate/);
+  assert.match(app, /function refreshTxSelect/);
+  // Empty groups say so instead of showing an empty dropdown.
+  assert.match(app, /sel_empty_category/);
+  assert.match(app, /sel_empty_account/);
+  // One window serves category, account and tag creation.
+  assert.match(app, /function openQuickCreate/);
+  assert.match(app, /group_type: groupType/);
+  assert.match(i18n, /quick_create_tag/);
+  // Typed tags are persisted to the CMS list...
+  assert.match(app, /function persistNewTags|const persistNewTags/);
+  assert.match(app, /group_type: "tag"/);
+  // ...but a word that already exists in a slightly different spelling is
+  // recognised instead of being saved twice.
+  assert.match(app, /function normalizeTagKey/);
+  assert.match(app, /function findSavedTag/);
+  assert.match(app, /replace\(\/\[أإآٱ\]\/g, "ا"\)/);
+  assert.match(css, /\.quick-create-card/);
+  // The manual "new label" button is gone: typing is enough.
+  assert.ok(!/tag-add-chip/.test(css), "no add-tag chip styling");
+  assert.ok(!/btnAddTagChip/.test(app), "no add-tag chip button");
+  assert.ok(!/sel_add_tag/.test(i18n), "no add-tag copy");
+  }
+
+  {
+  const store = fs.readFileSync(path.join(__dirname, "..", "js", "store.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  // parseDateInput accepts a fallback and only defaults to today when nothing
+  // usable is available at all.
+  assert.match(i18n, /function parseDateInput\(dateStr, fallbackStr = ""\)/);
+  assert.match(i18n, /return parseDateInput\(fallback, ""\)/);
+  // saveTransaction feeds the record's previous date in as that fallback.
+  assert.match(store, /const previousDate = previous \? previous\.jalali_date \|\| previous\.iso_date/);
+  assert.match(store, /parseDateInput\(incomingDate, previousDate\)/);
+  }
 });
 
-test("the transaction list is ordered by the date each record really has", () => {
+test("the list is ordered by real dates and drafts survive reopening once", () => {
+  {
   const store = fs.readFileSync(path.join(__dirname, "..", "js", "store.js"), "utf8");
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
@@ -477,63 +454,49 @@ test("the transaction list is ordered by the date each record really has", () =>
   // dotted value.
   assert.match(i18n, /replace\(\/\[-\.\]\/g, "\/"\)/);
   assert.match(i18n, /if \(!yearFirst && yearLast\) parts = \[c, b, a\]/);
-});
-
-test("the keyboard never hides the field being typed in", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  // A phone keyboard shrinks the visual viewport, not the layout viewport, so
-  // the shell is bound to visualViewport while a keyboard is up: the focused
-  // field, the sheet's sticky footer and the end of the page all stay reachable.
-  assert.match(app, /function initKeyboardViewport\(\)/);
-  assert.match(app, /window\.visualViewport/);
-  assert.match(app, /--kb-height/);
-  assert.match(app, /document\.body\.classList\.toggle\("kb-open", open\)/);
-  // The focused field is scrolled into the visible band, inside its own scroller.
-  assert.match(app, /function keepFocusedFieldVisible\(\)/);
-  assert.match(app, /active\.closest\("\.ios-sheet"\) \|\| active\.closest\("\.ios-content"\)/);
-  // …and the document-level "snap back to 0,0" must not fight the panned
-  // visual viewport while typing.
-  assert.match(app, /if \(document\.body\.classList\.contains\("kb-open"\)\) return;/);
-  // CSS: the shell, the backdrop and the sheet follow the visual viewport, and
-  // the dock gives its space to the form instead of sitting under the keyboard.
-  assert.match(css, /body\.kb-open \.app-shell \{[^}]*height:\s*var\(--vv-height/s);
-  assert.match(css, /body\.kb-open \.modal-backdrop \{[^}]*height:\s*var\(--vv-height/s);
-  assert.match(css, /body\.kb-open \.ios-tabbar \{[^}]*display:\s*none/s);
-  // The sticky Save/Cancel bar still rides the bottom edge of the sheet.
-  assert.match(blockAfter("\n.sheet-footer {"), /position:\s*sticky/);
-  assert.match(blockAfter("\n.sheet-footer {"), /bottom:\s*0/);
-  // The phone block stays a single media query (cascade order matters).
-  assert.equal(css.indexOf("@media (max-width: 599px)", css.indexOf("@media (max-width: 599px)") + 1), -1);
-});
-
-test("the labels field explains the comma rule in one short line", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
-  const tagsField = app.slice(app.indexOf('id="fTags"'), app.indexOf('id="fNotes"'));
-  assert.match(tagsField, /<p class="field-hint">\$\{tr\("tags_hint", lang\)\}<\/p>/);
-  const faHint = i18n.match(/tags_hint: "([^"]+)"/);
-  assert.ok(faHint, "tags_hint is missing");
-  assert.match(faHint[1], /ویرگول/);
-  assert.ok(faHint[1].length <= 45, `hint is too long: ${faHint[1]}`);
-  assert.match(blockAfter("\n.field-hint {"), /font-size:\s*11px/);
-});
-
-test("helper copy stays to one short line", () => {
-  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
-  const faBlock = i18n.slice(i18n.indexOf("    fa: {"), i18n.indexOf("    en: {"));
-  const enBlock = i18n.slice(i18n.indexOf("    en: {"), i18n.indexOf("\n  };", i18n.indexOf("    en: {")));
-  const hintKeys = /(hint|desc|_sub|subtitle|_tip)$/;
-  const long = [];
-  for (const [lang, block] of [["fa", faBlock], ["en", enBlock]]) {
-    const entries = block.matchAll(/^ {6}(\w+): "((?:[^"\\]|\\.)*)",$/gm);
-    for (const [, key, value] of entries) {
-      if (hintKeys.test(key) && value.length > 80) long.push(`${lang}.${key} (${value.length})`);
-    }
   }
-  assert.deepEqual(long, [], "hints and descriptions must stay brief");
+
+  {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  // The banner is tied to the restore path, not to any re-render.
+  assert.match(app, /function renderModalForm\(existing, prefillAmount, prefillNotes, lang, formData = null, options = \{\}\)/);
+  assert.match(app, /const showDraftBanner = Boolean\(modalState\.draftBanner && validDraft && !existing\)/);
+  assert.match(app, /\{ fromDraft: Boolean\(draft\) \}/);
+  // Drafts are written when the sheet closes, not on every keystroke...
+  assert.doesNotMatch(app, /el\.addEventListener\("input", captureTxDraftFromForm\)/);
+  assert.match(app, /function closeTransactionModal\(\) \{\s*\n\s*if \(!suppressTxDraftCapture\) captureTxDraftFromForm\(\);/);
+  // ...and a type switch keeps the values without touching the draft.
+  const switchFn = app.slice(app.indexOf("const switchTxType"), app.indexOf('document.getElementById("segExpense")'));
+  assert.doesNotMatch(switchFn, /storeTxDraft/);
+  assert.match(switchFn, /renderModalForm\(existing, null, "", lang, currentForm\)/);
+  }
 });
 
-test("the app passcode is at most six digits", () => {
+test("lock screen, recovery code and the six-digit passcode", () => {
+  {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.match(html, /id="btnForgotPin"/);
+  assert.match(html, /id="recoveryOptionsOverlay"/);
+  assert.match(html, /id="recoveryMethodList"/);
+  assert.match(html, /id="recoveryCodeInput"/);
+  assert.match(html, /id="pinConfirmOverlay"/);
+  // Methods are data, so adding one is a single entry.
+  assert.match(app, /const RECOVERY_METHODS = \[/);
+  assert.match(app, /function renderRecoveryMethods/);
+  assert.match(app, /data-recovery-method/);
+  assert.match(app, /function generateRecoveryCode/);
+  assert.match(app, /function normalizeRecoveryCode/);
+  assert.match(app, /app_recovery_code/);
+  // Turning the lock off must ask for the current passcode.
+  assert.match(app, /pin_confirm_disable_title/);
+  assert.match(css, /\.lock-forgot-btn/);
+  assert.match(css, /\.recovery-window/);
+  assert.match(css, /\.recovery-option/);
+  assert.match(css, /\.recovery-code-value/);
+  }
+
+  {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
@@ -546,9 +509,156 @@ test("the app passcode is at most six digits", () => {
   }
   assert.match(i18n, /err_pin_invalid: "رمز عبور باید بین ۴ تا ۶ رقم باشد\."/);
   assert.match(i18n, /err_pin_invalid: "The passcode must be 4 to 6 digits\."/);
+  }
 });
 
-test("weekly review page: week maths, charts, review and a rule-based plan", () => {
+test("micro presets, CMS item windows and bank-SMS templates", () => {
+  // The data models, the one window that renders them, and the per-bank SMS
+  // shapes that fill a transaction from a message.
+  {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  const store = fs.readFileSync(path.join(__dirname, "..", "js", "store.js"), "utf8");
+  // Presets are stored in settings and only rendered for the micro type.
+  assert.match(store, /micro_presets: \[\]/);
+  assert.match(app, /function getMicroPresets/);
+  assert.match(app, /txType === "micro" \? getMicroPresets\(\) : \[\]/);
+  assert.match(app, /data-micro-preset-add/);
+  assert.match(app, /data-micro-preset-delete/);
+  assert.match(app, /function saveMicroPresets|const saveMicroPresets/);
+  assert.match(i18n, /micro_presets_title/);
+  assert.match(css, /\.micro-presets \{/);
+  assert.match(css, /\.preset-chip/);
+  assert.match(css, /\.micro-preset-editor/);
+  // Compact layout: name + amount share a row, optional fields fold away.
+  assert.match(blockAfter(".micro-preset-row"), /grid-template-columns:\s*1\.4fr 1fr/);
+  assert.match(blockAfter(".micro-preset-grid"), /grid-template-columns:\s*1fr 1fr/);
+  assert.match(css, /\.micro-preset-more/);
+  }
+
+  {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  // A micro-preset tab lives next to the other CMS models.
+  assert.match(app, /"micro_preset",/);
+  assert.match(app, /function presetToCmsItem/);
+  assert.match(app, /function cmsGroupItems/);
+  assert.match(i18n, /cms_group_micro_preset/);
+  // The window renders the preset model (amount + optional transaction fields).
+  assert.match(app, /micro_preset: \[/);
+  assert.match(app, /key: "amount_toman"/);
+  assert.match(app, /type: "select", source: "micro_category"/);
+  assert.match(app, /function cmsFieldOptions/);
+  // Presets are edited through settings, not as CMS rows.
+  assert.match(app, /saveMicroPresets\(getMicroPresets\(\)\.filter/);
+  // The preset box button turns on an editing mode instead of just opening a form.
+  assert.match(app, /function startPresetEdit|const startPresetEdit/);
+  assert.match(app, /const presetEditorIsEditing/);
+  assert.match(app, /data-micro-preset-edit/);
+  assert.match(i18n, /micro_preset_save_changes/);
+  assert.match(css, /\.micro-preset-edit/);
+  }
+
+  {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  // One declarative field list per model: accounts carry more than a name.
+  assert.match(app, /const CMS_MODEL_FIELDS = \{/);
+  assert.match(app, /function cmsModelFields/);
+  assert.match(app, /function cmsModelHasVisuals/);
+  assert.match(app, /bank_name|card_holder/);
+  assert.match(app, /id="qc_\$\{field\.key\}"/);
+  // The transaction form and the CMS page share that window.
+  assert.match(app, /function openCmsItemForm/);
+  assert.match(app, /function openQuickCreate/);
+  // CMS page = one "new item" button above the list, no permanently parked form.
+  assert.match(app, /id="btnAddCmsItem"/);
+  assert.match(app, /function cmsItemDetail/);
+  assert.ok(!/id="btnSaveCmsItem"/.test(app), "the parked CMS form is gone");
+  assert.ok(!/id="cmsNameFa"/.test(app), "the parked CMS name fields are gone");
+  assert.match(i18n, /cms_btn_new_item/);
+  assert.match(i18n, /cms_empty_group/);
+  // CMS now sits in the same More group as Backup and Settings.
+  const dataGroup = app.slice(app.indexOf('key: "data"'), app.indexOf('key: "about"'));
+  assert.match(dataGroup, /\["cms", "cms"/);
+  // Security owns a page reached from Settings.
+  assert.match(app, /function renderSecurity/);
+  assert.match(app, /else if \(currentTab === "security"\)/);
+  assert.match(app, /MORE_SUBPAGES = new Set\(\[[^\]]*"security"/);
+  assert.match(app, /moreRowHtml\("security"/);
+  assert.match(i18n, /page_security_title/);
+  assert.match(css, /\.quick-create-fields/);
+  }
+
+  {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  // A registry of shapes instead of one hard-coded message.
+  assert.match(app, /const SMS_TEMPLATES = \[/);
+  for (const id of ['"bloom"', '"melli"', '"numbered"', '"generic"']) {
+    assert.ok(app.includes(`id: ${id}`), `missing SMS template ${id}`);
+  }
+  assert.match(app, /detect: \(text(, lines)?\) =>/);
+  assert.match(app, /template: template\.id/);
+  // Balance lines ("موجودی" and "مانده") never become the amount.
+  assert.match(app, /lines\.filter\(\(line\) => !\/\(موجودی\|مانده\)\/\.test\(line\)\)/);
+  // Dates: full Jalali, two-digit years and the compact month+day form.
+  assert.match(app, /function parseSmsDate/);
+  assert.match(app, /function pickSmsIso/);
+  assert.match(app, /1400 \+ a/);
+  // Templates with no bank name keep the card's bank blank.
+  assert.match(app, /bank_name: parsed\.bank_name/);
+  assert.match(i18n, /sms_account_name/);
+  assert.match(i18n, /sms_templates_title/);
+  assert.match(css, /\.sms-templates/);
+  // A second submit stores only what the message knew and opens the edit sheet.
+  assert.match(app, /id="btnImportBankSmsEdit"/);
+  assert.match(app, /openTransactionModal\(saved\.tx_type, saved\.id\)/);
+  assert.match(app, /category: "",\s*\n\s*necessity: ""/);
+  assert.match(app, /function resolveSmsAccount|const resolveSmsAccount/);
+  // Blank values survive a save when the caller passes "" explicitly...
+  const store = fs.readFileSync(path.join(__dirname, "..", "js", "store.js"), "utf8");
+  assert.match(store, /const provided = \(key\) => Object\.prototype\.hasOwnProperty\.call\(data, key\)/);
+  assert.match(store, /provided\("category"\)/);
+  assert.match(store, /provided\("necessity"\)/);
+  // ...and the edit form offers an explicit empty choice for them.
+  assert.match(app, /sel_no_category/);
+  assert.match(app, /sel_no_necessity/);
+  assert.match(i18n, /sms_save_and_edit:/);
+  assert.match(i18n, /sel_no_category:/);
+  }
+});
+
+test("home breakdown and weekly review pages", () => {
+  {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+  // The home card is a real control, not a dead image.
+  assert.match(app, /id="btnOpenCategoryChart" role="button" tabindex="0"/);
+  assert.match(app, /function openCategoryChart/);
+  assert.match(app, /function renderCategoryChart/);
+  assert.match(app, /function getCategoryBreakdown/);
+  assert.match(app, /else if \(currentTab === "chart"\)/);
+  // Rows carry the share, the amount, the transaction count and the average.
+  assert.match(app, /class="chart-cat-row"/);
+  assert.match(app, /chart_col_amount/);
+  assert.match(app, /chart_col_avg/);
+  assert.match(app, /chart_col_biggest/);
+  assert.match(app, /class="chart-stat"/);
+  assert.match(app, /class="chart-ring-wrap"/);
+  // Expenses and income are separate scopes.
+  assert.match(app, /expense: \["expense", "micro"\]/);
+  assert.match(app, /income: \["income"\]/);
+  // Back returns to Home, and the edge swipe works there too.
+  assert.match(app, /TAB_PARENTS = \{ security: "settings", chart: "dashboard", week: "dashboard" \}/);
+  assert.match(app, /backTo: "dashboard"/);
+  assert.match(i18n, /chart_page_title/);
+  assert.match(css, /\.chart-ring-card/);
+  assert.match(css, /\.chart-cat-row/);
+  assert.match(css, /\.donut-slice\.is-active/);
+  }
+
+  {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
   // Reached from a Home button, rendered as its own page under Home.
@@ -589,9 +699,13 @@ test("weekly review page: week maths, charts, review and a rule-based plan", () 
   assert.match(blockAfter("\n.week-verdict-attention {"), /color:\s*var\(--expense\)/);
   const lastMedia = css.lastIndexOf("@media (max-width: 380px)");
   assert.ok(lastMedia > css.indexOf(".week-rec-list li"), "narrow-phone weekly rules stay at EOF");
+  }
 });
 
-test("backup page owns export/import and the manager is the data page", () => {
+test("backup page and the keyboard/viewport handling", () => {
+  // The backup page is two tabs, and the shell follows the visual viewport so
+  // the keyboard never hides the field being typed in.
+  {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
   // "Data management" now belongs to the CMS page; the backup page says backup.
@@ -619,73 +733,48 @@ test("backup page owns export/import and the manager is the data page", () => {
   assert.match(i18n, /backup_tab_maintenance: "نگهداری"/);
   assert.match(i18n, /backup_tab_transfer: "Transfer"/);
   assert.match(i18n, /backup_refresh_title:/);
-});
+  }
 
-test("label chips light up while the label is on the transaction", () => {
+  {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  // Chips carry state, and a shared helper keeps it in sync with the field.
-  assert.match(app, /class="chip-btn tag-chip" aria-pressed="false" data-add-tag=/);
-  assert.match(app, /const syncTagChipState = \(\) => \{/);
-  assert.match(app, /btn\.classList\.toggle\("active", isOn\)/);
-  assert.match(app, /btn\.setAttribute\("aria-pressed", String\(isOn\)\)/);
-  // Tapping an active chip removes the label, tapping a plain one adds it.
-  assert.match(app, /if \(btn\.classList\.contains\("active"\)\) removeTagFromField\(tag\);\s*\n\s*else addTagToField\(tag\);/);
-  // Typing in the field re-syncs the highlight, and so does a fresh render.
-  assert.match(app, /tagsField\.addEventListener\("input", syncTagChipState\)/);
-  assert.match(app, /bindTagChipRow\(\);\s*\n\s*syncTagChipState\(\);/);
-  assert.match(blockAfter("\n.tag-chip.active {"), /background:\s*var\(--accent\)/);
-  assert.match(blockAfter("\n.tag-chip.active {"), /color:\s*var\(--on-accent\)/);
+  // A phone keyboard shrinks the visual viewport, not the layout viewport, so
+  // the shell is bound to visualViewport while a keyboard is up: the focused
+  // field, the sheet's sticky footer and the end of the page all stay reachable.
+  assert.match(app, /function initKeyboardViewport\(\)/);
+  assert.match(app, /window\.visualViewport/);
+  assert.match(app, /--kb-height/);
+  assert.match(app, /document\.body\.classList\.toggle\("kb-open", open\)/);
+  // The focused field is scrolled into the visible band, inside its own scroller.
+  assert.match(app, /function keepFocusedFieldVisible\(\)/);
+  assert.match(app, /active\.closest\("\.ios-sheet"\) \|\| active\.closest\("\.ios-content"\)/);
+  // …and the document-level "snap back to 0,0" must not fight the panned
+  // visual viewport while typing.
+  assert.match(app, /if \(document\.body\.classList\.contains\("kb-open"\)\) return;/);
+  // CSS: the shell, the backdrop and the sheet follow the visual viewport, and
+  // the dock gives its space to the form instead of sitting under the keyboard.
+  assert.match(css, /body\.kb-open \.app-shell \{[^}]*height:\s*var\(--vv-height/s);
+  assert.match(css, /body\.kb-open \.modal-backdrop \{[^}]*height:\s*var\(--vv-height/s);
+  assert.match(css, /body\.kb-open \.ios-tabbar \{[^}]*display:\s*none/s);
+  // The sticky Save/Cancel bar still rides the bottom edge of the sheet.
+  assert.match(blockAfter("\n.sheet-footer {"), /position:\s*sticky/);
+  assert.match(blockAfter("\n.sheet-footer {"), /bottom:\s*0/);
+  // The phone block stays a single media query (cascade order matters).
+  assert.equal(css.indexOf("@media (max-width: 599px)", css.indexOf("@media (max-width: 599px)") + 1), -1);
+  }
 });
 
-test("the draft banner only appears when the sheet is reopened", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  // The banner is tied to the restore path, not to any re-render.
-  assert.match(app, /function renderModalForm\(existing, prefillAmount, prefillNotes, lang, formData = null, options = \{\}\)/);
-  assert.match(app, /const showDraftBanner = Boolean\(modalState\.draftBanner && validDraft && !existing\)/);
-  assert.match(app, /\{ fromDraft: Boolean\(draft\) \}/);
-  // Drafts are written when the sheet closes, not on every keystroke...
-  assert.doesNotMatch(app, /el\.addEventListener\("input", captureTxDraftFromForm\)/);
-  assert.match(app, /function closeTransactionModal\(\) \{\s*\n\s*if \(!suppressTxDraftCapture\) captureTxDraftFromForm\(\);/);
-  // ...and a type switch keeps the values without touching the draft.
-  const switchFn = app.slice(app.indexOf("const switchTxType"), app.indexOf('document.getElementById("segExpense")'));
-  assert.doesNotMatch(switchFn, /storeTxDraft/);
-  assert.match(switchFn, /renderModalForm\(existing, null, "", lang, currentForm\)/);
-});
-
-test("settings sections and color panels share one tidy layout", () => {
-  assert.match(blockAfter("\n.settings-card {"), /display:\s*grid/);
-  const block = blockAfter("\n.setting-block {");
-  assert.match(block, /border-top:\s*1px solid var\(--border-color\)/, "blocks separate with hairlines");
-  assert.match(blockAfter("\n.segmented {"), /grid-auto-flow:\s*column/);
-  assert.match(blockAfter("\n.option-row {"), /min-height:\s*var\(--control-height\)/);
-  assert.match(blockAfter("\n.option-row.active .option-check"), /background:\s*var\(--accent\)/);
-  assert.match(blockAfter("\n.color-studio {"), /border:\s*1px solid var\(--border-color\)/);
-  assert.match(blockAfter("\n.color-code-row {"), /border-top:\s*1px solid var\(--border-color\)/);
-});
-
-test("more hub and dock labels never break words mid-way", () => {
-  assert.match(blockAfter("\n.settings-group {"), /display:\s*grid/);
-  assert.match(blockAfter("\n.setting-row + .setting-row"), /border-top:\s*1px solid var\(--border-color\)/);
-  const labels = blockAfter("\n.tab-item span:last-child,");
-  assert.match(labels, /word-break:\s*normal/);
-  assert.doesNotMatch(labels, /overflow-wrap:\s*anywhere/, "dock labels must not break mid-word");
-});
-
-// --- Feedback (the one page that talks to a server) ------------------------
-const appSource = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
-const swSource = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
-const repoRoot = path.join(__dirname, "..");
-
-test("feedback sits at the end of the More hub", () => {
+test("feedback: payload, token, guard, styles and the admin inbox", () => {
+  // The one page that talks to a server: what it sends, what it never sends,
+  // how the reply is unlocked, and how the inbox behaves without a session.
+  {
   assert.match(appSource, /const MORE_SUBPAGES = new Set\(\[[^\]]*"feedback"\]\)/);
   const more = appSource.slice(appSource.indexOf("function renderMore(container)"), appSource.indexOf("// --- 10. Terms of Service"));
   const aboutGroup = more.slice(more.indexOf('key: "about"'));
   const rows = [...aboutGroup.matchAll(/\["([a-z]+)", "[a-z]+",/g)].map((m) => m[1]);
   assert.deepEqual(rows.slice(0, 3), ["guide", "terms", "feedback"], "feedback is the last row of More");
-});
+  }
 
-test("the feedback page sends only the message, never ledger data", () => {
+  {
   const start = appSource.indexOf("async function sendFeedback(");
   assert.notEqual(start, -1, "sendFeedback is missing");
   const body = appSource.slice(start, appSource.indexOf("function renderFeedback("));
@@ -702,31 +791,31 @@ test("the feedback page sends only the message, never ledger data", () => {
     assert.doesNotMatch(payload, new RegExp(forbidden), `payload must not carry ${forbidden}`);
   }
   assert.match(appSource, /feedback_privacy_hint/, "the page states what leaves the device");
-});
+  }
 
-test("a ticket token stays on the device and is what unlocks the reply", () => {
+  {
   const read = appSource.slice(appSource.indexOf("function readFeedbackTickets("), appSource.indexOf("function writeFeedbackTickets("));
   assert.match(read, /Store\.getSettings\(\)\.feedback_tickets/);
   const lookup = appSource.slice(appSource.indexOf("async function refreshFeedbackTickets("), appSource.indexOf("function answerQuestionKey("));
   assert.match(lookup, /\/lookup/);
   assert.match(lookup, /token: ticket\.token/);
   assert.doesNotMatch(lookup, /localStorage\.setItem/, "tokens go through the encrypted store, not plain localStorage");
-});
+  }
 
-test("the feedback styles keep the form and the reply readable", () => {
+  {
   assert.match(blockAfter("\n.feedback-textarea {"), /min-height:\s*\d+px/);
   assert.match(blockAfter("\n.feedback-textarea,"), /width:\s*100%/);
   assert.match(blockAfter("\n.feedback-ticket-body {"), /white-space:\s*pre-wrap/);
   assert.match(blockAfter("\n.feedback-status.answered {"), /var\(--accent\)/);
   assert.match(blockAfter("\n.feedback-reply {"), /background:\s*var\(--accent-soft\)/);
-});
+  }
 
-test("the service worker never serves a cached page for the feedback API", () => {
+  {
   const fetchHandler = swSource.slice(swSource.indexOf('self.addEventListener("fetch"'));
   assert.match(fetchHandler, /pathname\.startsWith\("\/api\/"\)\) return;/, "api requests bypass the cache-first fallback");
-});
+  }
 
-test("the feedback functions guard their inputs", () => {
+  {
   const create = fs.readFileSync(path.join(repoRoot, "api", "feedback.js"), "utf8");
   assert.match(create, /MIN_BODY/);
   assert.match(create, /MAX_BODY/);
@@ -764,24 +853,9 @@ test("the feedback functions guard their inputs", () => {
   assert.match(store, /require\("pg"\)/);
   assert.match(store, /attachDatabasePool/);
   assert.match(store, /process\.env\.DATABASE_URL/);
-});
+  }
 
-test("every feedback string exists in both languages", () => {
-  const block = (marker) => {
-    const start = i18nSource.indexOf(marker);
-    const end = i18nSource.indexOf("  };\n", start);
-    return i18nSource.slice(start, end);
-  };
-  const fa = block("    fa: {\n");
-  const en = block("    en: {\n");
-  const keys = (text) => new Set([...text.matchAll(/^\s{6}(feedback_[a-z0-9_]+):/gm)].map((m) => m[1]));
-  const faKeys = keys(fa);
-  const enKeys = keys(en);
-  assert.ok(faKeys.size >= 25, "feedback copy is present");
-  assert.deepEqual([...faKeys].sort(), [...enKeys].sort(), "fa and en feedback keys match");
-});
-
-test("the admin inbox stays hidden until this device holds the token", () => {
+  {
   // No token → no button, no gate class, no request.
   const render = appSource.slice(appSource.indexOf("function renderFeedback(container)"), appSource.indexOf("function renderTerms("));
   assert.match(render, /feedbackAdminSignedIn\(\)/, "the button follows the signed-in state");
@@ -796,9 +870,9 @@ test("the admin inbox stays hidden until this device holds the token", () => {
   const gate = appSource.slice(appSource.indexOf("function bindFeedbackAdminGate("), appSource.indexOf("function bindFeedbackAdminSignIn("));
   assert.match(gate, /feedbackTitleTaps >= 5/);
   assert.match(gate, /setTimeout\([\s\S]*2000/, "the tap counter expires");
-});
+  }
 
-test("the admin inbox talks to the API with a Bearer token and handles refusal", () => {
+  {
   const fetchFn = appSource.slice(appSource.indexOf("async function fetchAdminTickets("), appSource.indexOf("async function loadFeedbackAdminTickets("));
   assert.match(fetchFn, /Authorization: `Bearer \$\{session\.token\}`/);
   assert.doesNotMatch(fetchFn, /ADMIN_TOKEN|feedbackAdminToken/, "the page never holds the machine token");
@@ -810,9 +884,9 @@ test("the admin inbox talks to the API with a Bearer token and handles refusal",
   assert.match(reply, /status === 401[\s\S]*renderFeedbackAdminTickets\(\)/, "a refused reply re-prompts for sign-in");
   const ui = appSource.slice(appSource.indexOf("function renderFeedbackAdminTickets("), appSource.indexOf("async function sendFeedbackAdminReply("));
   assert.match(ui, /feedback_admin_expired/, "an expired token explains itself");
-});
+  }
 
-test("the admin panel reuses the page furniture and is styled", () => {
+  {
   assert.match(blockAfter("\n.feedback-admin-filters {"), /margin-bottom/);
   assert.match(blockAfter("\n.feedback-admin-reply {"), /min-height/);
   assert.match(blockAfter("\n.feedback-admin-error .note-text {"), /var\(--expense\)/);
@@ -822,5 +896,6 @@ test("the admin panel reuses the page furniture and is styled", () => {
   assert.match(panel, /btnFeedbackAdminSignOut/, "there is a way out of admin mode");
   for (const key of ["feedback_manage", "feedback_admin_title", "feedback_admin_signed_out", "feedback_admin_expired"]) {
     assert.match(i18nSource, new RegExp(`${key}:`), `${key} exists`);
+  }
   }
 });

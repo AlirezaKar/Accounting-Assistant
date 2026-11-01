@@ -113,8 +113,10 @@ test('every Toman amount form uses one shared amount block', () => {
   assert.doesNotMatch(source, /data-f-add|data-f-multiply/);
 });
 
-test('amount shortcuts add to existing amounts, including zero', () => {
+test('amount shortcuts add to what is there and append zeroes, including from empty', () => {
   const source = require('node:fs').readFileSync(require.resolve('../js/app.js'), 'utf8');
+
+  // Adding to an existing amount keeps it, and an empty field starts from zero.
   for (const initial of ['', '2,500', '0']) {
     const binder = amountBinder(source, { adders: [1000], multipliers: [1000, 1000000] });
     binder.set(initial);
@@ -122,15 +124,12 @@ test('amount shortcuts add to existing amounts, including zero', () => {
     const expected = initial ? Number(initial.replace(/,/g, '')) + 1000 : 1000;
     assert.equal(binder.field.value, expected.toLocaleString('en-US'));
   }
-  // "+ ۱ میلیون" on top of an already large amount keeps both.
-  const binder = amountBinder(source, { adders: [1000000] });
-  binder.set('2,500,000');
-  binder.clickAdd(0);
-  assert.equal(binder.field.value, '3,500,000');
-});
+  const big = amountBinder(source, { adders: [1000000] });
+  big.set('2,500,000');
+  big.clickAdd(0);
+  assert.equal(big.field.value, '3,500,000');
 
-test('zero multiplier shortcuts append three or six zeroes to the current amount', () => {
-  const source = require('node:fs').readFileSync(require.resolve('../js/app.js'), 'utf8');
+  // A zero shortcut multiplies the typed amount instead of adding to it.
   for (const factor of [1000, 1000000]) {
     const binder = amountBinder(source, { multipliers: [factor] });
     binder.set('25');

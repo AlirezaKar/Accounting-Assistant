@@ -9,7 +9,10 @@ require('../js/store.js');
 const store = window.AppStore;
 require('node:test').before(async () => { await store.ready; });
 
-test('multiple cards have stable unique accounts, normalize input, and ignore secret fields', () => {
+test('bank cards: stable accounts, validated identifiers and restorable balances', () => {
+  // One card = one account, input is normalised rather than trusted, and a
+  // balance change can be undone to the exact snapshot it replaced.
+  {
   const first = store.saveBankCard({name_fa: 'Test card', card_number: '۱۲۳۴-۵۶۷۸-۹۰۱۲-۳۴۵۶', iban: 'ir' + '1'.repeat(24), account_number: '۰۰۱۲۳', cvv2: '123', expiry: '01/01'});
   const second = store.saveBankCard({name_fa: 'Test card'});
   assert.notEqual(first.id, second.id);
@@ -36,15 +39,16 @@ test('multiple cards have stable unique accounts, normalize input, and ignore se
   assert.equal(window.AppI18n.getAccountMeta('unknown_card').en, 'Unknown card');
   store.deleteCmsItem(second.id);
   assert(!store.listCmsItems('account').some(item => item.id === second.id));
-});
+  }
 
-test('invalid optional identifiers are rejected; empty identifiers are allowed', () => {
+  {
   for (const value of [{card_number:'123'}, {iban:'IR12'}, {account_number:'abc'}]) {
     assert.throws(() => store.saveBankCard({name_fa:'Test', ...value}), /card_invalid/);
   }
   assert.throws(() => store.saveBankCard({name_fa:''}), /err_title/);
-});
-test('card balances validate/update and undo helpers restore exact snapshots', () => {
+  }
+
+  {
   assert.equal(store.getSettings().draft_ttl_minutes, 5);
   assert.equal(store.getSettings().ui_palette, 'classic');
   assert.equal(store.getSettings().ui_accent_color, '');
@@ -81,4 +85,5 @@ test('card balances validate/update and undo helpers restore exact snapshots', (
   store.restoreGoal(goalSnapshot, goalIndex);
   assert.equal(store.listGoals()[goalIndex].id, goal.id);
   assert.equal(store.getGoal(goal.id).entries.length, 1);
+  }
 });

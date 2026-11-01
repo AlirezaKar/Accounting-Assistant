@@ -3,6 +3,19 @@ const {indexedDB}=require('fake-indexeddb');
 const {webcrypto}=require('node:crypto');
 const fs=require('fs');const assert=require('node:assert/strict');
 const root=require('node:path').join(__dirname,'..')+'/';
+// Most of the suite waits for the app to finish a render or a key derivation.
+// Sleeping the full delay every time added ~7s of pure idle time; this resolves
+// on the first tick where the condition holds, and only falls back to the delay.
+async function waitFor(check, limit = 400) {
+  const started = Date.now();
+  while (Date.now() - started < limit) {
+    let ready = false;
+    try { ready = check(); } catch (_) { ready = false; }
+    if (ready) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
+const settle = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function main(){
  const dom=new JSDOM(fs.readFileSync(root+'index.html','utf8'),{url:'https://test.local',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,d=w.document,errors=[];
@@ -130,19 +143,19 @@ async function main(){
  // A wrong password says so and does not sign anybody in.
  d.getElementById('feedbackAdminToken').value='nope';
  d.getElementById('btnFeedbackAdminSignIn').click();
- await new Promise(r=>setTimeout(r,60));
+ await settle(60);
  assert(!d.getElementById('feedbackAdminError').hidden,'a wrong password shows an error');
  assert(!w.AppStore.getSettings().feedback_admin_session,'and stores no session');
  assert(!d.getElementById('btnFeedbackManage'),'still no Manage button');
  // Too many attempts is reported as a lock, not as a wrong password.
  d.getElementById('feedbackAdminToken').value='locked';
  d.getElementById('btnFeedbackAdminSignIn').click();
- await new Promise(r=>setTimeout(r,60));
+ await settle(60);
  assert(d.getElementById('feedbackAdminError').textContent.includes('۱۵ دقیقه'),'the lock-out is explained');
  // The right password is exchanged for a session: the password itself is never stored.
  d.getElementById('feedbackAdminToken').value='correct-password';
  d.getElementById('btnFeedbackAdminSignIn').click();
- await new Promise(r=>setTimeout(r,80));
+ await settle(80);
  const session=w.AppStore.getSettings().feedback_admin_session;
  assert(session&&session.token===SESSION_TOKEN,'a session token is kept');
  assert(!JSON.stringify(w.AppStore.getSettings()).includes('correct-password'),'the password is not kept anywhere');
@@ -158,12 +171,12 @@ async function main(){
  const filters=[...d.querySelectorAll('[data-admin-filter]')];
  assert.deepEqual(filters.map(f=>f.getAttribute('data-admin-filter')),['','pending','answered'],'the inbox has the three filters');
  filters[1].click();
- await new Promise(r=>setTimeout(r,40));
+ await settle(40);
  assert(adminCalls.some(call=>call.url.includes('status=pending')),'a filter asks the server for that status');
  const replyBox=d.querySelector('[data-admin-reply="FB-ADM123"]');
  replyBox.value='در نسخه بعد درست می‌شود';
  d.querySelector('[data-admin-send="FB-ADM123"]').click();
- await new Promise(r=>setTimeout(r,60));
+ await settle(60);
  const adminPosted=adminCalls.find(call=>call.method==='POST'&&call.url.includes('/api/admin/tickets'));
  assert(adminPosted,'the reply is posted');
  assert.equal(adminPosted.body.id,'FB-ADM123');
@@ -174,13 +187,13 @@ async function main(){
    ?{ok:false,status:401,json:async()=>({error:'unauthorized'})}
    :{ok:true,status:200,json:async()=>({tickets:[]})});
  d.getElementById('btnAdminRefresh').click();
- await new Promise(r=>setTimeout(r,60));
+ await settle(60);
  assert(d.querySelector('.feedback-admin-error'),'a refused session shows the sign-in prompt');
  assert(d.getElementById('btnFeedbackAdminReauth'),'and a button to sign in again');
  // Signing out drops the session: the Manage button goes with it.
  w.fetch=async()=>({ok:true,status:200,json:async()=>({tickets:[]})});
  d.getElementById('btnFeedbackAdminSignOut').click();
- await new Promise(r=>setTimeout(r,40));
+ await settle(40);
  assert(!w.AppStore.getSettings().feedback_admin_session,'signing out clears the session');
  assert(!d.getElementById('btnFeedbackManage'),'the Manage button disappears with the session');
  assert(d.getElementById('feedbackBody'),'and the normal feedback form is back');
@@ -192,7 +205,7 @@ async function main(){
  assert(identity&&identity.secret&&identity.secret.length>=48,'a device secret is created locally');
  // Registration is a background call: it may have failed on the first boot, so retry.
  await w.AppDevice.ensure();
- for(let i=0;i<20&&!w.AppStore.getSettings().device_identity.id;i++)await new Promise(r=>setTimeout(r,10));
+ for(let i=0;i<20&&!w.AppStore.getSettings().device_identity.id;i++)await settle(10);
  assert.equal(w.AppStore.getSettings().device_identity.id,'DV-ABC234','the device is registered with the server');
  assert(sentCalls.some(call=>call.url.includes('/api/devices/register')),'registration happened');
  const reg=sentCalls.find(call=>call.url.includes('/api/devices/register'));
@@ -290,7 +303,7 @@ async function main(){
  d.getElementById('btnResetAppearance').click();assert.equal(w.AppStore.getSettings().ui_background,'auto');
  d.querySelector('[data-theme-mode="light"]').click();assert.equal(w.AppStore.getSettings().theme,'light');assert.equal(cssVar('--accent'),'#27765b');assert.equal(cssVar('--bg-app'),'#f7f6f2');
  // An inward edge swipe returns from a More subpage without reloading the app.
- const swipeStart=new w.Event('touchstart',{bubbles:true});Object.defineProperty(swipeStart,'touches',{value:[{clientX:2,clientY:200}]});d.dispatchEvent(swipeStart);const swipeEnd=new w.Event('touchend',{bubbles:true});Object.defineProperty(swipeEnd,'changedTouches',{value:[{clientX:150,clientY:204}]});d.dispatchEvent(swipeEnd);await new Promise(r=>setTimeout(r,180));assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,9);assert.equal(w.history.state.tab,'more');d.querySelector('#iosContent [data-go-tab="settings"]').click();await new Promise(resolve=>{const timer=setTimeout(resolve,60);w.addEventListener('popstate',()=>{clearTimeout(timer);resolve();},{once:true});w.history.back();});assert.equal(w.history.state.tab,'more');assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,9);d.querySelector('#iosContent [data-go-tab="settings"]').click();
+ const swipeStart=new w.Event('touchstart',{bubbles:true});Object.defineProperty(swipeStart,'touches',{value:[{clientX:2,clientY:200}]});d.dispatchEvent(swipeStart);const swipeEnd=new w.Event('touchend',{bubbles:true});Object.defineProperty(swipeEnd,'changedTouches',{value:[{clientX:150,clientY:204}]});d.dispatchEvent(swipeEnd);await settle(180);assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,9);assert.equal(w.history.state.tab,'more');d.querySelector('#iosContent [data-go-tab="settings"]').click();await new Promise(resolve=>{const timer=setTimeout(resolve,60);w.addEventListener('popstate',()=>{clearTimeout(timer);resolve();},{once:true});w.history.back();});assert.equal(w.history.state.tab,'more');assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,9);d.querySelector('#iosContent [data-go-tab="settings"]').click();
  d.getElementById('btnCustomizeDash').click();assert(d.getElementById('custGoalSelect'));
 d.getElementById('btnCancelDashCust').click();
  // The lock, biometrics and recovery code live on the Security page.
@@ -298,9 +311,9 @@ d.getElementById('btnCancelDashCust').click();
  assert(d.querySelector('#iosContent [data-go-tab="settings"]'),'security page goes back to settings');
  assert.equal(w.history.state.tab,'security');
  // Biometric unlock is optional, PIN-backed, and retains the PIN fallback.
- const pinSetup=d.getElementById('pinSetupInput');pinSetup.value='2468';d.getElementById('btnSavePin').click();assert.equal(w.AppStore.getSettings().app_pin,'2468');assert(d.getElementById('btnBiometricToggle'));w.AppBiometric.isPlatformAuthenticatorAvailable=async()=>true;w.AppBiometric.createCredential=async()=>({version:1,id:'local-credential',publicKey:'public-key-only',algorithm:-7,rpId:w.location.hostname,origin:w.location.origin});d.getElementById('btnBiometricToggle').click();await new Promise(r=>setTimeout(r,20));await w.AppStore.flush();assert.equal(w.AppStore.getSettings().app_biometric.id,'local-credential');const bioCipher=w.localStorage.getItem('accounting_assistant_ios_v1');assert(!bioCipher.includes('local-credential'));assert(!bioCipher.includes('public-key-only'));assert(!w.AppStore.exportJsonBackup().includes('local-credential'));w.AppBiometric.authenticate=async()=>true;d.getElementById('btnLockNow').click();assert(d.getElementById('lockOverlay').classList.contains('locked'));assert.equal(d.getElementById('btnUnlockBiometric').style.display,'block');d.getElementById('btnUnlockBiometric').click();await new Promise(r=>setTimeout(r,0));assert(!d.getElementById('lockOverlay').classList.contains('locked'));d.getElementById('btnLockNow').click();d.getElementById('unlockPinInput').value='۲۴۶۸';d.getElementById('btnUnlockSubmit').click();assert(!d.getElementById('lockOverlay').classList.contains('locked'));d.getElementById('btnRemovePin').click();assert.equal(d.getElementById('pinConfirmOverlay').hidden,false,'disabling the lock must ask for the passcode');assert.equal(w.AppStore.getSettings().app_pin,'2468');d.getElementById('pinConfirmInput').value='0000';d.getElementById('btnPinConfirmSubmit').click();assert(d.getElementById('pinConfirmStatus').textContent.length>0);assert.equal(w.AppStore.getSettings().app_pin,'2468');d.getElementById('btnPinConfirmCancel').click();assert.equal(d.getElementById('pinConfirmOverlay').hidden,true);assert.equal(w.AppStore.getSettings().app_pin,'2468');d.getElementById('btnRemovePin').click();d.getElementById('pinConfirmInput').value='۲۴۶۸';d.getElementById('btnPinConfirmSubmit').click();await new Promise(r=>setTimeout(r,0));assert.equal(w.AppStore.getSettings().app_pin,'');assert.equal(w.AppStore.getSettings().app_biometric,null);
+ const pinSetup=d.getElementById('pinSetupInput');pinSetup.value='2468';d.getElementById('btnSavePin').click();assert.equal(w.AppStore.getSettings().app_pin,'2468');assert(d.getElementById('btnBiometricToggle'));w.AppBiometric.isPlatformAuthenticatorAvailable=async()=>true;w.AppBiometric.createCredential=async()=>({version:1,id:'local-credential',publicKey:'public-key-only',algorithm:-7,rpId:w.location.hostname,origin:w.location.origin});d.getElementById('btnBiometricToggle').click();await settle(20);await w.AppStore.flush();assert.equal(w.AppStore.getSettings().app_biometric.id,'local-credential');const bioCipher=w.localStorage.getItem('accounting_assistant_ios_v1');assert(!bioCipher.includes('local-credential'));assert(!bioCipher.includes('public-key-only'));assert(!w.AppStore.exportJsonBackup().includes('local-credential'));w.AppBiometric.authenticate=async()=>true;d.getElementById('btnLockNow').click();assert(d.getElementById('lockOverlay').classList.contains('locked'));assert.equal(d.getElementById('btnUnlockBiometric').style.display,'block');d.getElementById('btnUnlockBiometric').click();await settle(0);assert(!d.getElementById('lockOverlay').classList.contains('locked'));d.getElementById('btnLockNow').click();d.getElementById('unlockPinInput').value='۲۴۶۸';d.getElementById('btnUnlockSubmit').click();assert(!d.getElementById('lockOverlay').classList.contains('locked'));d.getElementById('btnRemovePin').click();assert.equal(d.getElementById('pinConfirmOverlay').hidden,false,'disabling the lock must ask for the passcode');assert.equal(w.AppStore.getSettings().app_pin,'2468');d.getElementById('pinConfirmInput').value='0000';d.getElementById('btnPinConfirmSubmit').click();assert(d.getElementById('pinConfirmStatus').textContent.length>0);assert.equal(w.AppStore.getSettings().app_pin,'2468');d.getElementById('btnPinConfirmCancel').click();assert.equal(d.getElementById('pinConfirmOverlay').hidden,true);assert.equal(w.AppStore.getSettings().app_pin,'2468');d.getElementById('btnRemovePin').click();d.getElementById('pinConfirmInput').value='۲۴۶۸';d.getElementById('btnPinConfirmSubmit').click();await settle(0);assert.equal(w.AppStore.getSettings().app_pin,'');assert.equal(w.AppStore.getSettings().app_biometric,null);
  // Recovery code: created in Settings, redeemed from the lock screen when the PIN is forgotten.
- d.getElementById('pinSetupInput').value='1357';d.getElementById('btnSavePin').click();await new Promise(r=>setTimeout(r,0));
+ d.getElementById('pinSetupInput').value='1357';d.getElementById('btnSavePin').click();await settle(0);
  assert(d.getElementById('btnCreateRecovery'),'recovery setup button should appear once a PIN exists');
  d.getElementById('btnCreateRecovery').click();
  const recoveryCode=w.AppStore.getSettings().app_recovery_code;
@@ -356,7 +369,7 @@ d.getElementById('btnCancelDashCust').click();
  const chartCard=d.getElementById('btnOpenCategoryChart');
  assert(chartCard,'the home chart card is clickable');
  assert.equal(chartCard.getAttribute('role'),'button');
- chartCard.click();await new Promise(r=>setTimeout(r,10));
+ chartCard.click();await settle(10);
  assert.equal(w.history.state.tab,'chart');
  const chartTitle=d.querySelector('#iosContent .page-title').textContent;
  assert(chartTitle.length>0);
@@ -374,12 +387,12 @@ d.getElementById('btnCancelDashCust').click();
  // A row can jump to that category's transactions.
  const openBtn=d.querySelector('#iosContent [data-chart-open]');assert(openBtn);
  const openCat=openBtn.getAttribute('data-chart-open');
- openBtn.click();await new Promise(r=>setTimeout(r,20));
+ openBtn.click();await settle(20);
  assert.equal(d.querySelector('#iosContent .page-title').textContent,w.AppI18n.tr('tab_transactions',w.AppStore.getSettings().language));
  assert.equal(d.getElementById('txCatFilter').value,openCat,'the list opens filtered to that category');
- d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnOpenCategoryChart').click();await new Promise(r=>setTimeout(r,10));
+ d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnOpenCategoryChart').click();await settle(10);
  // Income has its own scope.
- d.querySelector('#iosContent [data-chart-scope="income"]').click();await new Promise(r=>setTimeout(r,10));
+ d.querySelector('#iosContent [data-chart-scope="income"]').click();await settle(10);
  const incomeCats=new Set(w.AppStore.listTransactions().filter(t=>t.tx_type==='income').map(t=>t.category));
  assert.equal(d.querySelectorAll('#iosContent .chart-cat-row').length,incomeCats.size,'the income ring only counts income');
  if(incomeCats.size){
@@ -388,8 +401,8 @@ d.getElementById('btnCancelDashCust').click();
  } else {
    assert(d.querySelector('#iosContent .empty-state'),'an empty scope explains itself');
  }
- d.querySelector('#iosContent [data-chart-scope="expense"]').click();await new Promise(r=>setTimeout(r,10));
- d.querySelector('#iosContent [data-go-tab="dashboard"]').click();await new Promise(r=>setTimeout(r,10));
+ d.querySelector('#iosContent [data-chart-scope="expense"]').click();await settle(10);
+ d.querySelector('#iosContent [data-go-tab="dashboard"]').click();await settle(10);
  assert(d.getElementById('btnOpenCategoryChart'),'back on the dashboard');
  // Bank SMS templates: each bank's shape is recognised, not just one fixed one.
  const smsSamples=[
@@ -408,7 +421,7 @@ d.getElementById('btnCancelDashCust').click();
    assert(preview.length>0,sample.name+': the message is recognised');
    assert(!preview.includes('undefined'),sample.name+': preview has no missing values');
    d.getElementById('btnImportBankSms').click();
-   await new Promise(r=>setTimeout(r,40));
+   await settle(40);
    const tx=w.AppStore.listTransactions().find(t=>t.amount_toman===sample.amount&&/^SMS /.test(t.notes||''));
    assert(tx,sample.name+': amount parsed');
    assert.equal(tx.tx_type,'expense',sample.name+': برداشت is an expense');
@@ -425,7 +438,7 @@ d.getElementById('btnCancelDashCust').click();
  const depositSms='بانك ملي ايران\n\nواریز:2,500,000\n\nحساب:33003\n\nمانده:5,916,737\n\n1104-15:10';
  const depositArea=d.getElementById('bankSmsInput');
  depositArea.value=depositSms;depositArea.dispatchEvent(new w.Event('input'));
- d.getElementById('btnImportBankSms').click();await new Promise(r=>setTimeout(r,40));
+ d.getElementById('btnImportBankSms').click();await settle(40);
  const deposit=w.AppStore.listTransactions().find(t=>t.amount_toman===250000&&t.notes==='SMS 15:10');
  assert(deposit,'deposit parsed');
  assert.equal(deposit.tx_type,'income','واریز is income');
@@ -440,7 +453,7 @@ d.getElementById('btnCancelDashCust').click();
  const editArea=d.getElementById('bankSmsInput');
  editArea.value=editSmsText;editArea.dispatchEvent(new w.Event('input'));
  d.getElementById('btnImportBankSmsEdit').click();
- await new Promise(r=>setTimeout(r,60));
+ await settle(60);
  const draftTx=w.AppStore.listTransactions().find(t=>t.amount_toman===300000&&t.account===(editSms&&editSms.code));
  assert(draftTx,'the transaction instance is created');
  assert.equal(draftTx.title,'');
@@ -462,7 +475,7 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('fCategory').value='housing_bills';
  d.getElementById('fNecessity').value='essential';
  d.getElementById('btnSubmitTx').click();
- await new Promise(r=>setTimeout(r,60));
+ await settle(60);
  const edited=w.AppStore.getTransaction(draftTx.id);
  assert.equal(edited.title,'اجاره پارکینگ','the edit sheet saves onto the same record');
  assert.equal(edited.category,'housing_bills');
@@ -474,12 +487,12 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('bankSmsInput').value=editSmsText.replace('3,000,000','1,000,000');
  d.getElementById('bankSmsInput').dispatchEvent(new w.Event('input'));
  d.getElementById('btnImportBankSmsEdit').click();
- await new Promise(r=>setTimeout(r,60));
+ await settle(60);
  const blankTx=w.AppStore.listTransactions().find(t=>t.amount_toman===100000&&t.account===(editSms&&editSms.code));
  assert(blankTx);
  d.getElementById('fTitle').value='فقط عنوان';
  d.getElementById('btnSubmitTx').click();
- await new Promise(r=>setTimeout(r,60));
+ await settle(60);
  const blankAfter=w.AppStore.getTransaction(blankTx.id);
  assert.equal(blankAfter.title,'فقط عنوان');
  assert.equal(blankAfter.category,'','an untouched category stays blank');
@@ -499,7 +512,7 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('qc_bank_name').value='Test Bank';
  d.getElementById('qc_card_number').value='1111222233334444';
  d.getElementById('qc_balance_rial').value='250000';
- d.getElementById('btnQuickCreateSave').click();await new Promise(r=>setTimeout(r,20));
+ d.getElementById('btnQuickCreateSave').click();await settle(20);
  const newAccount=w.AppStore.listCmsItems('account').find(i=>i.name_fa==='حساب آزمایشی');
  assert(newAccount,'the account window stores a full account');
  assert.equal(newAccount.bank_name,'Test Bank');assert.equal(newAccount.card_number,'1111222233334444');assert.equal(newAccount.balance_rial,250000);
@@ -520,12 +533,12 @@ d.getElementById('btnCancelDashCust').click();
  assert.equal(d.getElementById('quickCreateIcons').hidden,true,'presets have no icon picker');
  d.getElementById('quickCreateName').value='Coffee';
  d.getElementById('btnQuickCreateSave').click();
- await new Promise(r=>setTimeout(r,10));
+ await settle(10);
  assert.equal(d.getElementById('quickCreateError').hidden,false,'an amount is required');
  d.getElementById('qc_amount_toman').value='30000';
  d.getElementById('qc_necessity').value='optional';
  d.getElementById('btnQuickCreateSave').click();
- await new Promise(r=>setTimeout(r,20));
+ await settle(20);
  const cmsPreset=w.AppStore.getSettings().micro_presets.find(p=>p.label==='Coffee');
  assert(cmsPreset,'the CMS window saves a preset');
  assert.equal(cmsPreset.amount_toman,30000);
@@ -537,7 +550,7 @@ d.getElementById('btnCancelDashCust').click();
  assert.equal(d.getElementById('qc_amount_toman').value,'30,000','editing shows the stored amount');
  d.getElementById('btnQuickCreateCancel').click();
  d.querySelector(`#iosContent [data-del-cms="${cmsPresetEdit.id}"]`).click();
- await new Promise(r=>setTimeout(r,10));
+ await settle(10);
  assert(!w.AppStore.getSettings().micro_presets.some(p=>p.label==='Coffee'),'the CMS list can delete a preset');
  // Categories take no bank fields, but keep their icon/colour pickers.
  d.querySelector('#iosContent [data-cms-page="expense_category"]').click();
@@ -585,12 +598,12 @@ d.getElementById('btnCancelDashCust').click();
  const fmtCard=[...d.querySelectorAll('[data-tx-card]')].find(el=>el.textContent.includes('Format Test'));assert(fmtCard);fmtCard.querySelector('[data-del-id]').click();assert(!w.AppStore.listTransactions().some(t=>t.title==='Format Test'));assert(d.getElementById('undoBanner').classList.contains('show'));assert.equal(d.getElementById('undoProgressBar').style.width,'0%');d.getElementById('btnUndoDelete').click();await w.AppStore.flush();assert(w.AppStore.listTransactions().some(t=>t.title==='Format Test'&&t.amount_toman===987654321));assert(d.getElementById('iosContent').textContent.includes('Format Test'));
 
  // The undo banner carries a 3-second drain bar, then lifts up and fades out of the phone.
- const undoCard=[...d.querySelectorAll('[data-tx-card]')].find(el=>el.textContent.includes('Format Test'));assert(undoCard);undoCard.querySelector('[data-del-id]').click();const undoEl=d.getElementById('undoBanner');assert(undoEl.classList.contains('show'));assert(!undoEl.classList.contains('leaving'));assert.equal(undoEl.hidden,false);assert.equal(d.getElementById('undoProgressBar').style.transition,'width 3000ms linear');await new Promise(r=>setTimeout(r,3050));assert(undoEl.classList.contains('leaving'),'banner should animate away once the timer ends');assert(!undoEl.classList.contains('show'));await new Promise(r=>setTimeout(r,600));assert.equal(undoEl.hidden,true);assert(!undoEl.classList.contains('leaving'));
+ const undoCard=[...d.querySelectorAll('[data-tx-card]')].find(el=>el.textContent.includes('Format Test'));assert(undoCard);undoCard.querySelector('[data-del-id]').click();const undoEl=d.getElementById('undoBanner');assert(undoEl.classList.contains('show'));assert(!undoEl.classList.contains('leaving'));assert.equal(undoEl.hidden,false);assert.equal(d.getElementById('undoProgressBar').style.transition,'width 3000ms linear');await waitFor(() => undoEl.classList.contains("leaving"), 4000);assert(undoEl.classList.contains('leaving'),'banner should animate away once the timer ends');assert(!undoEl.classList.contains('show'));await new Promise(r=>setTimeout(r,600));assert.equal(undoEl.hidden,true);assert(!undoEl.classList.contains('leaving'));
   // Save/Cancel live in a sticky top bar so they stay reachable while the form scrolls.
  // Micro transactions get their own one-tap presets: add, apply and delete them.
  d.getElementById('btnFabAdd').click();
  assert.equal(d.getElementById('microPresets'),null,'presets are only for the micro type');
- d.getElementById('segMicro').click();await new Promise(r=>setTimeout(r,0));
+ d.getElementById('segMicro').click();await settle(0);
  const microBlock=d.getElementById('microPresets');assert(microBlock,'micro form should offer presets');
  assert(d.getElementById('microPresetChips'));
  assert.equal(d.getElementById('microPresetsEmpty').hidden,false);
@@ -610,7 +623,7 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('microPresetTags').value='coffee, morning';
  d.getElementById('microPresetNotes').value='after lunch';
  d.getElementById('btnSaveMicroPreset').click();
- await new Promise(r=>setTimeout(r,80));
+ await settle(80);
  assert.equal(w.AppStore.getSettings().micro_presets.length,1);
  const savedPreset=w.AppStore.getSettings().micro_presets[0];
  assert.equal(savedPreset.label,'Espresso');
@@ -643,7 +656,7 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('btnManageMicroPresets').click();
  const presetDelete=d.querySelector('[data-micro-preset-delete]');assert(presetDelete);
  presetDelete.click();
- await new Promise(r=>setTimeout(r,80));
+ await settle(80);
  assert.equal(w.AppStore.getSettings().micro_presets.length,0);
  assert.equal(d.querySelectorAll('#microPresetChips [data-micro-preset]').length,0);
  assert.equal(d.getElementById('microPresetsEmpty').hidden,false);
@@ -652,14 +665,14 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('microPresetLabel').value='Taxi';
  d.getElementById('microPresetAmount').value='40000';
  d.getElementById('btnSaveMicroPreset').click();
- await new Promise(r=>setTimeout(r,80));
+ await settle(80);
  assert.equal(w.AppStore.getSettings().micro_presets.length,1);
  assert.equal(d.getElementById('btnManageMicroPresets').textContent.trim(),w.AppI18n.tr('micro_preset_manage',w.AppStore.getSettings().language));
  d.querySelector('#microPresetChips [data-micro-preset-add]').click();
  d.getElementById('microPresetLabel').value='Taxi ride';
  d.getElementById('microPresetAmount').value='55000';
  d.getElementById('btnSaveMicroPreset').click();
- await new Promise(r=>setTimeout(r,80));
+ await settle(80);
  assert.equal(w.AppStore.getSettings().micro_presets.length,2,'a second preset is a new one');
  // Saving closes the box again so chips fill the form once more.
  assert.equal(d.getElementById('microPresetEditor').hidden,true);
@@ -673,7 +686,7 @@ d.getElementById('btnCancelDashCust').click();
  assert.equal(d.getElementById('btnSaveMicroPreset').textContent.trim(),w.AppI18n.tr('micro_preset_save_changes',w.AppStore.getSettings().language));
  d.getElementById('microPresetAmount').value='45000';
  d.getElementById('btnSaveMicroPreset').click();
- await new Promise(r=>setTimeout(r,80));
+ await settle(80);
  assert.equal(w.AppStore.getSettings().micro_presets.length,2,'editing updates instead of adding');
  assert.equal(w.AppStore.getSettings().micro_presets.find(p=>p.label==='Taxi').amount_toman,45000);
  assert.equal(d.getElementById('btnSaveMicroPreset').textContent.trim(),w.AppI18n.tr('micro_preset_save',w.AppStore.getSettings().language));
@@ -682,15 +695,15 @@ d.getElementById('btnCancelDashCust').click();
  // Editing a transaction never moves it to today, even with a blanked date.
  const datedTx=w.AppStore.saveTransaction({tx_type:'expense',title:'Dated',amount_toman:70000,category:'groceries',account:'main_card',date:'1405/05/09'});
  await w.AppStore.flush();
- d.querySelector('[data-tab="transactions"]').click();await new Promise(r=>setTimeout(r,10));
- d.querySelector(`[data-edit-id="${datedTx.id}"]`).click();await new Promise(r=>setTimeout(r,10));
+ d.querySelector('[data-tab="transactions"]').click();await settle(10);
+ d.querySelector(`[data-edit-id="${datedTx.id}"]`).click();await settle(10);
  assert.equal(d.getElementById('fDate').value,'1405/05/09');
  d.getElementById('fDate').value='';
- d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,30));
+ d.getElementById('btnSubmitTx').click();await settle(30);
  assert.equal(w.AppStore.getTransaction(datedTx.id).jalali_date,'1405/05/09','update must keep the stored date');
  assert.equal(w.AppStore.getTransaction(datedTx.id).iso_date,datedTx.iso_date,'iso date stays put too');
  // Category + account dropdowns end with an "add new" row that opens a window.
- d.getElementById('btnFabAdd').click();await new Promise(r=>setTimeout(r,10));
+ d.getElementById('btnFabAdd').click();await settle(10);
  const catSelect=d.getElementById('fCategory');const accSelect=d.getElementById('fAccount');
  assert.equal([...catSelect.options].pop().value,'__create__');
  assert.equal([...accSelect.options].pop().value,'__create__');
@@ -703,7 +716,7 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('btnQuickCreateSave').click();
  assert.equal(d.getElementById('quickCreateError').hidden,false,'a name is required');
  d.getElementById('quickCreateName').value='قهوه صبح';
- d.getElementById('btnQuickCreateSave').click();await new Promise(r=>setTimeout(r,20));
+ d.getElementById('btnQuickCreateSave').click();await settle(20);
  assert.equal(quick.hidden,true);
  const createdCat=w.AppStore.listCmsItems('expense_category').find(i=>i.name_en==='قهوه صبح');
  assert(createdCat,'the new category should be stored');
@@ -713,7 +726,7 @@ d.getElementById('btnCancelDashCust').click();
  accSelect.value='__create__';accSelect.dispatchEvent(new w.Event('change'));
  assert.equal(quick.hidden,false);
  d.getElementById('quickCreateName').value='کیف پول دوم';
- d.getElementById('btnQuickCreateSave').click();await new Promise(r=>setTimeout(r,20));
+ d.getElementById('btnQuickCreateSave').click();await settle(20);
  const createdAcc=w.AppStore.listCmsItems('account').find(i=>i.name_en==='کیف پول دوم');
  assert(createdAcc);assert.equal(d.getElementById('fAccount').value,createdAcc.code);
  // A label typed in the form is only registered once the transaction exists.
@@ -722,7 +735,7 @@ d.getElementById('btnCancelDashCust').click();
  tagsField.value='قهوه صبح, trolley';
  tagsField.dispatchEvent(new w.Event('change'));
  tagsField.dispatchEvent(new w.Event('blur'));
- await new Promise(r=>setTimeout(r,80));
+ await settle(80);
  assert.equal(w.AppStore.listCmsItems('tag').length,tagCountBefore,'typing a label does not create it');
  assert.equal(tagsField.value,'قهوه صبح, trolley','the field keeps the typed labels untouched');
  assert(!d.getElementById('btnAddTagChip'),'typing is enough - no manual add button');
@@ -731,7 +744,7 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('fTitle').value='خرید برچسبی';
  d.getElementById('fAmount').value='45000';
  d.getElementById('btnSubmitTx').click();
- await new Promise(r=>setTimeout(r,120));
+ await settle(120);
  assert(!d.getElementById('txModalBackdrop').classList.contains('open'),'the transaction is created');
  const savedTags=w.AppStore.listCmsItems('tag').map(i=>i.name_en);
  assert(savedTags.includes('قهوه صبح')&&savedTags.includes('trolley'),'creating the transaction registers its labels');
@@ -761,7 +774,7 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('fTitle').value='خرید برچسبی دو';
  d.getElementById('fAmount').value='46000';
  d.getElementById('btnSubmitTx').click();
- await new Promise(r=>setTimeout(r,120));
+ await settle(120);
  assert.equal(w.AppStore.listCmsItems('tag').length,tagCount,'a spelling variant must not create a new label');
  assert.equal(w.AppStore.listTransactions()[0].tags,'قهوه صبح','the saved transaction collapses the spelling');
  // A brand-new label rides along with the next transaction and stays a chip.
@@ -771,7 +784,7 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('fTitle').value='خرید کتاب';
  d.getElementById('fAmount').value='50000';
  d.getElementById('btnSubmitTx').click();
- await new Promise(r=>setTimeout(r,120));
+ await settle(120);
  assert(w.AppStore.listCmsItems('tag').map(i=>i.name_en).includes('کتاب'),'the new label is registered with the transaction');
  d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnQuickExpense').click();
  assert(tagChipsNow().includes('کتاب'),'and it is a chip from then on');
@@ -813,7 +826,7 @@ d.getElementById('btnCancelDashCust').click();
  assert(!w.AppStore.listCmsItems('tag').some(t=>t.name_fa==='تازه‌وارد'),'but it is not a saved label until the transaction exists');
  d.getElementById('fTitle').value='خرید با برچسب تازه';
  d.getElementById('fAmount').value='75000';
- d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,160));
+ d.getElementById('btnSubmitTx').click();await w.AppStore.flush();
  assert(!d.getElementById('txModalBackdrop').classList.contains('open'),'the transaction with the new label is saved');
  assert(w.AppStore.listCmsItems('tag').some(t=>t.name_fa==='تازه‌وارد'),'saving the transaction registers the new label');
  d.getElementById('btnFabAdd').click();
@@ -838,7 +851,7 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('segExpense').click();
  assert(!bannerShown(),'switching back does not show one either');
  d.getElementById('btnCancelTx').click();
- await new Promise(r=>setTimeout(r,60));
+ await settle(60);
  // Reopening brings the draft back, once, with its notice.
  d.getElementById('btnFabAdd').click();
  assert(bannerShown(),'reopening the sheet restores the draft and says so');
@@ -851,7 +864,7 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('segExpense').click();
  assert(!bannerShown());
  d.getElementById('btnCancelTx').click();
- await new Promise(r=>setTimeout(r,60));
+ await settle(60);
  d.getElementById('btnFabAdd').click();
  assert(bannerShown(),'the notice is there again on the next reopen');
  d.getElementById('btnDiscardDraft').click();
@@ -862,35 +875,35 @@ d.getElementById('btnCancelDashCust').click();
  // is empty instead of being stored as "untitled / 0".
  const beforeBlank=w.AppStore.listTransactions().length;
  d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnQuickExpense').click();
- d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));
+ d.getElementById('btnSubmitTx').click();await settle(40);
  assert.equal(w.AppStore.listTransactions().length,beforeBlank,'a blank form is not saved');
  assert(d.getElementById('txModalBackdrop').classList.contains('open'),'the sheet stays open');
  assert.equal(d.activeElement&&d.activeElement.id,'fTitle','the cursor goes to the missing title');
  assert.equal(d.getElementById('fTitle').getAttribute('aria-invalid'),'true','the title is marked as the problem');
  d.getElementById('fTitle').value='عنوان بدون مبلغ';
- d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));
+ d.getElementById('btnSubmitTx').click();await settle(40);
  assert.equal(w.AppStore.listTransactions().length,beforeBlank,'a missing amount is not saved either');
  assert.equal(d.activeElement&&d.activeElement.id,'fAmount','the cursor goes to the missing amount');
  assert.equal(d.getElementById('fAmount').getAttribute('aria-invalid'),'true');
  d.getElementById('fTitle').value='عنوان کامل';
  d.getElementById('fAmount').value='0';
- d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));
+ d.getElementById('btnSubmitTx').click();await settle(40);
  assert.equal(w.AppStore.listTransactions().length,beforeBlank,'zero is not a valid amount');
  d.getElementById('fAmount').value='120000';
- d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,60));
+ d.getElementById('btnSubmitTx').click();await settle(60);
  assert.equal(w.AppStore.listTransactions().length,beforeBlank+1,'a filled form saves');
  assert.equal(w.AppStore.listTransactions()[0].title,'عنوان کامل');
  assert.equal(w.AppStore.listTransactions()[0].amount_toman,120000);
  // Same title + same amount warns before creating the duplicate.
  const dupTitle='تست تکراری',dupAmount=123000;
- const seed=async()=>{d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnQuickExpense').click();d.getElementById('fTitle').value=dupTitle;d.getElementById('fAmount').value=String(dupAmount);d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));};
+ const seed=async()=>{d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnQuickExpense').click();d.getElementById('fTitle').value=dupTitle;d.getElementById('fAmount').value=String(dupAmount);d.getElementById('btnSubmitTx').click();await settle(40);};
  await seed();
  const dupCount=()=>w.AppStore.listTransactions().filter(t=>t.title===dupTitle).length;
  assert.equal(dupCount(),1);
  const dupWarning=()=>d.getElementById('txDuplicateWarning');
  assert(dupWarning(),'the sheet carries its warning box');
  d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnQuickExpense').click();
- d.getElementById('fTitle').value=dupTitle;d.getElementById('fAmount').value=String(dupAmount);d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));
+ d.getElementById('fTitle').value=dupTitle;d.getElementById('fAmount').value=String(dupAmount);d.getElementById('btnSubmitTx').click();await settle(40);
  assert.equal(dupWarning().hidden,false,'the duplicate warning is shown');
  assert(d.getElementById('txModalBackdrop').classList.contains('open'),'nothing is saved on the first click');
  assert.equal(dupCount(),1,'the duplicate is not created yet');
@@ -899,16 +912,16 @@ d.getElementById('btnCancelDashCust').click();
  d.getElementById('fAmount').value='999';d.getElementById('fAmount').dispatchEvent(new w.Event('input'));
  assert.equal(dupWarning().hidden,true);
  d.getElementById('fAmount').value=String(dupAmount);d.getElementById('fAmount').dispatchEvent(new w.Event('input'));
- d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));
+ d.getElementById('btnSubmitTx').click();await settle(40);
  assert.equal(dupWarning().hidden,false);
- d.getElementById('btnSaveDuplicate').click();await new Promise(r=>setTimeout(r,40));
+ d.getElementById('btnSaveDuplicate').click();await settle(40);
  assert.equal(dupCount(),2,'save anyway creates the second copy');
  assert(!d.getElementById('txModalBackdrop').classList.contains('open'));
  // A different amount or a different title is not a duplicate.
  d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnQuickExpense').click();
- d.getElementById('fTitle').value=dupTitle;d.getElementById('fAmount').value='124000';d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));
+ d.getElementById('fTitle').value=dupTitle;d.getElementById('fAmount').value='124000';d.getElementById('btnSubmitTx').click();await settle(40);
  d.querySelector('[data-tab="dashboard"]').click();d.getElementById('btnQuickExpense').click();
- d.getElementById('fTitle').value='عنوان دیگر';d.getElementById('fAmount').value=String(dupAmount);d.getElementById('btnSubmitTx').click();await new Promise(r=>setTimeout(r,40));
+ d.getElementById('fTitle').value='عنوان دیگر';d.getElementById('fAmount').value=String(dupAmount);d.getElementById('btnSubmitTx').click();await settle(40);
  assert.equal(dupCount(),3,'same title with another amount saves straight away');
  assert.equal(w.AppStore.listTransactions().filter(t=>t.title==='عنوان دیگر').length,1);
  // The transaction list reads newest day first, whatever order the rows were
@@ -925,7 +938,7 @@ d.getElementById('btnCancelDashCust').click();
  assert.deepEqual(sortedTitles,['امروز‌تر','دیروز','میانه','دیروز‌تر'],'the days descend');
  const dayKeys=Array.from(w.AppStore.listTransactions(),t=>w.AppStore.transactionDayKey(t));
  assert.deepEqual(dayKeys,Array.from(dayKeys).sort().reverse(),'every row is in day order');
- d.querySelector('[data-tab="transactions"]').click();await new Promise(r=>setTimeout(r,20));
+ d.querySelector('[data-tab="transactions"]').click();await settle(20);
  const dayKeysInDom=()=>[...d.querySelectorAll('#txListContainer .day-label')].length;
  assert(dayKeysInDom()>=4,'every day gets its own group');
  // A legacy record that only knows its Jalali date keeps its place in the list.
@@ -942,7 +955,7 @@ d.getElementById('btnCancelDashCust').click();
  assert.equal(w.AppI18n.parseDateInput('25/07/1405').iso_date,july25,'day-first dates are read');
  assert.equal(w.AppI18n.parseDateInput('1405.07.25').iso_date,july25,'dotted dates are read');
  // The sheet puts the amount above the title (and both above the labels field).
- d.getElementById('btnFabAdd').click();await new Promise(r=>setTimeout(r,10));
+ d.getElementById('btnFabAdd').click();await settle(10);
  const fieldIds=[...d.querySelectorAll('#txModalSheet input, #txModalSheet select, #txModalSheet textarea')].map(el=>el.id);
  assert(fieldIds.indexOf('fAmount')<fieldIds.indexOf('fTitle'),'the amount comes before the title');
  assert(fieldIds.indexOf('fTitle')<fieldIds.indexOf('fTags'),'labels come last');
@@ -952,7 +965,7 @@ d.getElementById('btnCancelDashCust').click();
  const sheetBox=d.getElementById('txModalSheet');
  const scrollBefore=sheetBox.scrollTop;
  d.getElementById('fTitle').focus();
- await new Promise(r=>setTimeout(r,30));
+ await settle(30);
  assert.equal(sheetBox.scrollTop,scrollBefore,'focusing a field does not scroll the sheet');
  assert(!d.body.className.includes('typing-field'),'no extra padding is added while typing');
  const footerBox=sheetBox.querySelector('.sheet-footer');
@@ -972,13 +985,13 @@ d.getElementById('btnCancelDashCust').click();
  assert.equal(d.getElementById('unlockPinInput').getAttribute('maxlength'),'6');
  pinField.value='12345678';
  d.getElementById('btnSavePin').click();
- await new Promise(r=>setTimeout(r,40));
+ await settle(40);
  assert.equal(w.AppStore.getSettings().app_pin,'123456','an over-long PIN is cut at six digits');
  assert(String(w.AppStore.getSettings().app_pin).length<=6);
  d.getElementById('btnRemovePin').click();
  d.getElementById('pinConfirmInput').value='123456';
  d.getElementById('btnPinConfirmSubmit').click();
- await new Promise(r=>setTimeout(r,60));
+ await settle(60);
  assert.equal(w.AppStore.getSettings().app_pin,'','the lock can be turned off again');
  d.querySelector('[data-tab="dashboard"]').click();
  // Weekly review: reached from Home, covers this week's transactions, goals,
@@ -1069,7 +1082,7 @@ d.getElementById('btnCancelDashCust').click();
  // Two currencies, one amount: 2 USD at the 100,000 rate is 200,000 Toman.
  assert.equal(d.getElementById('convFromCurrency').value,'USD');assert.equal(d.getElementById('convToCurrency').value,'IRT');assert(d.getElementById('btnSwapCurrencies'));
  d.getElementById('convFromAmount').value='2';d.getElementById('convFromAmount').dispatchEvent(new w.Event('input'));
- await new Promise(r=>setTimeout(r,90));
+ await settle(90);
  assert.equal(d.getElementById('convToResult').textContent.trim(),w.AppI18n.formatNumber(200000,'fa'));
  await w.AppStore.flush();const raw=w.localStorage.getItem('accounting_assistant_ios_v1');assert(!raw.includes('1234567890123456'));assert(!raw.includes('Private Card'));
  const data=await w.SecureStorage.decryptState(raw);assert(data.cms_items.some(c=>c.card_number==='1234567890123456'));

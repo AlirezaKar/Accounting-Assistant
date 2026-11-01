@@ -10,7 +10,10 @@ require('../js/jalali-picker.js');
 const store=window.AppStore;
 before(async()=>await store.ready);
 
-test('legacy data is migrated and all persistent state is encrypted',async()=>{
+test('encrypted storage: migration, authenticated backups, Jalali leap months, missing key', async () => {
+  // The vault is encrypted at rest, a backup authenticates its password and
+  // content, leap Esfand is real, and a missing device key fails closed.
+  {
   await store.flush();
   const raw=storage.accounting_assistant_ios_v1;
   assert.equal(JSON.parse(raw).format,'AA-state-v1');
@@ -21,9 +24,9 @@ test('legacy data is migrated and all persistent state is encrypted',async()=>{
   await assert.rejects(crypto.subtle.exportKey('raw',keys.get('device')));
   const corrupt=JSON.parse(raw);corrupt.ciphertext='!';
   await assert.rejects(window.SecureStorage.decryptState(JSON.stringify(corrupt)));
-});
+  }
 
-test('portable backups authenticate passwords and content',async()=>{
+  {
   const payload=store.exportJsonBackup();
   const encrypted=await window.SecureStorage.encryptBackup(payload,'test-passphrase');
   assert(!encrypted.includes('1234567890123456'));
@@ -31,20 +34,21 @@ test('portable backups authenticate passwords and content',async()=>{
   await assert.rejects(window.SecureStorage.decryptBackup(encrypted,'wrong-passphrase'));
   const corrupt=JSON.parse(encrypted);corrupt.ciphertext='AAAA';
   await assert.rejects(window.SecureStorage.decryptBackup(JSON.stringify(corrupt),'test-passphrase'));
-});
+  }
 
-test('Jalali months include leap Esfand, not a fixed 29-day February',()=>{
+  {
   assert.equal(window.JalaliPicker.daysInMonth(1399,12),30);
   assert.equal(window.JalaliPicker.daysInMonth(1400,12),29);
   assert.equal(window.JalaliPicker.daysInMonth(1403,12),30);
   for(let month=1;month<=11;month++)assert.equal(window.JalaliPicker.daysInMonth(1405,month),month<=6?31:30);
-});
+  }
 
-test('a missing device key fails closed without replacing the saved ciphertext',async()=>{
+  {
   const raw=storage.accounting_assistant_ios_v1;
   keys.clear();
   delete require.cache[require.resolve('../js/secure-storage.js')];
   require('../js/secure-storage.js');
   await assert.rejects(window.SecureStorage.decryptState(raw),/key is missing/);
   assert.equal(storage.accounting_assistant_ios_v1,raw);
+  }
 });

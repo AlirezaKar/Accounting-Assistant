@@ -10,7 +10,15 @@ const root = require('node:path').join(__dirname, '..') + '/';
 
 const read = (file) => fs.readFileSync(root + file, 'utf8');
 
-test('the running build is visible and the update check is wired', async () => {
+
+
+module.exports = {};
+
+test("the build identity is visible and the service worker takes over exactly once", async () => {
+  // Settings → About names the running build, the patch notes lead with it, and
+  // index.html/sw.js pin the same asset versions. Then: a new worker is asked to
+  // take over, the page reloads once, never in a loop, and not on first install.
+  {
   const dom = new JSDOM(read('index.html'), { url: 'https://test.local', runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
   const d = w.document;
@@ -64,9 +72,9 @@ test('the running build is visible and the update check is wired', async () => {
   assert.equal(declared[1], declared[2], 'the label and the version agree');
   assert.deepEqual(errors, []);
   w.close();
-});
+  }
 
-test('the service worker swaps itself out and the page reloads exactly once', () => {
+  {
   const app = read('js/app.js');
   const sw = read('sw.js');
   const html = read('index.html');
@@ -99,6 +107,5 @@ test('the service worker swaps itself out and the page reloads exactly once', ()
   const cache = sw.match(/const CACHE_NAME = "accounting-assistant-ios-v(\d+)"/);
   assert(cache, 'the service worker cache has a versioned name');
   assert.ok(Number(cache[1]) >= 43, 'the cache name moves forward with each release');
+  }
 });
-
-module.exports = {};
