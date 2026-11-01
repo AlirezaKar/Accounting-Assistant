@@ -1235,7 +1235,11 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 }
 
 
-/* Transaction list rows — flat hairline rows inside one card */
+/* Transaction list rows — flat hairline rows inside one card.
+   Every row has three lines: [icon + full title], [amount + category], and a
+   footer rail for the date and the edit/delete buttons. The title used to share
+   a single line with the amount and the two 36px icon buttons, which on a 390px
+   phone left roughly ten characters visible. */
 .tx-list {
   display: flex;
   flex-direction: column;
@@ -1261,17 +1265,17 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
 
 .tx-main-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
-.tx-left {
+/* Line 1: category badge and the title that can use the whole width. */
+.tx-head-row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
-  flex: 1;
 }
 
 .tx-cat-icon {
@@ -1285,33 +1289,33 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   font-size: var(--icon-size-md);
 }
 
-.tx-info {
-  min-width: 0;
-  flex: 1;
-}
-
 .tx-title-btn {
   background: none;
   border: none;
   padding: 0;
-  margin: 0 0 3px;
+  margin: 0;
   color: var(--text-primary);
   font-family: inherit;
-  font-weight: 680;
-  font-size: 13.5px;
+  font-weight: 700;
+  font-size: 14.5px;
   text-align: start;
   cursor: pointer;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: var(--space-2);
-  line-height: 1.4;
-  max-width: 100%;
+  line-height: 1.45;
+  flex: 1;
+  min-width: 0;
 }
 
-.tx-title-btn > span:first-child {
-  white-space: nowrap;
+/* The title may wrap onto a second line before it is ever cut with an ellipsis. */
+.tx-title-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .tx-expand-chevron {
@@ -1323,29 +1327,20 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   flex-shrink: 0;
 }
 
-.tx-sub {
-  font-size: 11px;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tx-right {
+/* Line 2: the amount leads, the category and merchant follow it. */
+.tx-meta-row {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-2);
-  flex-shrink: 0;
-}
-
-.tx-amount-col {
-  text-align: end;
+  min-width: 0;
+  padding-inline-start: calc(var(--icon-badge-size) + var(--space-3));
 }
 
 .tx-amount {
-  font-weight: 730;
-  font-size: 13.5px;
+  font-weight: 740;
+  font-size: 14px;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .tx-amount.income {
@@ -1356,9 +1351,36 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   color: var(--expense);
 }
 
+.tx-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+/* Line 3: date on the leading edge, action buttons pushed to the trailing end. */
+.tx-foot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-inline-start: calc(var(--icon-badge-size) + var(--space-3));
+}
+
 .tx-date {
   font-size: 11px;
   color: var(--text-secondary);
+  min-width: 0;
+}
+
+/* On a read-only row (Home's recent list) the date rides on the second line,
+   so the row stays two lines tall. */
+.tx-date-end {
+  margin-inline-start: auto;
+  flex-shrink: 0;
 }
 
 /* Compact Icon-Only Edit & Delete Buttons */
@@ -1366,6 +1388,7 @@ body:not(.iphone-frame-mode) .desktop-preview-bar {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  flex-shrink: 0;
 }
 
 .icon-action-btn {
@@ -2210,6 +2233,70 @@ html[dir="rtl"] .segmented-btn + .segmented-btn {
   border: 1px solid var(--border-color);
   border-radius: 50%;
   background: linear-gradient(135deg, var(--swatch-accent) 0 55%, var(--swatch-bg) 55% 100%);
+}
+
+/* Background tiles preview a page, not just a colour: the outer square is the
+   page background, the inner card is the surface that sits on it, and the small
+   bar is the accent. Every light background is a near-white, so a single flat
+   circle could not tell them apart. */
+.theme-swatch-preview {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--swatch-bg);
+  position: relative;
+  overflow: hidden;
+}
+
+.theme-swatch-preview::before {
+  content: "";
+  position: absolute;
+  inset: 7px 6px 12px;
+  border-radius: var(--radius-xs);
+  background: var(--swatch-card);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--swatch-accent) 26%, transparent);
+}
+
+.theme-swatch-preview::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 6px;
+  bottom: 5px;
+  width: 14px;
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--swatch-accent);
+}
+
+.theme-swatch-label {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.theme-swatch-hex {
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* The destructive option in the Personalisation card: quiet until you look at
+   it, but coloured like every other "this removes something" control. */
+.motivation-reset-block {
+  padding-bottom: 0;
+}
+
+.motivation-reset-btn {
+  color: var(--expense);
+  justify-self: start;
+  padding-inline: 0;
+}
+
+.motivation-reset-btn:active {
+  background: var(--expense-soft);
 }
 
 /* Rainbow dot marking the custom "pick any color" tile */

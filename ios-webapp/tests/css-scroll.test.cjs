@@ -197,6 +197,14 @@ test("design system: tokens, states, compact buttons, settings and dock layout",
   assert.match(blockAfter(".ios-card"), /padding:\s*var\(--space-4\)/);
   assert.match(blockAfter("\n.btn-primary {"), /min-height:\s*var\(--control-height\)/);
   assert.match(blockAfter(".icon-action-btn svg"), /width:\s*var\(--icon-size-sm\)/);
+  // A transaction row is three stacked lines: icon + full title, amount +
+  // category, then the date and the action buttons on their own rail. The
+  // title may wrap to two lines instead of being cut to a handful of glyphs.
+  assert.match(blockAfter("\n.tx-main-row {"), /flex-direction:\s*column/);
+  assert.match(blockAfter("\n.tx-title-btn {"), /flex:\s*1/);
+  assert.match(blockAfter(".tx-title-text {"), /-webkit-line-clamp:\s*2/);
+  assert.match(blockAfter(".tx-meta-row {"), /padding-inline-start:\s*calc\(var\(--icon-badge-size\)/);
+  assert.match(blockAfter(".tx-foot-row {"), /justify-content:\s*space-between/);
   }
 
   {
@@ -206,6 +214,12 @@ test("design system: tokens, states, compact buttons, settings and dock layout",
   assert.match(css, /\[aria-invalid="true"\]/);
   assert.match(blockAfter('.theme-swatch[aria-pressed="true"]'), /border-color:\s*var\(--accent\)/);
   assert.match(blockAfter("\n.theme-swatch {"), /min-height:\s*var\(--control-height\)/);
+  // Background tiles preview a page, not one flat colour: a page-coloured
+  // square, a card surface inside it, an accent bar, and the colour code.
+  assert.match(blockAfter(".theme-swatch-preview {"), /width:\s*34px/);
+  assert.match(blockAfter(".theme-swatch-preview::before"), /background:\s*var\(--swatch-card\)/);
+  assert.match(blockAfter(".theme-swatch-preview::after"), /background:\s*var\(--swatch-accent\)/);
+  assert.match(blockAfter(".theme-swatch-hex {"), /font-size:\s*10\.5px/);
   }
 
   {
