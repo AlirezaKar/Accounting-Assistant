@@ -16,10 +16,17 @@ module.exports = async function handler(req, res) {
     return;
   }
   const storage = await tickets.doctor();
+  // A schema that is behind is the difference between "the admin panel works"
+  // and 503 on every sign-in, so it is spelled out next to the two credentials.
+  const schemaBehind = String(storage.schema || "").startsWith("missing");
   sendJson(res, 200, {
     ...storage,
     admin: {
       page_key: admin.pageKeyConfigured() ? "configured" : "missing ADMIN_PAGE_KEY",
+      // Sign-in needs nothing but the page key, so it is usable even when the
+      // tables are missing; reading and answering tickets is what needs them.
+      sign_in: admin.pageKeyConfigured() ? "ok" : "unavailable",
+      inbox: schemaBehind ? "unavailable until `npm run db:migrate`" : "ok",
       service_token: admin.serviceToken() ? "configured" : "missing ADMIN_TOKEN"
     },
     telegram: telegramConfigured() ? "configured" : "off",

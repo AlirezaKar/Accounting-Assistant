@@ -202,6 +202,11 @@ async function answerTicket(id, reply) {
   return rows?.[0] || null;
 }
 
+async function deleteTicket(id) {
+  const { rowCount } = await sql(`DELETE FROM feedback_tickets WHERE id = $1`, [String(id || "").trim().toUpperCase()]);
+  return rowCount > 0;
+}
+
 async function pendingCount() {
   const { rows } = await sql(`SELECT count(*)::int AS total FROM feedback_tickets WHERE status = 'pending'`);
   return Number(rows?.[0]?.total || 0);
@@ -320,6 +325,7 @@ module.exports = {
   deleteByDevice,
   listTickets,
   answerTicket,
+  deleteTicket,
   pendingCount,
   doctor,
   // test hook: drop the cached pool (the migration script and tests use it)

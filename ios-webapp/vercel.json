@@ -2,6 +2,11 @@
   "buildCommand": "npm run build",
   "outputDirectory": "public",
   "version": 2,
+  "functions": {
+    "api/admin/migrate.js": {
+      "includeFiles": "db/migrations/**"
+    }
+  },
   "cleanUrls": true,
   "headers": [
     {

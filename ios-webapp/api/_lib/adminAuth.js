@@ -85,27 +85,89 @@ function adminIpHash(req) {
   return sha256(clientIp(req), salt);
 }
 
+// --- failed sign-ins -------------------------------------------------------
+// The lockout is kept twice on purpose. The table survives a redeploy and is
+// shared by every function instance; the in-memory map is what still protects
+// the deployment when the database is missing or unreachable, which used to
+// make sign-in impossible ("run npm run db:migrate" instead of "wrong or right
+// password"). Neither is authoritative alone: a request counts as locked when
+// either says so.
+const localFailures = new Map(); // ip_hash → [timestamps]
+const LOCAL_MAX_TRACKED = 5000;
+
+function pruneLocalFailures(now) {
+  const cutoff = now - LOCK_WINDOW_MINUTES * 60_000;
+  for (const [key, list] of localFailures) {
+    const fresh = list.filter((at) => at > cutoff);
+    if (fresh.length) localFailures.set(key, fresh);
+    else localFailures.delete(key);
+  }
+}
+
+function locallyLockedOut(ipHash) {
+  const now = Date.now();
+  const cutoff = now - LOCK_WINDOW_MINUTES * 60_000;
+  const list = (localFailures.get(ipHash) || []).filter((at) => at > cutoff);
+  if (list.length) localFailures.set(ipHash, list);
+  else localFailures.delete(ipHash);
+  return list.length >= LOCK_MAX_FAILURES;
+}
+
+function recordLocalFailure(ipHash) {
+  const now = Date.now();
+  if (localFailures.size > LOCAL_MAX_TRACKED) pruneLocalFailures(now);
+  const list = (localFailures.get(ipHash) || []).filter((at) => at > now - LOCK_WINDOW_MINUTES * 60_000);
+  list.push(now);
+  localFailures.set(ipHash, list);
+}
+
 async function lockedOut(tickets, req) {
-  const { rows } = await tickets.sql(
-    `SELECT count(*)::int AS total
-       FROM admin_auth_failures
-      WHERE ip_hash = $1 AND created_at > now() - ($2 || ' minutes')::interval`,
-    [adminIpHash(req), String(LOCK_WINDOW_MINUTES)]
-  );
-  return Number(rows?.[0]?.total || 0) >= LOCK_MAX_FAILURES;
+  const ipHash = adminIpHash(req);
+  if (locallyLockedOut(ipHash)) return true;
+  // The table is the shared memory; a missing table is not a reason to let the
+  // password be guessed without limit, so the local map already answered.
+  try {
+    const { rows } = await tickets.sql(
+      `SELECT count(*)::int AS total
+         FROM admin_auth_failures
+        WHERE ip_hash = $1 AND created_at > now() - ($2 || ' minutes')::interval`,
+      [ipHash, String(LOCK_WINDOW_MINUTES)]
+    );
+    return Number(rows?.[0]?.total || 0) >= LOCK_MAX_FAILURES;
+  } catch (_) {
+    return false;
+  }
 }
 
 async function recordFailure(tickets, req) {
-  await tickets.sql(`INSERT INTO admin_auth_failures (ip_hash) VALUES ($1)`, [adminIpHash(req)]);
-  // Keep the table small; old rows can never matter again.
-  await tickets.sql(`DELETE FROM admin_auth_failures WHERE created_at < now() - interval '1 day'`);
+  const ipHash = adminIpHash(req);
+  recordLocalFailure(ipHash);
+  try {
+    await tickets.sql(`INSERT INTO admin_auth_failures (ip_hash) VALUES ($1)`, [ipHash]);
+    // Keep the table small; old rows can never matter again.
+    await tickets.sql(`DELETE FROM admin_auth_failures WHERE created_at < now() - interval '1 day'`);
+  } catch (_) {
+    // Recorded in memory; the password is still throttled on this instance.
+  }
 }
 
 async function clearFailures(tickets, req) {
-  await tickets.sql(`DELETE FROM admin_auth_failures WHERE ip_hash = $1`, [adminIpHash(req)]);
+  const ipHash = adminIpHash(req);
+  localFailures.delete(ipHash);
+  try {
+    await tickets.sql(`DELETE FROM admin_auth_failures WHERE ip_hash = $1`, [ipHash]);
+  } catch (_) {
+    // Nothing to clear when the table is absent.
+  }
 }
 
 // POST /api/admin/session { key } → { token, expires_at }
+//
+// This endpoint deliberately talks to storage only for the throttling counter,
+// and treats any storage error as "no counter": signing in with the right
+// password must work on a deployment whose feedback tables were never
+// migrated, because the password is the credential and the database is only
+// where the tickets live.
 async function signIn(tickets, req, key) {
   if (!pageKeyConfigured()) {
     throw new ApiError(503, "admin_not_configured", "ADMIN_PAGE_KEY is not set on this deployment.");
@@ -113,7 +175,10 @@ async function signIn(tickets, req, key) {
   if (await lockedOut(tickets, req)) {
     throw new ApiError(429, "too_many_attempts", "Too many wrong passwords. Try again later.");
   }
-  if (!secretsMatch(String(key || "").trim(), pageKey())) {
+  const given = String(key || "").trim();
+  // ADMIN_TOKEN is a machine credential and is deliberately NOT a password:
+  // it must never be enough to sign a browser in.
+  if (!secretsMatch(given, pageKey())) {
     await recordFailure(tickets, req);
     throw new ApiError(401, "bad_password", "That password is wrong.");
   }
@@ -121,9 +186,16 @@ async function signIn(tickets, req, key) {
   return createSession();
 }
 
+function resetLocalFailures() {
+  localFailures.clear();
+}
+
 module.exports = {
   SESSION_TTL_MINUTES,
+  LOCK_WINDOW_MINUTES,
   LOCK_MAX_FAILURES,
+  resetLocalFailures,
+  locallyLockedOut,
   configured,
   pageKeyConfigured,
   serviceToken,

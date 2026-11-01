@@ -347,7 +347,10 @@ window.AppStore = (() => {
         // Last time the in-app reminder was shown (ISO date) so cadence is honoured.
         motivation_last_notice: "",
         // The card the user starred on the Bank cards page. One id, or empty.
-        favorite_card_id: ""
+        favorite_card_id: "",
+        // The 12-hour admin session from the Feedback page ({ token, expires_at }),
+        // or null. The page password is never stored: only this signed session.
+        feedback_admin_session: null
       },
       cms_items: getDefaultCmsItems(),
       currencies: JSON.parse(JSON.stringify(window.AppI18n.DEFAULT_CURRENCIES)),
@@ -420,7 +423,8 @@ window.AppStore = (() => {
                 onboarding_done: false,
                 motivation: { style: "", progress: "", cadence: "", accountability: "", completedAt: "" },
                 motivation_last_notice: "",
-                favorite_card_id: ""
+                favorite_card_id: "",
+                feedback_admin_session: null
               },
               parsed.settings || {}
             ),
