@@ -137,7 +137,21 @@ vars only reach a new deployment). `GET /api/health` should report
    ```
 
    It calls `setWebhook` with `secret_token`, so only Telegram can post to
-   `/api/telegram/webhook`. Then, in the admin chat:
+   `/api/telegram/webhook`, and registers the `/` command menu in both the
+   default and private-chat scopes (Persian in the private chat).
+
+   Two companions, neither of which needs `ADMIN_TOKEN`:
+
+   ```bash
+   npm run telegram:webhook -- --check      # read-only: what Telegram actually has
+   npm run telegram:webhook -- --commands   # re-register the "/" menu only
+   ```
+
+   `--check` prints the webhook URL, queued updates, the last delivery error and
+   the menu per scope, and exits non-zero when anything is wrong — so it is the
+   first thing to run when a command "does nothing".
+
+   Then, in the admin chat:
 
    | You send | What happens |
    | --- | --- |
@@ -157,11 +171,42 @@ vars only reach a new deployment). `GET /api/health` should report
    A command that hits a storage problem reports what to run in the chat instead
    of failing the webhook (Telegram would retry a 500 forever).
 
+### Turning replies on, end to end
+
+The short version, for a bot that already pings you:
+
+```bash
+cd ios-webapp
+# 1. the bot token and the webhook secret (openssl rand -hex 24), either exported
+#    here or in .env.local — both are also set in Vercel
+export TELEGRAM_BOT_TOKEN=...  TELEGRAM_WEBHOOK_SECRET=...
+
+# 2. point Telegram at the deployment and register the "/" menu in one go
+npm run telegram:webhook -- https://your-app.vercel.app
+
+# 3. prove it: URL, queued updates, last delivery error, menu per scope
+npm run telegram:webhook -- --check
+```
+
+Then, **only if the deployment was never migrated** (health says
+`"schema":"missing"`), apply the schema once — the inbox is the one feature that
+needs tables:
+
+```bash
+curl -H "Authorization: Bearer $ADMIN_TOKEN" https://your-app.vercel.app/api/admin/migrate
+curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" https://your-app.vercel.app/api/admin/migrate
+```
+
+`/api/health` should then read `"schema":"ready"` and
+`"admin":{"sign_in":"ok","inbox":"ok"}`. Send `/help` to the bot: if the reply
+arrives, replies are on. After changing the command list, `--commands` alone is
+enough — it re-registers the menu without touching the webhook.
+
 ### Managing tickets from the phone
 
-Open **More → Feedback**, then press **«ورود مدیر» / “Admin sign-in”** (the button
-under the privacy note; five taps on the page title opens the same window). It
-asks for `ADMIN_PAGE_KEY`. The password is exchanged once at
+Open **More → Feedback** and tap the page title **five times**. That opens the
+sign-in window; nothing on the page advertises it, so a normal user never finds
+it. It asks for `ADMIN_PAGE_KEY`. The password is exchanged once at
 `POST /api/admin/session` for a 12-hour HMAC session; only the session is kept,
 in the encrypted app state — so the panel is still open after a reload, and the
 password is never stored. From then on that device shows a **Manage** button,
