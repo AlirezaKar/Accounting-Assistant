@@ -49,6 +49,17 @@ async function main(){
  assert.equal(w.AppStore.listTransactions().length,1);
  // Transactions: summary strip + day-grouped list.
  d.querySelector('[data-tab="transactions"]').click();assert(d.getElementById('txSumIncome'));assert(d.getElementById('txSumExpense'));assert(d.querySelector('.day-label'));assert(d.querySelector('#txListContainer .tx-item'));
+ // A transaction row is three lines so the title is never squeezed: icon+title,
+ // amount+category, then the date and the edit/delete buttons on their own rail.
+ const txRow=d.querySelector('#txListContainer .tx-item');
+ assert(txRow.querySelector('.tx-head-row .tx-cat-icon'),'the category icon shares the first line with the title');
+ assert(txRow.querySelector('.tx-head-row .tx-title-btn .tx-title-text'),'the title has its own full-width line');
+ assert(txRow.querySelector('.tx-meta-row .tx-amount'),'the amount is on the second line');
+ assert(txRow.querySelector('.tx-meta-row .tx-sub'),'the category is on the amount line');
+ assert(txRow.querySelector('.tx-foot-row .tx-date'),'the date is on the footer line');
+ assert(txRow.querySelector('.tx-foot-row .tx-icon-actions [data-edit-id]'),'edit sits in the footer rail');
+ assert(txRow.querySelector('.tx-foot-row .tx-icon-actions [data-del-id]'),'delete sits in the footer rail');
+ assert(!txRow.querySelector('.tx-meta-row [data-edit-id]'),'no action button competes with the title');
  // Goals dock tab hosts the goal manager.
  d.querySelector('[data-tab="goals"]').click();assert(d.getElementById('btnCreateNewGoal'));
  // More hub links to the seven sub-pages; Terms explains storage/backups; customization lives under Settings.
@@ -273,7 +284,26 @@ async function main(){
  d.querySelector('[data-ui-palette="ocean"]').click();assert.equal(w.AppStore.getSettings().ui_palette,'ocean');assert.equal(cssVar('--accent'),'#8ec5ea');assert.equal(cssVar('--bg-app'),'#0d151d');
  const accentInput=d.getElementById('customAccentColor');accentInput.value='#123456';accentInput.dispatchEvent(new w.Event('input'));assert.equal(w.AppStore.getSettings().ui_accent_color,'#123456');assert.equal(cssVar('--accent'),'#123456');assert.equal(cssVar('--on-accent'),'#ffffff');assert.equal(cssVar('--hero-bg'),'#0c2238');
  d.getElementById('btnResetAccent').click();assert.equal(w.AppStore.getSettings().ui_accent_color,'');assert.equal(cssVar('--accent'),'#8ec5ea');
+ // Every background tile previews a page (page colour + card surface + accent)
+ // and prints its own colour code, so the near-white options are told apart.
+ const bgTiles=[...d.querySelectorAll('#iosContent [data-ui-background]')];
+ assert.equal(bgTiles.length,6);
+ const fixedTiles=bgTiles.filter(t=>!['auto','custom'].includes(t.dataset.uiBackground));
+ assert.equal(new Set(fixedTiles.map(t=>t.style.getPropertyValue('--swatch-bg'))).size,fixedTiles.length,'every fixed background previews its own page colour');
+ for(const tile of bgTiles.slice(0,5)){
+   assert(tile.querySelector('.theme-swatch-preview'),`${tile.dataset.uiBackground} has no page preview`);
+   assert(tile.querySelector('.theme-swatch-hex'),`${tile.dataset.uiBackground} prints no colour code`);
+   assert.notEqual(tile.style.getPropertyValue('--swatch-card'),tile.style.getPropertyValue('--swatch-bg'),'the card surface differs from the page');
+ }
+ const mistCodes=bgTiles.find(t=>t.dataset.uiBackground==='mist').querySelector('.theme-swatch-hex').textContent.trim();
+ const paperCodes=bgTiles.find(t=>t.dataset.uiBackground==='paper').querySelector('.theme-swatch-hex').textContent.trim();
+ assert.notEqual(mistCodes,paperCodes,'two tiles never advertise the same colour');
  d.querySelector('[data-ui-background="mist"]').click();assert.equal(w.AppStore.getSettings().ui_background,'mist');assert.equal(cssVar('--bg-app'),'#0e151b');
+ // Switching back to light repaints every tile from the same helper.
+ d.querySelector('[data-theme-mode="light"]').click();
+ const lightTiles=[...d.querySelectorAll('#iosContent [data-ui-background]')];
+ assert(lightTiles.filter(t=>t.dataset.uiBackground!=='custom').every(t=>t.querySelector('.theme-swatch-hex').textContent.trim().startsWith('#')),'each fixed tile shows a hex code in light mode too');
+ d.querySelector('[data-theme-mode="dark"]').click();
  const backgroundInput=d.getElementById('customBackgroundColor');backgroundInput.value='#20242a';backgroundInput.dispatchEvent(new w.Event('input'));assert.equal(w.AppStore.getSettings().ui_background,'custom');assert.equal(w.AppStore.getSettings().ui_background_color,'#20242a');assert.equal(cssVar('--bg-app'),'#20242a');assert.equal(d.documentElement.getAttribute('data-theme'),'dark');
  d.getElementById('btnResetAppearance').click();assert.equal(w.AppStore.getSettings().ui_palette,'classic');assert.equal(w.AppStore.getSettings().ui_background,'auto');assert.equal(cssVar('--accent'),'#7bc6a1');assert.equal(cssVar('--bg-app'),'#101715');
  // Custom palette: an extra swatch tile plus a full color-wheel studio with color-code support.

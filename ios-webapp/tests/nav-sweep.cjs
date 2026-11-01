@@ -41,7 +41,7 @@ async function main(){
    // Walking back must re-enable the forward arrow.
    const nextWeekBtn=d.querySelector('#iosContent [data-week-nav="1"]'); assert(nextWeekBtn && !nextWeekBtn.disabled, label+': cannot walk forward again after going back');
    const weekBack=d.querySelector('#iosContent [data-go-tab="dashboard"]'); assert(weekBack, label+': no back btn on week'); weekBack.click(); scan(label+':week-back');
-   for(const sub of ['cms','converter','cards','reports','backup','settings','guide','terms']){
+   for(const sub of ['cms','converter','cards','reports','backup','settings','guide','terms','feedback']){
      d.querySelector('[data-tab="more"]').click();
      const row=d.querySelector(`#iosContent [data-go-tab="${sub}"]`); assert(row, label+': missing more row '+sub);
      row.click(); scan(label+':'+sub);
