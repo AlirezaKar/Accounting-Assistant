@@ -39,7 +39,12 @@
   // Build identity of this bundle: bump the version with every shipped change.
   // Settings → About shows it, so "am I running the new version?" is one glance,
   // and the updater compares what is running with what the server now serves.
-  const APP_BUILD = Object.freeze({ version: "1.29", label: "v1.29", date: "2026-10-30" });
+  const APP_BUILD = Object.freeze({ version: "1.30", label: "v1.30", date: "2026-10-31" });
+
+  // The document title the shell ships with. A page that names itself in the
+  // heading (the converter names its pair) also retitles the browser tab, so
+  // this is what the tab goes back to on every other page.
+  const APP_DOC_TITLE = document.title;
 
   let currentTab = "dashboard";
   let expandedTxIds = new Set();
@@ -49,10 +54,17 @@
     account: "all",
     search: ""
   };
+  // The converter's pair, kept across visits: an amount and the two units it is
+  // read in. Toman ("IRT") is a unit like any other here, so the target can be
+  // Toman or another currency without a second code path.
   let converterState = {
-    fxAmount: 1,
-    fxCode: "USD"
+    amount: 1,
+    from: "USD",
+    to: "IRT"
   };
+  // The pure exchange maths (units, rate between two codes, swap) lives in
+  // js/currency-converter.js so it can be unit-tested without a DOM.
+  const AppCurrency = window.AppCurrency;
   let modalState = {
     editingId: null,
     tx_type: "expense",
@@ -419,11 +431,11 @@
     return '<svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3H9zm3 3a1.8 1.8 0 0 1 1 3.3V19h-2v-2.7A1.8 1.8 0 0 1 12 13z"/></svg>';
   }
 
-  function pageHeadHtml({ title, sub = "", backTo = null, actionHtml = "", lang }) {
+  function pageHeadHtml({ title, sub = "", backTo = null, actionHtml = "", lang, titleId = "" }) {
     return `
       <div class="page-head">
         <div class="page-title-wrap">
-          <h2 class="page-title">${title}</h2>
+          <h2 class="page-title"${titleId ? ` id="${titleId}"` : ""}>${title}</h2>
           ${sub ? `<div class="page-sub">${sub}</div>` : ""}
         </div>
         ${backTo ? `<button type="button" class="icon-btn" data-go-tab="${backTo}" aria-label="${tr("btn_back", lang)}">${lang === "fa" ? "›" : "‹"}</button>` : ""}
@@ -1236,6 +1248,7 @@
     if (!options.fromHistory && !options.keepHistory) replaceAppHistory(tabName);
     applyAppearance();
     renderCurrentTab();
+    if (tabName !== "converter") document.title = APP_DOC_TITLE;
     const container = document.getElementById("iosContent");
     if (container) container.scrollTop = 0;
   }
@@ -3016,38 +3029,275 @@
     bindTxItemButtons(container, lang);
   }
 
-  // --- 3. Toman <-> World Currencies & Gold Converter View (with Free Live API) ---
+  // --- 3. Currency ↔ Currency & Gold Converter (with Free Live API) ---
+  // Every amount goes through one unit graph (see js/currency-converter.js):
+  // the currency you have, the currency you want and Toman are all just units
+  // with a Toman rate, so "100 JPY → EUR" and "100 JPY → Toman" can never
+  // disagree. Toman is offered as a regular unit in both pickers and is the
+  // default target, which keeps the familiar "foreign → Toman" flow one tap away.
   function renderConverter(container) {
     const lang = getLang();
     const currencies = Store.getCurrencies();
     const settings = Store.getSettings();
-    container.innerHTML = `
-      ${pageHeadHtml({ title: tr("tab_converter", lang), sub: tr("more_converter_sub", lang), backTo: "more", lang })}
-      <section class="ios-card">
-      <div class="card-header"><h3 class="card-title">${tr("conv_title", lang)}</h3>
-        <button class="btn-secondary" style="width:auto" id="btnFetchLiveRates">${tr("conv_live_btn", lang)}</button></div>
-      <p id="liveRateStatus" class="words-preview">${tr("conv_last_update", lang)} ${escapeHtml(settings.last_rate_update || "—")}</p>
-      <div class="form-group"><label class="form-label" for="convFxSelect">${tr("conv_lbl_fx_select", lang)}</label>
-        <select class="ios-select" id="convFxSelect">${currencies.map(c => `<option value="${c.code}" ${converterState.fxCode === c.code ? "selected" : ""}>${c.flag} ${lang === "fa" ? c.name_fa : c.name_en} (${c.code})</option>`).join("")}</select></div>
-      <p id="convUnitRate" class="words-preview"></p>
-      <div class="form-group"><label class="form-label" for="convFxAmountInput">${tr("conv_lbl_fx_amount", lang)}</label>
-        <input type="text" inputmode="decimal" class="ios-input nazanin-num" id="convFxAmountInput" value="${converterState.fxAmount}" /></div>
-      <div id="convFxToTomanVal" class="nazanin-num" style="font-size:24px;font-weight:800;color:var(--income)"></div>
-      <div id="convFxToTomanWords" class="words-preview"></div>
-    </section>`;
-    function recalculate() {
-      const amount = Number(toEnglishDigits(document.getElementById("convFxAmountInput").value).replace(/,/g, ""));
-      converterState.fxAmount = Number.isFinite(amount) && amount >= 0 ? amount : 0;
-      converterState.fxCode = document.getElementById("convFxSelect").value;
-      const currency = currencies.find(c => c.code === converterState.fxCode);
-      const rate = settings.api_rates_verified ? Number(currency?.rate_toman) : 0;
-      const total = Math.round(converterState.fxAmount * rate);
-      document.getElementById("convUnitRate").textContent = rate > 0 ? `1 ${converterState.fxCode} = ${formatToman(rate, lang)}` : "—";
-      document.getElementById("convFxToTomanVal").textContent = rate > 0 && Number.isFinite(total) ? formatToman(total, lang) : "—";
-      document.getElementById("convFxToTomanWords").textContent = rate > 0 && Number.isFinite(total) ? tomanToWords(total, lang) : "";
+    const units = AppCurrency.buildUnits(currencies);
+    const masked = getMasked();
+    const firstPriced = units.find(u => u.hasRate) || units[0];
+
+    // A selection can vanish when a backup/import replaces the rate table, so
+    // both codes are checked against the units that exist right now.
+    if (!AppCurrency.findUnit(units, converterState.from)) converterState.from = firstPriced.code;
+    if (!AppCurrency.findUnit(units, converterState.to) || converterState.to === converterState.from) {
+      converterState.to = converterState.from === "IRT" ? firstPriced.code : "IRT";
     }
-    document.getElementById("convFxAmountInput").addEventListener("input", recalculate);
-    document.getElementById("convFxSelect").addEventListener("change", recalculate);
+    const amountValue = Number(converterState.amount);
+    converterState.amount = Number.isFinite(amountValue) && amountValue > 0 ? amountValue : 0;
+
+    const unitName = (unit) => (lang === "fa" ? unit.name_fa : unit.name_en);
+    // The closed picker shows the selected option's own text, so its label stays
+    // short (flag + code) and the full localised name is printed under the
+    // number. Long names like "ین ژاپن (هر ۱ ین)" would otherwise be clipped.
+    const optionHtml = (selected) => units.map(u => {
+      const label = u.flag ? `${u.flag} ${u.code}` : u.code;
+      // A unit with no saved rate is still listed, but marked.
+      const note = u.hasRate ? "" : ` — ${tr("conv_no_rate", lang).replace("{code}", u.code)}`;
+      return `<option value="${u.code}" ${u.code === selected ? "selected" : ""}>${escapeHtml(label + note)}</option>`;
+    }).join("");
+
+    container.innerHTML = `
+      ${pageHeadHtml({ title: tr("tab_converter", lang), sub: tr("more_converter_sub", lang), backTo: "more", lang, titleId: "convPageTitle" })}
+      <section class="ios-card conv-card">
+        <div class="card-header conv-card-head">
+          <h3 class="card-title">${tr("conv_pair_title", lang)}</h3>
+          <button class="btn-secondary btn-compact conv-refresh" id="btnFetchLiveRates">${tr("conv_live_btn", lang)}</button>
+        </div>
+        <p class="conv-updated" id="liveRateStatus">${tr("conv_last_update", lang)} ${escapeHtml(settings.last_rate_update || "—")}</p>
+
+        <div class="conv-pair">
+          <div class="conv-leg conv-leg-from">
+            <div class="conv-leg-head">
+              <label class="form-label" for="convFromAmount">${tr("conv_you_have", lang)}</label>
+              <select class="ios-select conv-currency" id="convFromCurrency" aria-label="${tr("conv_from_lbl", lang)}">${optionHtml(converterState.from)}</select>
+            </div>
+            <input type="text" inputmode="decimal" class="ios-input conv-amount nazanin-num" id="convFromAmount"
+                   value="${converterState.amount ? formatNumber(converterState.amount, "en", 8) : ""}"
+                   placeholder="0" autocomplete="off" enterkeyhint="done" aria-label="${tr("conv_you_have", lang)}" />
+            <p class="conv-leg-name" id="convFromName"></p>
+          </div>
+
+          <div class="conv-swap-row">
+            <button type="button" class="conv-swap-btn" id="btnSwapCurrencies" aria-label="${tr("conv_swap", lang)}" title="${tr("conv_swap", lang)}">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4"/><path d="M3 8h13a4 4 0 0 1 0 8h-1"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8a4 4 0 0 1 0-8h1"/></svg>
+              <span>${tr("conv_swap", lang)}</span>
+            </button>
+          </div>
+
+          <div class="conv-leg conv-leg-to">
+            <div class="conv-leg-head">
+              <label class="form-label" for="convToResult">${tr("conv_you_get", lang)}</label>
+              <select class="ios-select conv-currency" id="convToCurrency" aria-label="${tr("conv_to_lbl", lang)}">${optionHtml(converterState.to)}</select>
+            </div>
+            <output class="conv-amount conv-result nazanin-num is-empty" id="convToResult" aria-live="polite" for="convFromAmount">—</output>
+            <p class="conv-leg-name" id="convToName"></p>
+          </div>
+        </div>
+
+        <p class="conv-rate-line" id="convRateLine" hidden></p>
+        <p class="conv-words" id="convResultWords" hidden></p>
+        <p class="conv-no-rate" id="convNoRate" role="status" hidden></p>
+      </section>
+
+      <section class="ios-card conv-others-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("conv_other_title", lang)}</h3>
+        </div>
+        <div class="conv-others" id="convOthers"></div>
+        <p class="conv-hint">${tr("conv_rate_hint", lang)}</p>
+      </section>`;
+
+    const input = document.getElementById("convFromAmount");
+    const fromSelect = document.getElementById("convFromCurrency");
+    const toSelect = document.getElementById("convToCurrency");
+    const resultEl = document.getElementById("convToResult");
+    const rateLine = document.getElementById("convRateLine");
+    const wordsEl = document.getElementById("convResultWords");
+    const noRate = document.getElementById("convNoRate");
+    const othersEl = document.getElementById("convOthers");
+
+    const unitLabel = (code) => {
+      const unit = AppCurrency.findUnit(units, code);
+      if (!unit) return code;
+      return `${unit.flag ? `${unit.flag} ` : ""}${unitName(unit)}`;
+    };
+
+    // Amounts read at the precision people quote them in: whole Toman, two
+    // decimals for normal money, more only when the number is tiny.
+    const showAmount = (value, code) => {
+      if (masked) return "••••••";
+      const num = Number(value);
+      if (!(num > 0)) return formatNumber(0, lang);
+      const decimals = code === "IRT" ? 0 : AppCurrency.decimalsFor(num);
+      return formatNumber(num, lang, decimals);
+    };
+
+    // A twelve-digit Toman total does not fit at 30px; step the type down rather
+    // than letting the number run under the clear (×) button or overflow.
+    const fitAmount = (el) => {
+      if (!el) return;
+      const length = String(el.textContent || el.value || "").replace(/[^0-9]/g, "").length;
+      el.classList.toggle("is-long", length > 12 && length <= 15);
+      el.classList.toggle("is-longer", length > 15);
+    };
+
+    function recalculate() {
+      const amount = AppCurrency.parseAmount(input.value);
+      converterState.amount = amount;
+      const converted = AppCurrency.convertAmount(units, {
+        from: converterState.from,
+        to: converterState.to,
+        amount
+      });
+      const fromUnit = AppCurrency.findUnit(units, converterState.from);
+      const toUnit = AppCurrency.findUnit(units, converterState.to);
+      const fromName = document.getElementById("convFromName");
+      const toName = document.getElementById("convToName");
+      if (fromName) fromName.textContent = fromUnit ? unitName(fromUnit) : "";
+      if (toName) toName.textContent = toUnit ? unitName(toUnit) : "";
+      // The page heading names the pair on show — "Convert Japanese Yen to
+      // Toman" — so the page says what it is about without reading the card,
+      // and a swapped pair or a new target renames the page as it happens.
+      const titleEl = document.getElementById("convPageTitle");
+      if (titleEl) {
+        const shortName = (unit) => (unit ? unitName(unit).replace(/\s*\([^)]*\)\s*$/, "") : "");
+        const pairTitle = tr("conv_page_title", lang)
+          .replace("{from}", escapeHtml(shortName(fromUnit)))
+          .replace("{to}", escapeHtml(shortName(toUnit)));
+        titleEl.innerHTML = pairTitle;
+        document.title = `${titleEl.textContent} · ${tr("app_title", lang)}`;
+      }
+      const missing = [fromUnit, toUnit].filter(unit => !unit || !unit.hasRate).map(unit => unit ? unit.code : "");
+      const ready = missing.length === 0;
+      const hasAmount = amount > 0;
+
+      // The picker on the same line already names the currency, so the answer
+      // is just the number — no "100 JPY JPY" when the unit is obvious.
+      resultEl.textContent = ready && hasAmount ? showAmount(converted.total, converterState.to) : "—";
+      resultEl.classList.toggle("is-empty", !(ready && hasAmount));
+      resultEl.dataset.value = ready && hasAmount ? String(converted.total) : "";
+
+      if (ready) {
+        // "1 JPY = 0.005805 EUR" — the live title, in whichever direction the
+        // pair points, so it always says what one unit of the left side buys.
+        const rate = formatNumber(converted.rate, lang, AppCurrency.decimalsFor(converted.rate));
+        rateLine.innerHTML = escapeHtml(tr("conv_rate_line", lang))
+          .replace("{from}", escapeHtml(converterState.from))
+          .replace("{rate}", escapeHtml(rate))
+          .replace("{to}", escapeHtml(converterState.to));
+        rateLine.title = `${unitLabel(converterState.from)} → ${unitLabel(converterState.to)}`;
+        rateLine.hidden = false;
+      } else {
+        rateLine.hidden = true;
+      }
+
+      // The words preview only makes sense for a Toman amount; reading a foreign
+      // currency out in Toman words would be a confident wrong number.
+      const toToman = converterState.to === "IRT";
+      wordsEl.textContent = toToman && ready && hasAmount && !masked ? tomanToWords(Math.round(converted.total), lang) : "";
+      wordsEl.hidden = !wordsEl.textContent;
+
+      noRate.hidden = ready;
+      if (!ready) noRate.textContent = tr("conv_no_rate", lang).replace("{code}", missing[0]);
+      fitAmount(input);
+      fitAmount(resultEl);
+
+      // "And the same amount in…": one tappable row per unit, so the answer for
+      // the Toman and USD equivalents is visible without touching a picker.
+      // Toman and the dollar come first: "what is this in Toman, and in
+      // dollars?" is the question the pair leaves open most of the time.
+      const head = ["IRT", "USD"];
+      const rows = converted.all
+        .filter(row => row.code !== converterState.to)
+        .sort((a, b) => {
+          const ai = head.indexOf(a.code);
+          const bi = head.indexOf(b.code);
+          return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
+        });
+      othersEl.innerHTML = rows
+        .map(row => {
+          const unit = AppCurrency.findUnit(units, row.code);
+          const name = unit ? unitName(unit) : row.code;
+          const valueHtml = row.rate > 0 && hasAmount
+            ? `${showAmount(row.value, row.code)} <small>${row.code}</small>`
+            : "—";
+          const readable = `${name}: ${row.rate > 0 && hasAmount ? `${showAmount(row.value, row.code)} ${row.code}` : "—"}`;
+          return `<div class="conv-other-row" data-conv-set="${row.code}" role="button" tabindex="0" aria-label="${escapeHtml(readable)}">
+            <span class="conv-other-name"><span class="conv-other-flag" aria-hidden="true">${unit && unit.flag ? unit.flag : ""}</span>${escapeHtml(name)}</span>
+            <span class="conv-other-value nazanin-num">${valueHtml}</span>
+          </div>`;
+        })
+        .join("") + (AppCurrency.findUnit(units, "GOLD18") ? `<p class="conv-hint">${tr("conv_gold_warn", lang)}</p>` : "");
+    }
+
+    let typing = null;
+    input.addEventListener("input", () => {
+      formatAmountTyping(input);
+      // Reformatting on every keystroke is already cheap; the tiny delay just
+      // keeps a long paste or an autocorrect burst from re-rendering per letter.
+      clearTimeout(typing);
+      typing = setTimeout(recalculate, 60);
+    });
+    input.addEventListener("change", recalculate);
+    input.addEventListener("blur", recalculate);
+
+    // Choosing the currency that is already on the other side swaps the pair
+    // instead of leaving the same unit on both lines.
+    fromSelect.addEventListener("change", () => {
+      if (fromSelect.value === converterState.to) return swap();
+      converterState.from = fromSelect.value;
+      recalculate();
+    });
+    toSelect.addEventListener("change", () => {
+      if (toSelect.value === converterState.from) return swap();
+      converterState.to = toSelect.value;
+      recalculate();
+    });
+
+    function swap() {
+      const swapped = AppCurrency.swapPair(
+        { from: converterState.from, to: converterState.to, amount: AppCurrency.parseAmount(input.value) },
+        units
+      );
+      converterState.from = swapped.from;
+      converterState.to = swapped.to;
+      converterState.amount = swapped.amount;
+      fromSelect.value = swapped.from;
+      toSelect.value = swapped.to;
+      input.value = swapped.amount ? formatNumber(swapped.amount, "en", 8) : "";
+      recalculate();
+      try { input.focus({ preventScroll: true }); } catch (_) {}
+    }
+    document.getElementById("btnSwapCurrencies").addEventListener("click", swap);
+
+    // Tapping a row in "the same amount elsewhere" makes that currency the
+    // target on top, so the pair follows what the user is curious about.
+    const pickRow = (event) => {
+      const row = event.target && event.target.closest ? event.target.closest("[data-conv-set]") : null;
+      if (!row) return;
+      const code = row.getAttribute("data-conv-set");
+      if (!code || code === converterState.from) return;
+      converterState.to = code;
+      toSelect.value = code;
+      recalculate();
+      const card = container.querySelector(".conv-card");
+      if (card && typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "start", behavior: "smooth" });
+    };
+    othersEl.addEventListener("click", pickRow);
+    othersEl.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        pickRow(event);
+      }
+    });
+
     document.getElementById("btnFetchLiveRates").addEventListener("click", async () => {
       setButtonLoading(document.getElementById("btnFetchLiveRates"), true);
       document.getElementById("liveRateStatus").textContent = tr("conv_live_fetching", lang);
@@ -3056,6 +3306,7 @@
         showToast(tr(result.ok ? "conv_live_success" : "conv_live_err", lang));
       } finally { if (currentTab === "converter") renderConverter(container); }
     });
+
     bindGoTabs(container);
     recalculate();
   }
@@ -3914,7 +4165,7 @@
           </span>
           <button type="button" class="btn-ghost btn-compact" id="btnCheckUpdate">${tr("update_check_btn", lang)}</button>
         </div>
-        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.29</strong><ul><li>${lang === "fa" ? "در صفحه بازخورد، رمز مدیر از کد ماشین جدا شد: رمزی که در برنامه وارد می‌کنی فقط یک نشست ۱۲ ساعته می‌سازد و کد ماشین دیگر در هیچ مرورگری وارد نمی‌شود. هر دستگاه هم هویت خودش را دارد؛ مثل یک حساب، سرور می‌داند پیام از کدام دستگاه است و همان دستگاه می‌تواند همه پیام‌هایش را ببیند — بدون ثبت‌نام. به پیام‌های بازخورد می‌توانی مستقیم در تلگرام جواب بدهی: روی همان پیام اعلان Reply کن یا بنویس «/reply FB-XXXXXX متن» و «/pending» فهرست منتظرها را می‌آورد. دیگر تیک «فرستادن نسخه و زبان» نیست؛ نسخه و زبان همیشه با پیام می‌روند. داده‌های موجود روی دستگاه دست‌نخورده می‌مانند." : "The admin password is now separate from the machine code: what you type in the app only buys a 12-hour session, and the machine code never enters a browser. Each device also carries its own identity, so - like an account, but without signing up - the server knows which device sent a message and that device can read all of its own messages. You can answer tickets straight from Telegram: reply to the notification, or send “/reply FB-XXXXXX your answer”; “/pending” lists what is waiting. The “send version and language” switch is gone - they always travel with the message. Existing data on the device is untouched."}</li></ul></div><div class="patch-version"><strong>v1.28</strong><ul><li>${lang === "fa" ? "در صفحه بازخورد، اگر کد مدیر را روی دستگاهت وارد کرده باشی یک دکمه «مدیریت» می‌بینی: همه پیام‌های رسیده، فیلتر در انتظار/پاسخ داده و پاسخ دادن همان‌جا، بدون باز کردن سایت جدا." : "The Feedback page now grows a Manage button on a device that holds the admin token: every ticket, pending/answered filters and replying right there, no separate site."}</li><li>${lang === "fa" ? "کسی که کد مدیر را ندارد نه دکمه‌ای می‌بیند و نه درخواستی می‌فرستد؛ خودِ کد از پنج ضربه پشت‌سرهم روی عنوان صفحه باز می‌شود و فقط در حافظه رمزنگاری‌شده همین دستگاه می‌ماند." : "Anyone without the token sees no button and triggers no request: the sign-in opens from five taps on the page title, and the token is kept only in this device\u2019s encrypted store."}</li></ul></div><div class="patch-version"><strong>v1.27</strong><ul><li>${lang === "fa" ? "صفحه «بازخورد» به انتهای «بیشتر» اضافه شد: ایده، انتقاد یا مشکل را می‌نویسی و می‌فرستی؛ پاسخ من زیر همان پیام، در همان صفحه می‌آید و برچسب «پاسخ داده شد» می‌خورد." : "A Feedback page now sits at the end of More: write an idea, a critic or a problem and send it; my reply appears under that same message on that page, marked as answered."}</li><li>${lang === "fa" ? "داده‌های مالی همچنان روی دستگاه می‌مانند: فقط همان متنی که می‌نویسی فرستاده می‌شود (به‌همراه نسخه و زبان برنامه، اگر تیکش را برداری نه) و هر پیام فقط از همین دستگاه خوانده می‌شود." : "Your ledger still never leaves the device: only the text you type is sent (plus the app version and language unless you untick that), and each message can only be read from the device that sent it."}</li><li>${lang === "fa" ? "هر پیام شماره خودش را دارد (مثل FB-7K3QX9) و با «حذف» از سرور هم پاک می‌شود." : "Every message gets its own number (like FB-7K3QX9) and Delete removes it from the server as well."}</li></ul></div><div class="patch-version"><strong>v1.26</strong><ul><li>${lang === "fa" ? "هر کادر متنی یک دکمه کوچک × دارد که همان کادر را پاک می‌کند؛ جای دکمه با راست‌به‌چپ یا چپ‌به‌راست بودن هر کادر تعیین می‌شود (در فارسی سمت چپ، در انگلیسی سمت راست) و برای مقادیری که همیشه انگلیسی‌اند مثل شماره کارت، شبا و کد رنگ هم سمت راست می‌نشیند." : "Every text box has a small × button that empties just that box. It follows each box\u2019s own direction (left in Persian, right in English) and sits on the right for values that are always LTR, such as the card number, Sheba and colour codes."}</li><li>${lang === "fa" ? "فرم اهداف و فرم افزودن مبلغ به هدف حالا همان میان‌بُرهای فرم تراکنش را دارند: + هزار، + میلیون، +100k، +500k، +1M و ضریب‌های × ۱٬۰۰۰ و × ۱٬۰۰۰٬۰۰۰؛ همه فرم‌ها از یک قطعه مشترک ساخته می‌شوند تا دیگر از هم عقب نمانند." : "The goal form and the add-to-goal form now use the transaction form\u2019s shortcuts: +1,000, +1M, +100k, +500k, +1M and the × 1,000 / × 1,000,000 multipliers. All three forms share one component, so they cannot drift apart again."}</li><li>${lang === "fa" ? "برنامه خودش را بروز می‌کند: با بازگشت به برنامه و هرچند دقیقه یک‌بار نسخه تازه بررسی می‌شود و بعد از گرفتن آن، برنامه یک‌بار خودش را دوباره باز می‌کند؛ از تنظیمات ← درباره برنامه هم دکمه «بررسی بروزرسانی» و نسخه در حال اجرا را می‌بینی." : "The app updates itself: it checks for a new build when you come back to it and every few minutes, and reopens once with the new version. Settings → About shows the running version and a \u201cCheck for updates\u201d button."}</li></ul></div><div class="patch-version"><strong>v1.25</strong><ul><li>${lang === "fa" ? "برچسبی که در فرم تراکنش تایپ می‌کنی همان لحظه به‌صورت چیپ نشان داده و هایلایت می‌شود (با خط‌چین، چون هنوز ذخیره نشده)؛ با ثبت تراکنش به فهرست برچسب‌ها می‌رود." : "A label typed in the transaction form now appears as a highlighted chip right away (dashed, because it is not saved yet), and joins the saved labels when the transaction is created."}</li><li>${lang === "fa" ? "پیام «پیش‌نویس بازیابی شد» فقط یک‌بار هنگام باز شدن فرم با پیش‌نویس می‌آید؛ با اولین لمس هر فیلد یا تغییر نوع تراکنش محو می‌شود و تا باز شدن بعدی برنمی‌گردد." : "The \u201cdraft restored\u201d notice appears once when the sheet opens with a draft, fades as soon as you touch a field or switch the transaction type, and stays away until the next open."}</li><li>${lang === "fa" ? "صفحه پشتیبان‌گیری دو تب شد: «انتقال داده» (خروجی و ورودی JSON/CSV) و «نگهداری» (بروزرسانی داده‌ها، بازنشانی و پاک‌سازی) تا اسکرول بلندش کوتاه شود." : "The Backup page now has two tabs \u2014 Transfer (JSON/CSV export and import) and Maintenance (refresh, reset, erase) \u2014 so its long scroll is gone."}</li></ul></div><div class="patch-version"><strong>v1.24</strong><ul><li>${lang === "fa" ? "فیلدها دیگر خودشان صفحه را جابه‌جا نمی‌کنند؛ با زدن روی هر کادر فقط همان کادر فعال می‌شود و دکمه‌های ثبت و انصراف همان‌جای همیشگی پایین می‌مانند." : "Focusing a field no longer moves the page: the field just takes the focus, and Save/Cancel stay pinned at the bottom."}</li><li>${lang === "fa" ? "زیر فیلد برچسب یک راهنمای کوتاه آمد: «برچسب‌ها را با ویرگول جدا کن»." : "A short line under the labels field: \u201cSeparate labels with commas\u201d."}</li><li>${lang === "fa" ? "متن‌های راهنمای برنامه کوتاه شدند؛ همه در یک جمله." : "In-app hints and descriptions are now one short sentence each."}</li><li>${lang === "fa" ? "در مرور هفته، عددهای نمودار دایره‌ای از داخل دایره بیرون آمدند و زیرش نشستند." : "In the weekly review the ring chart's numbers moved out of the circle and sit below it."}</li><li>${lang === "fa" ? "دو نمودار تازه به مرور هفته اضافه شد: میله‌ای روزانه (بالای خط مثبت، پایین منفی) و میله‌ای دسته‌های هزینه." : "The weekly review gained two charts: a daily bar chart (up above the line, down below) and category bars."}</li></ul></div><div class="patch-version"><strong>v1.23</strong><ul><li>${lang === "fa" ? "عنوان و مبلغ تراکنش دوباره اجباری شدند: اگر یکی‌شان خالی باشد تراکنش ثبت نمی‌شود، همان فیلد قرمز می‌شود و نشانگر داخلش می‌رود. مبلغ هم بالاتر از عنوان و بالای برچسب‌ها نشسته است." : "Title and amount are required again: with either one empty the transaction is not saved, the field is marked and the cursor lands in it. The amount field now also sits above the title, above the labels field."}</li><li>${lang === "fa" ? "برچسب تازه فقط وقتی ساخته می‌شود که تراکنشش ثبت شود؛ تایپ کردن در فیلد برچسب (یا بستن فرم) دیگر خودبه‌خود برچسب جدید نمی‌سازد." : "A new label is only created once its transaction is saved: typing in the label field (or closing the sheet) no longer registers labels on its own."}</li><li>${lang === "fa" ? "فهرست تراکنش‌ها دقیق‌تر مرتب می‌شود: روز هر تراکنش از تاریخ خودش خوانده می‌شود (با پشتیبان تاریخ شمسی برای رکوردهای قدیمی) و تاریخ‌هایی که روز‌اول یا با نقطه نوشته می‌شوند دیگر به‌جای امروز خوانده نمی‌شوند." : "The transaction list is ordered more reliably: each row's day comes from its own date (with a Jalali fallback for older records), and day-first or dotted dates are now read instead of silently becoming today."}</li><li>${lang === "fa" ? "وقتی داخل یک فیلد تایپ می‌کنی، صفحه خودش را جابه‌جا می‌کند تا فیلد وسط بخش دیده‌شده بالای کیبورد بیفتد و همان لحظه چیزی را که می‌نویسی ببینی." : "While you type, the page scrolls so the focused field sits in the middle of the area left above the keyboard, so what you type stays visible."}</li><li>${lang === "fa" ? "رمز عبور برنامه حداکثر ۶ رقم است: هم در فیلد و هم در ذخیره‌سازی محدود شده و پیام خطا هم ۴ تا ۶ رقم را می‌گوید." : "The app passcode is at most six digits now, enforced in the field and on save, and the error message asks for 4 to 6 digits."}</li></ul></div><div class="patch-version"><strong>v1.22</strong><ul><li>${lang === "fa" ? "دکمه دوم پنجره پیامک («ثبت و ویرایش جزئیات») تراکنش را فقط با همان چیزهایی که پیامک دارد می‌سازد و بلافاصله فرم ویرایش همان تراکنش را باز می‌کند؛ نشانگر داخل فیلد عنوان است تا بقیه را خودت پر کنی. با دکمه اول («تحلیل و ثبت تراکنش») مثل قبل همه‌چیز با مقدارهای پیش‌فرض ثبت می‌شود." : "The SMS sheet's second button (\u201cSave & edit details\u201d) creates the transaction with only what the message carries, then opens that transaction's edit form straight away with the cursor in the title field so the rest can be typed in. The first button (\u201cParse and save transaction\u201d) still saves with the usual defaults."}</li></ul></div><div class="patch-version"><strong>v1.21</strong><ul><li>${lang === "fa" ? "نام صفحه‌ها روشن‌تر شد: صفحه پشتیبان‌گیری حالا «پشتیبان‌گیری» نام دارد و «مدیریت داده» عنوان صفحه دسته‌بندی‌ها، برچسب‌ها و حساب‌ها شد." : "Clearer page names: the backup page is now called \u201cBackup\u201d, and \u201cData Management\u201d became the title of the categories, labels and accounts page."}</li><li>${lang === "fa" ? "در صفحه پشتیبان‌گیری، خروجی و ورودی فایل (JSON و CSV) داخل یک کارت جداگانه قرار گرفت؛ بروزرسانی داده‌ها و پاک‌سازی هم کارت‌های خودشان را دارند." : "On the backup page, file export and import (JSON and CSV) now sit in their own card, while \u201crefresh data\u201d and the reset actions keep cards of their own."}</li><li>${lang === "fa" ? "برچسب‌هایی که در فرم تراکنش انتخاب می‌شوند هایلایت می‌مانند؛ با زدن دوباره همان برچسب از تراکنش حذف می‌شود." : "Labels selected in the transaction form stay highlighted, and tapping a highlighted label again takes it off the transaction."}</li><li>${lang === "fa" ? "پیام «پیش‌نویس قبلی بازیابی شد» دیگر وسط پر کردن فرم ظاهر نمی‌شود؛ پیش‌نویس فقط وقتی ذخیره می‌شود که فرم را ببندی و پیام هم فقط هنگام باز شدن دوباره فرم نمایش داده می‌شود." : "The \u201cprevious draft restored\u201d notice no longer pops up while you are filling the form: the draft is stored when you close the sheet, and the notice appears only when you open it again."}</li></ul></div><div class="patch-version"><strong>v1.20</strong><ul><li>${lang === "fa" ? "از صفحه اصلی، دکمه «مرور هفته» یک صفحه کامل باز می‌کند: همه تراکنش‌های همان هفته گروه‌بندی‌شده، پولی که به اهداف رفته، نمودار درآمد و هزینه روزبه‌روز، حلقه دسته‌بندی هزینه‌ها و منبع درآمد. با «هفته قبل» می‌توانی هفته‌های گذشته را هم مرور کنی." : "A \u201cWeekly review\u201d button on Home opens a full page: every transaction of that week grouped by day, the money moved into goals, a day-by-day income vs. expense chart, and rings for spending categories and income sources. \u201cPrevious week\u201d walks back through older weeks."}</li><li>${lang === "fa" ? "انتهای صفحه یک مرور قدم‌به‌قدم (با همان ظاهر راهنمای اولیه) دارد و بعدش پیشنهادهایی برای هفته بعد؛ این پیشنهادها فقط از روی همین اعداد ساخته می‌شوند (بدون هوش مصنوعی): سقف هزینه، محدود کردن بزرگ‌ترین دسته، واریز به اهداف و صرفه‌جویی روی تراکنش‌های خرد." : "The page ends with a step-by-step review in the same style as the first-run walkthrough, then a plan for next week. The plan is pure arithmetic, no AI: a spending cap, a cap on your biggest category, a goal deposit and savings on micro transactions."}</li><li>${lang === "fa" ? "بخش «نگاهی به هفته قبل» دو هفته را مقایسه می‌کند و با یک برچسب ارزیابی (خوب / قابل قبول / نیازمند توجه) می‌گوید خرجت بهتر شده یا نه." : "A \u201cA look at last week\u201d card compares the two weeks and gives a verdict badge (good / fair / needs attention) on whether your spending improved."}</li></ul></div><div class="patch-version"><strong>v1.19</strong><ul><li>${lang === "fa" ? "در فرم تراکنش، اگر عنوان خالی بماند «بی نام» و اگر مبلغ خالی بماند «۰» ثبت می‌شود؛ دیگر پیام خطا جلوی ذخیره را نمی‌گیرد." : "Leaving the title blank now saves the transaction as \u201cUntitled\u201d, and leaving the amount blank saves 0 \u2014 the form no longer blocks the save with an error."}</li><li>${lang === "fa" ? "تشخیص تکراری: اگر تراکنشی با همان عنوان و همان مبلغ قبلاً ثبت شده باشد، پیش از ذخیره یک هشدار نشان داده می‌شود و فقط با تأیید «باز هم ثبت کن» تراکنش دوم ساخته می‌شود. عنوان‌ها با اغماض (فاصله، ا/آ، ی/ي، ک/ك و رقم فارسی) مقایسه می‌شوند." : "Duplicate detection: if a transaction with the same title and the same amount already exists, a warning appears before saving and the second one is only created after \u201cSave anyway\u201d. Titles are compared leniently (spacing, ا/آ, ی/ي, ک/ك and Persian digits)."}</li></ul></div><div class="patch-version"><strong>v1.18</strong><ul><li>${lang === "fa" ? "در پنجره ثبت از پیامک یک دکمه دوم اضافه شد: «ثبت و ویرایش جزئیات». با آن فقط همان چیزی که پیامک دارد (نوع، مبلغ، حساب و تاریخ) ثبت می‌شود و فرم ویرایش همان تراکنش باز می‌شود تا عنوان و بقیه را خودت پر کنی." : "The SMS sheet has a second button, \u201cSave & edit details\u201d: it stores only what the message actually contains (type, amount, account, date) and opens that transaction\u2019s edit form so you can fill in the title and the rest."}</li><li>${lang === "fa" ? "در این مسیر هیچ فیلدی خودکار پر نمی‌شود: عنوان، دسته‌بندی، اولویت، طرف حساب، برچسب‌ها و یادداشت خالی می‌مانند و در فهرست دسته‌بندی/اولویت گزینه «— بدون دسته‌بندی —» و «— تعیین‌نشده —» انتخاب‌شده است؛ اگر همان‌طور ذخیره کنی، خالی می‌مانند." : "Nothing is auto-filled on that path: title, category, priority, merchant, tags and notes stay blank, and the dropdowns start on \u201c\u2014 No category \u2014\u201d / \u201c\u2014 Not set \u2014\u201d; saving them untouched keeps them empty."}</li><li>${lang === "fa" ? "تراکنش‌های بدون دسته‌بندی یا اولویت در گزارش‌ها و نمودار زیر «بدون دسته‌بندی» و «تعیین‌نشده» شمرده می‌شوند، نه زیر یک دسته‌بندی حدسی." : "Transactions without a category or priority are grouped under \u201cUncategorized\u201d and \u201cNot set\u201d in reports and the chart instead of being counted under a guessed category."}</li></ul></div><div class="patch-version"><strong>v1.17</strong><ul><li>${lang === "fa" ? "ثبت از پیامک حالا چند قالب بانکی را می‌شناسد: «بلو» (نام حساب در جمله و تاریخ کامل شمسی)، پیامک‌های فقط-شماره-حساب (حساب/برداشت/مانده) و «بانک ملی ایران» (مبلغ با علامت منفی و تاریخ ماه‌روز با ساعت). الگوی قبلی هم به‌عنوان قالب عمومی می‌ماند." : "SMS import now understands several bank shapes: Bloom (holder name in the sentence, full Jalali date), account-number-only messages (account / withdrawal / balance) and Bank Melli (amount with a trailing minus, month+day date with the time). The old five-line shape stays as the generic template."}</li><li>${lang === "fa" ? "پنجره ثبت از پیامک بخش «قالب‌های پشتیبانی‌شده» را نشان می‌دهد و پیش‌نمایش قبل از ثبت، بانک، نام حساب، شماره حساب، مانده و تاریخ/ساعت را می‌نویسد تا مطمئن شوی قالب درست تشخیص داده شده." : "The import sheet lists the supported formats and its preview shows the bank, account name, account number, balance and date/time before saving, so you can see the right template was picked."}</li><li>${lang === "fa" ? "حساب تراکنش از روی شماره حساب، نام صاحب حساب یا نام بانک پیدا یا ساخته می‌شود و اطلاعاتی که کارت از قبل دارد (شماره کارت، شبا، موجودی) دست‌نخورده می‌ماند؛ در قالب‌هایی که نام بانک ندارند، نام بانک خالی می‌ماند." : "The account is matched by account number, holder name or bank name (or created), and details the card already has are kept; formats without a bank name leave the bank blank."}</li></ul></div><div class="patch-version"><strong>v1.16</strong><ul><li>${lang === "fa" ? "کارت نمودار دایره‌ای صفحه اصلی حالا باز می‌شود: با زدن آن صفحه «جزئیات دسته‌بندی‌ها» باز می‌شود که نمودار بزرگ، سهم هر دسته، مبلغ، تعداد تراکنش و میانگین همان دسته را نشان می‌دهد." : "The home donut chart now opens a Category breakdown page: a larger ring plus each category\u2019s share, amount, transaction count and average."}</li><li>${lang === "fa" ? "در آن صفحه بین «هزینه‌ها» و «درآمدها» جابه‌جا می‌شوی، جزئیات کلی (بازه تاریخ، میانگین ماهانه، فعال‌ترین حساب، بیشترین طرف حساب، بزرگ‌ترین تراکنش، پرتراکنش‌ترین دسته و تفکیک ضروری/غیرضروری) را می‌بینی و با دکمه هر دسته، فهرست تراکنش‌های همان دسته را باز می‌کنی." : "Switch between expenses and income there, see the general numbers (date range, monthly average, most active account, top merchant, largest transaction, busiest category, essential vs optional split), and jump from any category row to its filtered transaction list."}</li></ul></div><div class="patch-version"><strong>v1.15</strong><ul><li>${lang === "fa" ? "پیش‌فرض‌های تراکنش خرد حالا در صفحه «مدیریت داده‌ها» هم هستند: تب «پیش‌فرض‌های خرد» فهرست آن‌ها را نشان می‌دهد و با یک دکمه می‌سازی یا ویرایششان می‌کنی؛ فقط نام و مبلغ لازم است." : "Micro-transaction presets now live in Categories & Custom Data too: a \u201cMicro presets\u201d tab lists them, and one button creates or edits them (only a name and an amount are required)."}</li><li>${lang === "fa" ? "دکمه «مدیریت» کادر پیش‌فرض‌ها به «ویرایش» تبدیل شد: در این حالت با زدن هر پیش‌فرض، همان در فرم ویرایش باز می‌شود (نه اینکه مبلغ را پر کند) و می‌توانی مبلغ و فیلدهایش را عوض کنی یا حذفش کنی." : "The preset box\u2019s Manage button is now Edit: while it is on, tapping a preset opens it for editing instead of filling the form, so you can change or delete it."}</li><li>${lang === "fa" ? "برچسب‌ها دیگر تکراری ساخته نمی‌شوند: هنگام تایپ، املای نزدیک (آ/ا، ی/ي، ک/ك، نیم‌فاصله و فاصله) با برچسب‌های ذخیره‌شده مقایسه می‌شود و همان برچسب قبلی استفاده می‌شود؛ دکمه «افزودن برچسب» هم حذف شد." : "Tags no longer duplicate themselves: typed words are matched against saved labels ignoring آ/ا, ی/ي, ک/ك, ZWNJ and spacing, so the existing label is reused \u2014 and the manual \u201cadd tag\u201d button is gone."}</li></ul></div><div class="patch-version"><strong>v1.14</strong><ul><li>${lang === "fa" ? "پنجره ساخت مورد تازه حالا فیلدهای همان مدل را نشان می‌دهد: حساب علاوه بر نام، بانک، صاحب حساب، شماره کارت، شبا، شماره حساب و موجودی را هم می‌پرسد و ورودی‌ها را بررسی می‌کند." : "The create window now shows the fields of the model it creates: an account also asks for bank, holder, card number, Sheba, account number and balance, and validates them before saving."}</li><li>${lang === "fa" ? "در صفحه مدیریت داده‌ها به‌جای فرم همیشه‌باز، یک دکمه «مورد تازه» بالای فهرست موارد ساخته‌شده است و همان پنجره کامل را باز می‌کند؛ ویرایش هم از همان پنجره انجام می‌شود." : "The Categories & Custom Data page now keeps one \u201cNew item\u201d button above the list of saved items instead of a permanently open form, and edit re-opens the same full window."}</li><li>${lang === "fa" ? "بخش قفل، Face ID و کد بازیابی از پایین تنظیمات جدا شد و صفحه اختصاصی «تنظیمات ← امنیت» را دارد؛ همچنین «مدیریت داده‌ها» به گروه داده و تنظیمات صفحه «بیشتر» منتقل شد." : "The lock, Face ID and recovery code moved off the bottom of Settings onto their own Settings \u2192 Security page, and Categories & Custom Data now sits in the Data & settings group of More."}</li></ul></div><div class="patch-version"><strong>v1.13</strong><ul><li>${lang === "fa" ? "ویرایش یک تراکنش دیگر تاریخش را به امروز تغییر نمی‌دهد؛ تاریخ قبلی حفظ می‌شود." : "Editing a transaction no longer moves it to today \u2014 its own date is kept."}</li><li>${lang === "fa" ? "در فهرست دسته‌بندی و حساب، آخرین گزینه «افزودن جدید» است و پنجره‌ای برای ساختن همان‌جا باز می‌کند؛ فهرست خالی هم پیام «چیزی نیست» می‌دهد." : "The category and account lists end with an \u201cadd new\u201d row that opens a create window; empty lists say so instead of showing nothing."}</li><li>${lang === "fa" ? "برچسب‌هایی که در فرم می‌نویسی خودکار ذخیره می‌شوند و دفعه بعد به‌صورت چیپ می‌بینی؛ دکمه «افزودن برچسب» هم پنجره خودش را دارد." : "Tags typed in the form are saved automatically and show up as chips next time; the \u201cadd tag\u201d chip has its own window."}</li></ul></div><div class="patch-version"><strong>v1.12</strong><ul><li>${lang === "fa" ? "رفع آفست لمس روی گوشی: حالا هر جا را که می‌زنی همان‌جا کار می‌کند (بدون نیاز به چند میلی‌متر پایین‌تر). پیش‌فرض‌های خرد هم فشرده‌تر شدند و می‌توانند همه فیلدهای تراکنش را نگه دارند؛ فقط عنوان و مبلغ لازم است." : "Fixed the on-phone touch offset - taps now register exactly where you press. Micro presets are more compact and can store every transaction field; only title and amount are required."}</li></ul></div><div class="patch-version"><strong>v1.11</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، نوع «خرد» حالا پیش‌فرض‌های خودش را دارد: یک‌بار نام و مبلغ را بساز (مثلاً قهوه ۲۵٬۰۰۰) و بعد با یک ضربه مبلغ و عنوان را پر کن. پیش‌فرض‌ها فقط برای تراکنش خرد نمایش داده می‌شوند و از همان بخش قابل حذف‌اند." : "The micro transaction form now has its own presets: save a name and amount once (e.g. Coffee 25,000) and fill both with a single tap. They only appear for micro transactions and can be removed from the same panel."}</li></ul></div><div class="patch-version"><strong>v1.10</strong><ul><li>${lang === "fa" ? "کد بازیابی فقط همان یک بار تو را وارد برنامه می‌کند و چیزی را پاک نمی‌کند: رمز عبور، Face ID و خود کد بازیابی سر جایشان می‌مانند. اگر کد استفاده شود، تنظیمات → امنیت یادآوری می‌کند که کد تازه‌ای بسازی." : "A recovery code now only signs you in that once \u2014 it no longer clears anything, so the passcode, biometrics and the code itself all stay. When a code has been used, Settings \u2192 Security reminds you to create a fresh one."}</li></ul></div><div class="patch-version"><strong>v1.9</strong><ul><li>${lang === "fa" ? "پنجره «بازیابی دسترسی» حالا یک پنجره مستقل با فهرست روش‌هاست (کد بازیابی، پاک‌کردن داده‌ها) و روش‌های تازه را می‌توان به همین فهرست اضافه کرد. غیرفعال‌کردن قفل برنامه هم پیش از انجام، رمز عبور فعلی را می‌خواهد." : "Recovery now opens its own window listing the available methods (recovery code, erase data), so more can be added to the same list. Turning the app lock off now asks for the current passcode first."}</li></ul></div><div class="patch-version"><strong>v1.8</strong><ul><li>${lang === "fa" ? "کد بازیابی: از تنظیمات → امنیت یک کد بازیابی بساز؛ اگر رمز عبور را فراموش کردی، از صفحه قفل با «رمز عبورم را فراموش کرده‌ام» می‌توانی با همان کد وارد شوی یا در آخرین حالت همه داده‌ها را پاک کنی." : "Recovery code: create one in Settings → Security. If you forget your passcode, the lock screen\u2019s \u201cI forgot my passcode\u201d flow lets you get back in with it \u2014 or, as a last resort, erase the data."}</li></ul></div><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به پایین صفحه چسبیدند و هنگام اسکرول همیشه در دسترس می‌مانند و در پایان فرم سر جای خودشان می‌ایستند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form keeps Save and Cancel pinned to the bottom while you scroll; they settle into place at the end of the form, and fields are roomier so everything stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
+        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.30</strong><ul><li>${lang === "fa" ? "مبدل ارز حالا دوطرفه است: یک ارز در برابر ارز دیگر (دلار به تومان، ین به یورو، هر جفت دیگری) با دو کادر مبلغ و انتخاب ارز، دکمه «جابه‌جایی ارزها» که مبلغ را هم با خودش می‌برد، و زیرش همان مبلغ در همه ارزهای دیگر که با یک ضربه مقصد می‌شود؛ تومان هم یک ارز معمولی در فهرست است." : "The converter is now two-way: any currency against any other (dollar to Toman, yen to euro, any pair), with an amount box and a picker on each side, a Swap button that carries the amount with it, and the same amount in every other currency underneath - tap a row to make it the target. Toman is just another currency in the list."}</li></ul></div><div class="patch-version"><strong>v1.29</strong><ul><li>${lang === "fa" ? "در صفحه بازخورد، رمز مدیر از کد ماشین جدا شد: رمزی که در برنامه وارد می‌کنی فقط یک نشست ۱۲ ساعته می‌سازد و کد ماشین دیگر در هیچ مرورگری وارد نمی‌شود. هر دستگاه هم هویت خودش را دارد؛ مثل یک حساب، سرور می‌داند پیام از کدام دستگاه است و همان دستگاه می‌تواند همه پیام‌هایش را ببیند — بدون ثبت‌نام. به پیام‌های بازخورد می‌توانی مستقیم در تلگرام جواب بدهی: روی همان پیام اعلان Reply کن یا بنویس «/reply FB-XXXXXX متن» و «/pending» فهرست منتظرها را می‌آورد. دیگر تیک «فرستادن نسخه و زبان» نیست؛ نسخه و زبان همیشه با پیام می‌روند. داده‌های موجود روی دستگاه دست‌نخورده می‌مانند." : "The admin password is now separate from the machine code: what you type in the app only buys a 12-hour session, and the machine code never enters a browser. Each device also carries its own identity, so - like an account, but without signing up - the server knows which device sent a message and that device can read all of its own messages. You can answer tickets straight from Telegram: reply to the notification, or send “/reply FB-XXXXXX your answer”; “/pending” lists what is waiting. The “send version and language” switch is gone - they always travel with the message. Existing data on the device is untouched."}</li></ul></div><div class="patch-version"><strong>v1.28</strong><ul><li>${lang === "fa" ? "در صفحه بازخورد، اگر کد مدیر را روی دستگاهت وارد کرده باشی یک دکمه «مدیریت» می‌بینی: همه پیام‌های رسیده، فیلتر در انتظار/پاسخ داده و پاسخ دادن همان‌جا، بدون باز کردن سایت جدا." : "The Feedback page now grows a Manage button on a device that holds the admin token: every ticket, pending/answered filters and replying right there, no separate site."}</li><li>${lang === "fa" ? "کسی که کد مدیر را ندارد نه دکمه‌ای می‌بیند و نه درخواستی می‌فرستد؛ خودِ کد از پنج ضربه پشت‌سرهم روی عنوان صفحه باز می‌شود و فقط در حافظه رمزنگاری‌شده همین دستگاه می‌ماند." : "Anyone without the token sees no button and triggers no request: the sign-in opens from five taps on the page title, and the token is kept only in this device\u2019s encrypted store."}</li></ul></div><div class="patch-version"><strong>v1.27</strong><ul><li>${lang === "fa" ? "صفحه «بازخورد» به انتهای «بیشتر» اضافه شد: ایده، انتقاد یا مشکل را می‌نویسی و می‌فرستی؛ پاسخ من زیر همان پیام، در همان صفحه می‌آید و برچسب «پاسخ داده شد» می‌خورد." : "A Feedback page now sits at the end of More: write an idea, a critic or a problem and send it; my reply appears under that same message on that page, marked as answered."}</li><li>${lang === "fa" ? "داده‌های مالی همچنان روی دستگاه می‌مانند: فقط همان متنی که می‌نویسی فرستاده می‌شود (به‌همراه نسخه و زبان برنامه، اگر تیکش را برداری نه) و هر پیام فقط از همین دستگاه خوانده می‌شود." : "Your ledger still never leaves the device: only the text you type is sent (plus the app version and language unless you untick that), and each message can only be read from the device that sent it."}</li><li>${lang === "fa" ? "هر پیام شماره خودش را دارد (مثل FB-7K3QX9) و با «حذف» از سرور هم پاک می‌شود." : "Every message gets its own number (like FB-7K3QX9) and Delete removes it from the server as well."}</li></ul></div><div class="patch-version"><strong>v1.26</strong><ul><li>${lang === "fa" ? "هر کادر متنی یک دکمه کوچک × دارد که همان کادر را پاک می‌کند؛ جای دکمه با راست‌به‌چپ یا چپ‌به‌راست بودن هر کادر تعیین می‌شود (در فارسی سمت چپ، در انگلیسی سمت راست) و برای مقادیری که همیشه انگلیسی‌اند مثل شماره کارت، شبا و کد رنگ هم سمت راست می‌نشیند." : "Every text box has a small × button that empties just that box. It follows each box\u2019s own direction (left in Persian, right in English) and sits on the right for values that are always LTR, such as the card number, Sheba and colour codes."}</li><li>${lang === "fa" ? "فرم اهداف و فرم افزودن مبلغ به هدف حالا همان میان‌بُرهای فرم تراکنش را دارند: + هزار، + میلیون، +100k، +500k، +1M و ضریب‌های × ۱٬۰۰۰ و × ۱٬۰۰۰٬۰۰۰؛ همه فرم‌ها از یک قطعه مشترک ساخته می‌شوند تا دیگر از هم عقب نمانند." : "The goal form and the add-to-goal form now use the transaction form\u2019s shortcuts: +1,000, +1M, +100k, +500k, +1M and the × 1,000 / × 1,000,000 multipliers. All three forms share one component, so they cannot drift apart again."}</li><li>${lang === "fa" ? "برنامه خودش را بروز می‌کند: با بازگشت به برنامه و هرچند دقیقه یک‌بار نسخه تازه بررسی می‌شود و بعد از گرفتن آن، برنامه یک‌بار خودش را دوباره باز می‌کند؛ از تنظیمات ← درباره برنامه هم دکمه «بررسی بروزرسانی» و نسخه در حال اجرا را می‌بینی." : "The app updates itself: it checks for a new build when you come back to it and every few minutes, and reopens once with the new version. Settings → About shows the running version and a \u201cCheck for updates\u201d button."}</li></ul></div><div class="patch-version"><strong>v1.25</strong><ul><li>${lang === "fa" ? "برچسبی که در فرم تراکنش تایپ می‌کنی همان لحظه به‌صورت چیپ نشان داده و هایلایت می‌شود (با خط‌چین، چون هنوز ذخیره نشده)؛ با ثبت تراکنش به فهرست برچسب‌ها می‌رود." : "A label typed in the transaction form now appears as a highlighted chip right away (dashed, because it is not saved yet), and joins the saved labels when the transaction is created."}</li><li>${lang === "fa" ? "پیام «پیش‌نویس بازیابی شد» فقط یک‌بار هنگام باز شدن فرم با پیش‌نویس می‌آید؛ با اولین لمس هر فیلد یا تغییر نوع تراکنش محو می‌شود و تا باز شدن بعدی برنمی‌گردد." : "The \u201cdraft restored\u201d notice appears once when the sheet opens with a draft, fades as soon as you touch a field or switch the transaction type, and stays away until the next open."}</li><li>${lang === "fa" ? "صفحه پشتیبان‌گیری دو تب شد: «انتقال داده» (خروجی و ورودی JSON/CSV) و «نگهداری» (بروزرسانی داده‌ها، بازنشانی و پاک‌سازی) تا اسکرول بلندش کوتاه شود." : "The Backup page now has two tabs \u2014 Transfer (JSON/CSV export and import) and Maintenance (refresh, reset, erase) \u2014 so its long scroll is gone."}</li></ul></div><div class="patch-version"><strong>v1.24</strong><ul><li>${lang === "fa" ? "فیلدها دیگر خودشان صفحه را جابه‌جا نمی‌کنند؛ با زدن روی هر کادر فقط همان کادر فعال می‌شود و دکمه‌های ثبت و انصراف همان‌جای همیشگی پایین می‌مانند." : "Focusing a field no longer moves the page: the field just takes the focus, and Save/Cancel stay pinned at the bottom."}</li><li>${lang === "fa" ? "زیر فیلد برچسب یک راهنمای کوتاه آمد: «برچسب‌ها را با ویرگول جدا کن»." : "A short line under the labels field: \u201cSeparate labels with commas\u201d."}</li><li>${lang === "fa" ? "متن‌های راهنمای برنامه کوتاه شدند؛ همه در یک جمله." : "In-app hints and descriptions are now one short sentence each."}</li><li>${lang === "fa" ? "در مرور هفته، عددهای نمودار دایره‌ای از داخل دایره بیرون آمدند و زیرش نشستند." : "In the weekly review the ring chart's numbers moved out of the circle and sit below it."}</li><li>${lang === "fa" ? "دو نمودار تازه به مرور هفته اضافه شد: میله‌ای روزانه (بالای خط مثبت، پایین منفی) و میله‌ای دسته‌های هزینه." : "The weekly review gained two charts: a daily bar chart (up above the line, down below) and category bars."}</li></ul></div><div class="patch-version"><strong>v1.23</strong><ul><li>${lang === "fa" ? "عنوان و مبلغ تراکنش دوباره اجباری شدند: اگر یکی‌شان خالی باشد تراکنش ثبت نمی‌شود، همان فیلد قرمز می‌شود و نشانگر داخلش می‌رود. مبلغ هم بالاتر از عنوان و بالای برچسب‌ها نشسته است." : "Title and amount are required again: with either one empty the transaction is not saved, the field is marked and the cursor lands in it. The amount field now also sits above the title, above the labels field."}</li><li>${lang === "fa" ? "برچسب تازه فقط وقتی ساخته می‌شود که تراکنشش ثبت شود؛ تایپ کردن در فیلد برچسب (یا بستن فرم) دیگر خودبه‌خود برچسب جدید نمی‌سازد." : "A new label is only created once its transaction is saved: typing in the label field (or closing the sheet) no longer registers labels on its own."}</li><li>${lang === "fa" ? "فهرست تراکنش‌ها دقیق‌تر مرتب می‌شود: روز هر تراکنش از تاریخ خودش خوانده می‌شود (با پشتیبان تاریخ شمسی برای رکوردهای قدیمی) و تاریخ‌هایی که روز‌اول یا با نقطه نوشته می‌شوند دیگر به‌جای امروز خوانده نمی‌شوند." : "The transaction list is ordered more reliably: each row's day comes from its own date (with a Jalali fallback for older records), and day-first or dotted dates are now read instead of silently becoming today."}</li><li>${lang === "fa" ? "وقتی داخل یک فیلد تایپ می‌کنی، صفحه خودش را جابه‌جا می‌کند تا فیلد وسط بخش دیده‌شده بالای کیبورد بیفتد و همان لحظه چیزی را که می‌نویسی ببینی." : "While you type, the page scrolls so the focused field sits in the middle of the area left above the keyboard, so what you type stays visible."}</li><li>${lang === "fa" ? "رمز عبور برنامه حداکثر ۶ رقم است: هم در فیلد و هم در ذخیره‌سازی محدود شده و پیام خطا هم ۴ تا ۶ رقم را می‌گوید." : "The app passcode is at most six digits now, enforced in the field and on save, and the error message asks for 4 to 6 digits."}</li></ul></div><div class="patch-version"><strong>v1.22</strong><ul><li>${lang === "fa" ? "دکمه دوم پنجره پیامک («ثبت و ویرایش جزئیات») تراکنش را فقط با همان چیزهایی که پیامک دارد می‌سازد و بلافاصله فرم ویرایش همان تراکنش را باز می‌کند؛ نشانگر داخل فیلد عنوان است تا بقیه را خودت پر کنی. با دکمه اول («تحلیل و ثبت تراکنش») مثل قبل همه‌چیز با مقدارهای پیش‌فرض ثبت می‌شود." : "The SMS sheet's second button (\u201cSave & edit details\u201d) creates the transaction with only what the message carries, then opens that transaction's edit form straight away with the cursor in the title field so the rest can be typed in. The first button (\u201cParse and save transaction\u201d) still saves with the usual defaults."}</li></ul></div><div class="patch-version"><strong>v1.21</strong><ul><li>${lang === "fa" ? "نام صفحه‌ها روشن‌تر شد: صفحه پشتیبان‌گیری حالا «پشتیبان‌گیری» نام دارد و «مدیریت داده» عنوان صفحه دسته‌بندی‌ها، برچسب‌ها و حساب‌ها شد." : "Clearer page names: the backup page is now called \u201cBackup\u201d, and \u201cData Management\u201d became the title of the categories, labels and accounts page."}</li><li>${lang === "fa" ? "در صفحه پشتیبان‌گیری، خروجی و ورودی فایل (JSON و CSV) داخل یک کارت جداگانه قرار گرفت؛ بروزرسانی داده‌ها و پاک‌سازی هم کارت‌های خودشان را دارند." : "On the backup page, file export and import (JSON and CSV) now sit in their own card, while \u201crefresh data\u201d and the reset actions keep cards of their own."}</li><li>${lang === "fa" ? "برچسب‌هایی که در فرم تراکنش انتخاب می‌شوند هایلایت می‌مانند؛ با زدن دوباره همان برچسب از تراکنش حذف می‌شود." : "Labels selected in the transaction form stay highlighted, and tapping a highlighted label again takes it off the transaction."}</li><li>${lang === "fa" ? "پیام «پیش‌نویس قبلی بازیابی شد» دیگر وسط پر کردن فرم ظاهر نمی‌شود؛ پیش‌نویس فقط وقتی ذخیره می‌شود که فرم را ببندی و پیام هم فقط هنگام باز شدن دوباره فرم نمایش داده می‌شود." : "The \u201cprevious draft restored\u201d notice no longer pops up while you are filling the form: the draft is stored when you close the sheet, and the notice appears only when you open it again."}</li></ul></div><div class="patch-version"><strong>v1.20</strong><ul><li>${lang === "fa" ? "از صفحه اصلی، دکمه «مرور هفته» یک صفحه کامل باز می‌کند: همه تراکنش‌های همان هفته گروه‌بندی‌شده، پولی که به اهداف رفته، نمودار درآمد و هزینه روزبه‌روز، حلقه دسته‌بندی هزینه‌ها و منبع درآمد. با «هفته قبل» می‌توانی هفته‌های گذشته را هم مرور کنی." : "A \u201cWeekly review\u201d button on Home opens a full page: every transaction of that week grouped by day, the money moved into goals, a day-by-day income vs. expense chart, and rings for spending categories and income sources. \u201cPrevious week\u201d walks back through older weeks."}</li><li>${lang === "fa" ? "انتهای صفحه یک مرور قدم‌به‌قدم (با همان ظاهر راهنمای اولیه) دارد و بعدش پیشنهادهایی برای هفته بعد؛ این پیشنهادها فقط از روی همین اعداد ساخته می‌شوند (بدون هوش مصنوعی): سقف هزینه، محدود کردن بزرگ‌ترین دسته، واریز به اهداف و صرفه‌جویی روی تراکنش‌های خرد." : "The page ends with a step-by-step review in the same style as the first-run walkthrough, then a plan for next week. The plan is pure arithmetic, no AI: a spending cap, a cap on your biggest category, a goal deposit and savings on micro transactions."}</li><li>${lang === "fa" ? "بخش «نگاهی به هفته قبل» دو هفته را مقایسه می‌کند و با یک برچسب ارزیابی (خوب / قابل قبول / نیازمند توجه) می‌گوید خرجت بهتر شده یا نه." : "A \u201cA look at last week\u201d card compares the two weeks and gives a verdict badge (good / fair / needs attention) on whether your spending improved."}</li></ul></div><div class="patch-version"><strong>v1.19</strong><ul><li>${lang === "fa" ? "در فرم تراکنش، اگر عنوان خالی بماند «بی نام» و اگر مبلغ خالی بماند «۰» ثبت می‌شود؛ دیگر پیام خطا جلوی ذخیره را نمی‌گیرد." : "Leaving the title blank now saves the transaction as \u201cUntitled\u201d, and leaving the amount blank saves 0 \u2014 the form no longer blocks the save with an error."}</li><li>${lang === "fa" ? "تشخیص تکراری: اگر تراکنشی با همان عنوان و همان مبلغ قبلاً ثبت شده باشد، پیش از ذخیره یک هشدار نشان داده می‌شود و فقط با تأیید «باز هم ثبت کن» تراکنش دوم ساخته می‌شود. عنوان‌ها با اغماض (فاصله، ا/آ، ی/ي، ک/ك و رقم فارسی) مقایسه می‌شوند." : "Duplicate detection: if a transaction with the same title and the same amount already exists, a warning appears before saving and the second one is only created after \u201cSave anyway\u201d. Titles are compared leniently (spacing, ا/آ, ی/ي, ک/ك and Persian digits)."}</li></ul></div><div class="patch-version"><strong>v1.18</strong><ul><li>${lang === "fa" ? "در پنجره ثبت از پیامک یک دکمه دوم اضافه شد: «ثبت و ویرایش جزئیات». با آن فقط همان چیزی که پیامک دارد (نوع، مبلغ، حساب و تاریخ) ثبت می‌شود و فرم ویرایش همان تراکنش باز می‌شود تا عنوان و بقیه را خودت پر کنی." : "The SMS sheet has a second button, \u201cSave & edit details\u201d: it stores only what the message actually contains (type, amount, account, date) and opens that transaction\u2019s edit form so you can fill in the title and the rest."}</li><li>${lang === "fa" ? "در این مسیر هیچ فیلدی خودکار پر نمی‌شود: عنوان، دسته‌بندی، اولویت، طرف حساب، برچسب‌ها و یادداشت خالی می‌مانند و در فهرست دسته‌بندی/اولویت گزینه «— بدون دسته‌بندی —» و «— تعیین‌نشده —» انتخاب‌شده است؛ اگر همان‌طور ذخیره کنی، خالی می‌مانند." : "Nothing is auto-filled on that path: title, category, priority, merchant, tags and notes stay blank, and the dropdowns start on \u201c\u2014 No category \u2014\u201d / \u201c\u2014 Not set \u2014\u201d; saving them untouched keeps them empty."}</li><li>${lang === "fa" ? "تراکنش‌های بدون دسته‌بندی یا اولویت در گزارش‌ها و نمودار زیر «بدون دسته‌بندی» و «تعیین‌نشده» شمرده می‌شوند، نه زیر یک دسته‌بندی حدسی." : "Transactions without a category or priority are grouped under \u201cUncategorized\u201d and \u201cNot set\u201d in reports and the chart instead of being counted under a guessed category."}</li></ul></div><div class="patch-version"><strong>v1.17</strong><ul><li>${lang === "fa" ? "ثبت از پیامک حالا چند قالب بانکی را می‌شناسد: «بلو» (نام حساب در جمله و تاریخ کامل شمسی)، پیامک‌های فقط-شماره-حساب (حساب/برداشت/مانده) و «بانک ملی ایران» (مبلغ با علامت منفی و تاریخ ماه‌روز با ساعت). الگوی قبلی هم به‌عنوان قالب عمومی می‌ماند." : "SMS import now understands several bank shapes: Bloom (holder name in the sentence, full Jalali date), account-number-only messages (account / withdrawal / balance) and Bank Melli (amount with a trailing minus, month+day date with the time). The old five-line shape stays as the generic template."}</li><li>${lang === "fa" ? "پنجره ثبت از پیامک بخش «قالب‌های پشتیبانی‌شده» را نشان می‌دهد و پیش‌نمایش قبل از ثبت، بانک، نام حساب، شماره حساب، مانده و تاریخ/ساعت را می‌نویسد تا مطمئن شوی قالب درست تشخیص داده شده." : "The import sheet lists the supported formats and its preview shows the bank, account name, account number, balance and date/time before saving, so you can see the right template was picked."}</li><li>${lang === "fa" ? "حساب تراکنش از روی شماره حساب، نام صاحب حساب یا نام بانک پیدا یا ساخته می‌شود و اطلاعاتی که کارت از قبل دارد (شماره کارت، شبا، موجودی) دست‌نخورده می‌ماند؛ در قالب‌هایی که نام بانک ندارند، نام بانک خالی می‌ماند." : "The account is matched by account number, holder name or bank name (or created), and details the card already has are kept; formats without a bank name leave the bank blank."}</li></ul></div><div class="patch-version"><strong>v1.16</strong><ul><li>${lang === "fa" ? "کارت نمودار دایره‌ای صفحه اصلی حالا باز می‌شود: با زدن آن صفحه «جزئیات دسته‌بندی‌ها» باز می‌شود که نمودار بزرگ، سهم هر دسته، مبلغ، تعداد تراکنش و میانگین همان دسته را نشان می‌دهد." : "The home donut chart now opens a Category breakdown page: a larger ring plus each category\u2019s share, amount, transaction count and average."}</li><li>${lang === "fa" ? "در آن صفحه بین «هزینه‌ها» و «درآمدها» جابه‌جا می‌شوی، جزئیات کلی (بازه تاریخ، میانگین ماهانه، فعال‌ترین حساب، بیشترین طرف حساب، بزرگ‌ترین تراکنش، پرتراکنش‌ترین دسته و تفکیک ضروری/غیرضروری) را می‌بینی و با دکمه هر دسته، فهرست تراکنش‌های همان دسته را باز می‌کنی." : "Switch between expenses and income there, see the general numbers (date range, monthly average, most active account, top merchant, largest transaction, busiest category, essential vs optional split), and jump from any category row to its filtered transaction list."}</li></ul></div><div class="patch-version"><strong>v1.15</strong><ul><li>${lang === "fa" ? "پیش‌فرض‌های تراکنش خرد حالا در صفحه «مدیریت داده‌ها» هم هستند: تب «پیش‌فرض‌های خرد» فهرست آن‌ها را نشان می‌دهد و با یک دکمه می‌سازی یا ویرایششان می‌کنی؛ فقط نام و مبلغ لازم است." : "Micro-transaction presets now live in Categories & Custom Data too: a \u201cMicro presets\u201d tab lists them, and one button creates or edits them (only a name and an amount are required)."}</li><li>${lang === "fa" ? "دکمه «مدیریت» کادر پیش‌فرض‌ها به «ویرایش» تبدیل شد: در این حالت با زدن هر پیش‌فرض، همان در فرم ویرایش باز می‌شود (نه اینکه مبلغ را پر کند) و می‌توانی مبلغ و فیلدهایش را عوض کنی یا حذفش کنی." : "The preset box\u2019s Manage button is now Edit: while it is on, tapping a preset opens it for editing instead of filling the form, so you can change or delete it."}</li><li>${lang === "fa" ? "برچسب‌ها دیگر تکراری ساخته نمی‌شوند: هنگام تایپ، املای نزدیک (آ/ا، ی/ي، ک/ك، نیم‌فاصله و فاصله) با برچسب‌های ذخیره‌شده مقایسه می‌شود و همان برچسب قبلی استفاده می‌شود؛ دکمه «افزودن برچسب» هم حذف شد." : "Tags no longer duplicate themselves: typed words are matched against saved labels ignoring آ/ا, ی/ي, ک/ك, ZWNJ and spacing, so the existing label is reused \u2014 and the manual \u201cadd tag\u201d button is gone."}</li></ul></div><div class="patch-version"><strong>v1.14</strong><ul><li>${lang === "fa" ? "پنجره ساخت مورد تازه حالا فیلدهای همان مدل را نشان می‌دهد: حساب علاوه بر نام، بانک، صاحب حساب، شماره کارت، شبا، شماره حساب و موجودی را هم می‌پرسد و ورودی‌ها را بررسی می‌کند." : "The create window now shows the fields of the model it creates: an account also asks for bank, holder, card number, Sheba, account number and balance, and validates them before saving."}</li><li>${lang === "fa" ? "در صفحه مدیریت داده‌ها به‌جای فرم همیشه‌باز، یک دکمه «مورد تازه» بالای فهرست موارد ساخته‌شده است و همان پنجره کامل را باز می‌کند؛ ویرایش هم از همان پنجره انجام می‌شود." : "The Categories & Custom Data page now keeps one \u201cNew item\u201d button above the list of saved items instead of a permanently open form, and edit re-opens the same full window."}</li><li>${lang === "fa" ? "بخش قفل، Face ID و کد بازیابی از پایین تنظیمات جدا شد و صفحه اختصاصی «تنظیمات ← امنیت» را دارد؛ همچنین «مدیریت داده‌ها» به گروه داده و تنظیمات صفحه «بیشتر» منتقل شد." : "The lock, Face ID and recovery code moved off the bottom of Settings onto their own Settings \u2192 Security page, and Categories & Custom Data now sits in the Data & settings group of More."}</li></ul></div><div class="patch-version"><strong>v1.13</strong><ul><li>${lang === "fa" ? "ویرایش یک تراکنش دیگر تاریخش را به امروز تغییر نمی‌دهد؛ تاریخ قبلی حفظ می‌شود." : "Editing a transaction no longer moves it to today \u2014 its own date is kept."}</li><li>${lang === "fa" ? "در فهرست دسته‌بندی و حساب، آخرین گزینه «افزودن جدید» است و پنجره‌ای برای ساختن همان‌جا باز می‌کند؛ فهرست خالی هم پیام «چیزی نیست» می‌دهد." : "The category and account lists end with an \u201cadd new\u201d row that opens a create window; empty lists say so instead of showing nothing."}</li><li>${lang === "fa" ? "برچسب‌هایی که در فرم می‌نویسی خودکار ذخیره می‌شوند و دفعه بعد به‌صورت چیپ می‌بینی؛ دکمه «افزودن برچسب» هم پنجره خودش را دارد." : "Tags typed in the form are saved automatically and show up as chips next time; the \u201cadd tag\u201d chip has its own window."}</li></ul></div><div class="patch-version"><strong>v1.12</strong><ul><li>${lang === "fa" ? "رفع آفست لمس روی گوشی: حالا هر جا را که می‌زنی همان‌جا کار می‌کند (بدون نیاز به چند میلی‌متر پایین‌تر). پیش‌فرض‌های خرد هم فشرده‌تر شدند و می‌توانند همه فیلدهای تراکنش را نگه دارند؛ فقط عنوان و مبلغ لازم است." : "Fixed the on-phone touch offset - taps now register exactly where you press. Micro presets are more compact and can store every transaction field; only title and amount are required."}</li></ul></div><div class="patch-version"><strong>v1.11</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، نوع «خرد» حالا پیش‌فرض‌های خودش را دارد: یک‌بار نام و مبلغ را بساز (مثلاً قهوه ۲۵٬۰۰۰) و بعد با یک ضربه مبلغ و عنوان را پر کن. پیش‌فرض‌ها فقط برای تراکنش خرد نمایش داده می‌شوند و از همان بخش قابل حذف‌اند." : "The micro transaction form now has its own presets: save a name and amount once (e.g. Coffee 25,000) and fill both with a single tap. They only appear for micro transactions and can be removed from the same panel."}</li></ul></div><div class="patch-version"><strong>v1.10</strong><ul><li>${lang === "fa" ? "کد بازیابی فقط همان یک بار تو را وارد برنامه می‌کند و چیزی را پاک نمی‌کند: رمز عبور، Face ID و خود کد بازیابی سر جایشان می‌مانند. اگر کد استفاده شود، تنظیمات → امنیت یادآوری می‌کند که کد تازه‌ای بسازی." : "A recovery code now only signs you in that once \u2014 it no longer clears anything, so the passcode, biometrics and the code itself all stay. When a code has been used, Settings \u2192 Security reminds you to create a fresh one."}</li></ul></div><div class="patch-version"><strong>v1.9</strong><ul><li>${lang === "fa" ? "پنجره «بازیابی دسترسی» حالا یک پنجره مستقل با فهرست روش‌هاست (کد بازیابی، پاک‌کردن داده‌ها) و روش‌های تازه را می‌توان به همین فهرست اضافه کرد. غیرفعال‌کردن قفل برنامه هم پیش از انجام، رمز عبور فعلی را می‌خواهد." : "Recovery now opens its own window listing the available methods (recovery code, erase data), so more can be added to the same list. Turning the app lock off now asks for the current passcode first."}</li></ul></div><div class="patch-version"><strong>v1.8</strong><ul><li>${lang === "fa" ? "کد بازیابی: از تنظیمات → امنیت یک کد بازیابی بساز؛ اگر رمز عبور را فراموش کردی، از صفحه قفل با «رمز عبورم را فراموش کرده‌ام» می‌توانی با همان کد وارد شوی یا در آخرین حالت همه داده‌ها را پاک کنی." : "Recovery code: create one in Settings → Security. If you forget your passcode, the lock screen\u2019s \u201cI forgot my passcode\u201d flow lets you get back in with it \u2014 or, as a last resort, erase the data."}</li></ul></div><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به پایین صفحه چسبیدند و هنگام اسکرول همیشه در دسترس می‌مانند و در پایان فرم سر جای خودشان می‌ایستند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form keeps Save and Cancel pinned to the bottom while you scroll; they settle into place at the end of the form, and fields are roomier so everything stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
       </section>
     `;
 

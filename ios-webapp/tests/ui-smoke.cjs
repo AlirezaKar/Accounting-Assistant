@@ -9,7 +9,7 @@ async function main(){
  w.addEventListener('error',e=>errors.push(e.error));w.alert=message=>{throw new Error(message)};w.confirm=()=>true;
  Object.defineProperty(w,'crypto',{value:webcrypto});w.indexedDB=indexedDB;w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;
  w.setInterval=()=>0;
- for(const file of ['i18n','secure-storage','store','jalali-picker','biometric','app'])w.eval(fs.readFileSync(root+'js/'+file+'.js','utf8'));
+ for(const file of ['i18n','currency-converter','secure-storage','store','jalali-picker','biometric','app'])w.eval(fs.readFileSync(root+'js/'+file+'.js','utf8'));
  await w.AppStore.ready;await new Promise(resolve=>setTimeout(resolve,20));
  // UI v2: fresh installs default to the light theme; dock is Home/Transactions/Add/Goals/More.
  assert.equal(d.documentElement.getAttribute('data-theme'),'light');
@@ -1064,7 +1064,11 @@ d.getElementById('btnCancelDashCust').click();
  assert(d.getElementById('btnOpenWeeklyOverview'));
  w.AppStore.updateSetting('api_rates_verified',true);w.AppStore.updateCurrencyRates({USD:100000});
  d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="converter"]').click();assert.equal(d.querySelectorAll('#iosContent input').length,1);assert(!d.getElementById('btnRecordConvertedTx'));
- d.getElementById('convFxAmountInput').value='2';d.getElementById('convFxAmountInput').dispatchEvent(new w.Event('input'));assert(d.getElementById('convFxToTomanVal').textContent.includes('۲۰۰'));
+ // Two currencies, one amount: 2 USD at the 100,000 rate is 200,000 Toman.
+ assert.equal(d.getElementById('convFromCurrency').value,'USD');assert.equal(d.getElementById('convToCurrency').value,'IRT');assert(d.getElementById('btnSwapCurrencies'));
+ d.getElementById('convFromAmount').value='2';d.getElementById('convFromAmount').dispatchEvent(new w.Event('input'));
+ await new Promise(r=>setTimeout(r,90));
+ assert.equal(d.getElementById('convToResult').textContent.trim(),w.AppI18n.formatNumber(200000,'fa'));
  await w.AppStore.flush();const raw=w.localStorage.getItem('accounting_assistant_ios_v1');assert(!raw.includes('1234567890123456'));assert(!raw.includes('Private Card'));
  const data=await w.SecureStorage.decryptState(raw);assert(data.cms_items.some(c=>c.card_number==='1234567890123456'));
  const encrypted=await w.SecureStorage.encryptBackup(w.AppStore.exportJsonBackup(),'test-password');

@@ -12,7 +12,7 @@ A standalone **iOS Progressive Web App (PWA)** designed specifically for **iPhon
   - Additive chips (`+ هزار`, `+ میلیون`, `+100k`, `+500k`, `+1M`).
 - **Persian (RTL `فارسی`) & English (LTR) + Dark / Light Mode**:
   - Defaults to Persian with Shamsi (Jalali) calendar (`۱۴۰۵/۰۷/۲۳`), switchable to English with 1 tap in the top bar. New installs start in the light theme; the dark theme is one tap away and every existing install keeps its saved theme.
-- **Currency → Toman Converter**: One amount and selected currency, API-only refresh, and numeric/words output. No manual rates or record-as-transaction action.
+- **Currency ⇄ Currency Converter**: Two sides and any pair, including Toman, with a swap button, a live rate line, Toman words preview, and the same amount listed in the other currencies (Toman and USD first) with tap-to-retarget. API-only refresh; no manual rates or record-as-transaction action.
 - **Jalali Date Picker**: Day calendar → all 12 months → six-year grid, with arrows and Today.
 - **Settings Customization**: Home section/budget configuration lives in More → Settings, not on the Home page.
 - **Clean first run + guided start**: a new device starts with an empty ledger — only the starter categories, accounts, merchants, tags and quick titles are seeded, so there is no dummy data to delete. A short, skippable walkthrough (7 steps) opens on first launch and can be replayed any time from **More → راهنمای شروع / Getting started**, which also lists the topics and links to the optional sample data.
