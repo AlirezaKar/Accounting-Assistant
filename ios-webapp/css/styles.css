@@ -5581,3 +5581,314 @@ body.tutorial-open {
   margin: 0;
   color: var(--expense);
 }
+
+/* --- Currency ↔ currency converter ---------------------------------------
+   Two legs (what you have / what you get) with a swap control between them.
+   Everything is sized for one hand on an iPhone: the amount is the biggest
+   thing on the page, the currency pickers sit on the same line as the amount
+   they belong to, and long Persian names truncate instead of pushing the
+   select off screen. */
+.conv-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.conv-card-head {
+  margin-bottom: 0;
+}
+
+.conv-refresh {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.conv-updated {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-muted);
+}
+
+.conv-pair {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.conv-leg {
+  background: var(--bg-card-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  min-width: 0;
+}
+
+/* Label on one side, the currency picker on the other: the picker names the
+   unit for the number printed immediately below it, and nothing has to share a
+   line with a 27px amount (which is what truncated long Persian names). */
+.conv-leg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.conv-leg .form-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0;
+  color: var(--text-muted);
+  flex: 0 0 auto;
+}
+
+.conv-amount {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 2px 0 var(--space-1);
+  min-height: 42px;
+  font-family: var(--font-numbers);
+  font-size: 30px;
+  font-weight: 780;
+  line-height: 1.2;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.conv-amount:focus {
+  border: 0;
+  box-shadow: none;
+}
+
+/* The number grows with what was typed, but it may never push the card wider
+   than the phone: it wraps instead of overflowing. */
+input.conv-amount {
+  text-align: start;
+}
+
+output.conv-amount {
+  overflow-wrap: anywhere;
+  color: var(--income);
+}
+
+output.conv-amount.is-empty {
+  color: var(--text-muted);
+}
+
+/* A native select shrinks its own label; give it a real width and let the text
+   be clipped by the platform rather than by a 46% cap. */
+.conv-currency {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: 62%;
+  min-height: var(--control-height-sm);
+  padding-inline: var(--space-2) var(--space-5);
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+}
+
+.conv-swap-row {
+  display: flex;
+  justify-content: center;
+  margin: calc(var(--space-2) * -1) 0;
+  position: relative;
+  z-index: 1;
+}
+
+.conv-swap-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition: transform var(--motion-fast), background-color var(--motion-fast);
+}
+
+.conv-swap-btn:active {
+  transform: scale(0.96);
+  background: var(--accent-soft);
+}
+
+/* The arrows point along the reading direction of the pair. */
+html[dir="rtl"] .conv-swap-btn svg {
+  transform: scaleX(-1);
+}
+
+.conv-rate-line {
+  margin: var(--space-3) 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.conv-words {
+  margin: var(--space-1) 0 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--income);
+  overflow-wrap: anywhere;
+}
+
+.conv-no-rate {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.conv-others-card {
+  margin-top: var(--space-3);
+}
+
+.conv-others {
+  display: grid;
+  gap: 0;
+}
+
+/* One tap on a row answers "and in this one?" up top. */
+.conv-other-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-1);
+  border-top: 1px solid var(--border-color);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  transition: background-color var(--motion-fast);
+}
+
+.conv-other-row:first-child {
+  border-top: 0;
+}
+
+.conv-other-row:active,
+.conv-other-row:focus-visible {
+  background: var(--accent-soft);
+  outline: none;
+}
+
+.conv-other-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conv-other-flag {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.conv-other-value {
+  flex: 0 0 auto;
+  font-size: 14.5px;
+  font-weight: 780;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.conv-other-value small {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-inline-start: 2px;
+}
+
+.conv-hint {
+  margin: var(--space-3) 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+/* Screen-reader-only labels for the two currency pickers, which are named by
+   the visible "Amount" / "Equals" labels on their line. */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* A very narrow phone: the amount and its picker still fit on one line. */
+@media (max-width: 360px) {
+  .conv-amount {
+    font-size: 23px;
+  }
+
+  .conv-currency {
+    max-width: 44%;
+    font-size: 11.5px;
+  }
+}
+
+/* The full localised currency name sits under its number, where it has a whole
+   line and can never be clipped like it would be inside the picker. */
+.conv-leg-name {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The typed amount and the answer sit on the same edge of their legs (the start
+   edge: right in Persian, left in English), so the pair reads as one column. */
+.conv-amount {
+  text-align: start;
+}
+
+/* Long totals step the type down instead of clipping, and never slide under
+   the field's clear (×) button. */
+.conv-leg .clearable-field > .conv-amount {
+  padding-inline-end: 32px;
+}
+
+.conv-amount.is-long {
+  font-size: 23px;
+}
+
+.conv-amount.is-longer {
+  font-size: 17.5px;
+  letter-spacing: -0.2px;
+}
