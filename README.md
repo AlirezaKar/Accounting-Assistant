@@ -61,8 +61,11 @@ Accounting-Assistant/
   - No PIN, CVV2, or expiry fields. Local storage is encrypted, and the UI exports password-protected JSON backups compatible across both platforms.
 - **📅 Layered Jalali Calendar**: Open a transaction's date field for the full month calendar. Tap the heading for all 12 months, then again for a six-year grid. Arrows navigate at the current layer; Today remains available.
 - **⚙️ Read-Only Overview**: Dashboard configuration and budget assignment are available from Settings → سفارشی‌سازی (on iPhone: More → Settings), leaving the Overview focused on data.
-- **💱 Currency → Toman Converter**:
-  - One amount box and currency selector, with the selected unit rate, Toman result, and words preview.
+- **💱 Currency ⇄ Currency Converter**:
+  - Two sides, any pair: pick the currency you have and the one you want (Toman is just another currency in both lists), type an amount, and the converted value updates as you type — `100 JPY → 116,000 IRT` or `100 JPY → 0.5943 EUR`.
+  - A **swap** button between the two sides flips them and carries the amount with it, so the number on screen keeps its meaning; picking in a list the currency already on the other side turns the pair around instead of showing it twice.
+  - Under the pair, the same amount in every other currency (Toman and the dollar first) — tap a row to make that currency the target. A unit with no saved rate stays listed, says so, and shows a dash rather than a wrong number.
+  - Live rate line (`1 JPY = 1,160 IRT`), Persian/English number formatting, Toman words preview when the target is Toman, precision that fits the number (whole Toman, 2–6 decimals for small figures), and long amounts step the type down instead of clipping.
   - API-only refresh; no manual rate controls or “record as transaction” action.
 - **📈 Analytics & Monthly Budget**:
   - Category Donut Chart & percentage bars, Essential vs. Optional Wants breakdown, Bank Card balances, and Monthly Expense Budget progress tracker.
