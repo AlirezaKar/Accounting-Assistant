@@ -54,10 +54,11 @@ async function main() {
   console.log(`→ ${host}${url.includes("-pooler") ? " (pooled)" : " (direct)"}`);
 
   try {
-    await pool.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
-      name text PRIMARY KEY,
-      applied_at timestamptz NOT NULL DEFAULT now()
-    )`);
+    // The same bookkeeping table the deployed /api/admin/migrate uses, so a
+    // migration applied from either place is seen by both.
+    await pool.query(require("./schema-bookkeeping.cjs").CREATE_SQL);
+    // An older runner made the table without a checksum column.
+    await pool.query(`ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS checksum text`);
     const { rows } = await pool.query("SELECT name FROM schema_migrations");
     const done = new Set(rows.map((row) => row.name));
     const files = fs
@@ -79,7 +80,10 @@ async function main() {
       await pool.query("BEGIN");
       try {
         await pool.query(sqlText);
-        await pool.query("INSERT INTO schema_migrations (name) VALUES ($1)", [file]);
+        await pool.query("INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2)", [
+          file,
+          require("node:crypto").createHash("sha256").update(sqlText).digest("hex").slice(0, 32)
+        ]);
         await pool.query("COMMIT");
         applied += 1;
         console.log(`✓ ${file} — applied`);

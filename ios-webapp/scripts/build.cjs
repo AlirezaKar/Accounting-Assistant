@@ -82,6 +82,7 @@ check("api handlers", () => {
     "api/feedback/[id].js",
     "api/admin/tickets.js",
     "api/admin/session.js",
+    "api/admin/migrate.js",
     "api/devices/register.js",
     "api/telegram/webhook.js",
     "api/health.js"
@@ -122,6 +123,7 @@ check("migrations", () => {
     "api/feedback/[id].js",
     "api/admin/tickets.js",
     "api/admin/session.js",
+    "api/admin/migrate.js",
     "api/devices/register.js",
     "api/telegram/webhook.js",
     "api/health.js",
@@ -132,7 +134,23 @@ check("migrations", () => {
   const lib = read("api/_lib/tickets.js");
   if (/CREATE TABLE/i.test(handlerSources)) throw new Error("a handler creates tables; use db/migrations");
   if (/CREATE TABLE/i.test(lib)) throw new Error("api/_lib/tickets.js creates tables; use db/migrations");
-  return `${files.length} migration(s)`;
+  // Every table the query layer touches must be created by a migration. This is
+  // the drift that broke admin sign-in in production: the code and REQUIRED_SCHEMA
+  // knew about admin_auth_failures, the deployment never had it.
+  const created = new Set(
+    [...schema.matchAll(/CREATE TABLE(?: IF NOT EXISTS)?\s+([a-z_][a-z0-9_]*)/gi)].map((m) => m[1].toLowerCase())
+  );
+  const used = new Set(
+    [...lib.matchAll(/\b(?:FROM|JOIN|INTO|UPDATE)\s+([a-z_][a-z0-9_]*)/gi)]
+      .map((m) => m[1].toLowerCase())
+      .filter((name) => !["select", "where", "set", "values", "information_schema"].includes(name))
+  );
+  const inRequired = new Set(
+    [...lib.matchAll(/name:\s*"([a-z_][a-z0-9_]*)"/gi)].map((m) => m[1].toLowerCase())
+  );
+  const orphans = [...new Set([...used, ...inRequired])].filter((name) => !created.has(name));
+  if (orphans.length) throw new Error(`no migration creates ${orphans.join(", ")}`);
+  return `${files.length} migration(s), ${created.size} tables`;
 });
 
 // 7. Env vars the code reads must be documented for the next person.

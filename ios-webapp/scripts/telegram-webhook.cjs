@@ -84,6 +84,20 @@ async function main() {
     return;
   }
   console.log(`✓ webhook set to ${url}`);
+
+  // The command menu Telegram shows when you type "/" in the chat. Without this
+  // the commands work but nobody can discover them.
+  const commands = [
+    { command: "pending", description: "Tickets still waiting (optionally /pending 5)" },
+    { command: "list", description: "The inbox — /list, /list pending, /list answered" },
+    { command: "show", description: "One ticket in full: /show FB-XXXXXX" },
+    { command: "reply", description: "Answer a ticket: /reply FB-XXXXXX your answer" },
+    { command: "delete", description: "Delete a ticket: /delete FB-XXXXXX" },
+    { command: "stats", description: "How many are pending, answered and of each kind" },
+    { command: "help", description: "What every command does" }
+  ];
+  const menu = await api("setMyCommands", { commands });
+  console.log(menu.ok ? `✓ ${commands.length} commands registered with the bot menu` : `· command menu not set: ${JSON.stringify(menu)}`);
   console.log("  Send /help to your bot in the admin chat to check it.");
 }
 

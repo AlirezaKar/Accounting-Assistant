@@ -40,6 +40,7 @@ const ROUTES = [
   { pattern: /^\/api\/feedback\/([^/]+)$/, file: "api/feedback/[id].js", param: "id" },
   { pattern: /^\/api\/admin\/tickets$/, file: "api/admin/tickets.js" },
   { pattern: /^\/api\/admin\/session$/, file: "api/admin/session.js" },
+  { pattern: /^\/api\/admin\/migrate$/, file: "api/admin/migrate.js" },
   { pattern: /^\/api\/devices\/register$/, file: "api/devices/register.js" },
   { pattern: /^\/api\/telegram\/webhook$/, file: "api/telegram/webhook.js" },
   { pattern: /^\/api\/health$/, file: "api/health.js" }

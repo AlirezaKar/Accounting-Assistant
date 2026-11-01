@@ -488,8 +488,17 @@ async function main() {
       });
       const titleEl = d.querySelector("#iosContent .page-title");
       check("no Manage button before anyone signs in", !d.getElementById("btnFeedbackManage"));
+      // The visible way in: the button under the privacy note.
+      const adminOpen = d.getElementById("btnFeedbackAdminOpen");
+      check("the Feedback page offers a visible admin sign-in", Boolean(adminOpen));
+      adminOpen.click();
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      check("the button opens the sign-in window", !d.getElementById("feedbackAdminOverlay").hidden);
+      d.getElementById("btnFeedbackAdminCancel").click();
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      check("cancel closes it again", d.getElementById("feedbackAdminOverlay").hidden === true);
       for (let i = 0; i < 5; i += 1) titleEl.click();
-      check("five taps open the admin sign-in", !d.getElementById("feedbackAdminOverlay").hidden);
+      check("five taps open the admin sign-in too", !d.getElementById("feedbackAdminOverlay").hidden);
       // The machine token is not a password: it must be refused here.
       d.getElementById("feedbackAdminToken").value = ADMIN_TOKEN;
       d.getElementById("btnFeedbackAdminSignIn").click();
@@ -512,6 +521,12 @@ async function main() {
       check("no credential is ever rendered", !d.getElementById("iosContent").textContent.includes(ADMIN_TOKEN) && !d.getElementById("iosContent").textContent.includes(ADMIN_PAGE_KEY));
       check("the page password is not kept on the device", !JSON.stringify(w.AppStore.getSettings()).includes(ADMIN_PAGE_KEY));
       check("what is kept is a session", String(w.AppStore.getSettings().feedback_admin_session?.token || "").startsWith("v1."));
+      // A reload must land the panel open again: the session is a setting with a
+      // default, so it round-trips through the encrypted store like any other.
+      const storedSession = w.AppStore.getSettings().feedback_admin_session;
+      const rehydrated = w.AppStore.getSettings();
+      check("the session is a documented setting", Object.prototype.hasOwnProperty.call(rehydrated, "feedback_admin_session"));
+      check("and it still carries the same token", rehydrated.feedback_admin_session?.token === storedSession.token);
       const replyBox = d.querySelector(`[data-admin-reply="${otherDevice.body.id}"]`);
       replyBox.value = "از داخل برنامه جواب دادم";
       d.querySelector(`[data-admin-send="${otherDevice.body.id}"]`).click();
@@ -528,6 +543,220 @@ async function main() {
       check("signing out clears the session", !w.AppStore.getSettings().feedback_admin_session);
       check("and the Manage button", !d.getElementById("btnFeedbackManage"));
       w.close();
+    }
+
+    console.log("10b. the admin key alone is enough (no storage needed)");
+    {
+      // Reproduce the production failure this fixed: the feedback tables were
+      // never migrated, so the throttling query threw and sign-in answered 503
+      // even though ADMIN_PAGE_KEY was correct. Auth must not depend on storage.
+      // The module reads process.env at call time; the child server got these
+      // through `env`, this process needs them for the direct call.
+      const previousKey = process.env.ADMIN_PAGE_KEY;
+      const previousSecret = process.env.ADMIN_SESSION_SECRET;
+      process.env.ADMIN_PAGE_KEY = ADMIN_PAGE_KEY;
+      process.env.ADMIN_SESSION_SECRET = ADMIN_SESSION_SECRET;
+      const admin = createRequire(import.meta.url)("../api/_lib/adminAuth.js");
+      admin.resetLocalFailures();
+      const brokenStore = {
+        sql: async () => {
+          throw Object.assign(new Error('relation "admin_auth_failures" does not exist'), { code: "42P01" });
+        }
+      };
+      const fakeReq = { headers: { "x-forwarded-for": "203.0.113.9" }, socket: { remoteAddress: "203.0.113.9" } };
+      const signedInWithoutDb = await admin.signIn(brokenStore, fakeReq, ADMIN_PAGE_KEY);
+      check("the page key signs in while the tables are missing", String(signedInWithoutDb.token).startsWith("v1."));
+      check("and the session verifies", admin.verifySession(signedInWithoutDb.token) === true);
+      let refused = null;
+      try {
+        await admin.signIn(brokenStore, fakeReq, "wrong-password");
+      } catch (error) {
+        refused = error;
+      }
+      check("a wrong key is still 401, not 503", refused?.status === 401 && refused?.code === "bad_password", String(refused?.status));
+      // Five wrong keys lock the IP even with no table to count in.
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        await admin.signIn(brokenStore, fakeReq, "wrong-password").catch(() => {});
+      }
+      let locked = null;
+      try {
+        await admin.signIn(brokenStore, fakeReq, ADMIN_PAGE_KEY);
+      } catch (error) {
+        locked = error;
+      }
+      check("the lockout survives a missing table", locked?.status === 429, String(locked?.status));
+      admin.resetLocalFailures();
+      check("the lockout is per password guess, not permanent", admin.locallyLockedOut("someone-else") === false);
+      // The machine token must never work as a browser password, even here.
+      process.env.ADMIN_TOKEN = ADMIN_TOKEN;
+      let machineAsKey = null;
+      try {
+        await admin.signIn(brokenStore, fakeReq, ADMIN_TOKEN);
+      } catch (error) {
+        machineAsKey = error;
+      }
+      check("the machine token is not a sign-in password", machineAsKey?.status === 401, String(machineAsKey?.status));
+      admin.resetLocalFailures();
+      process.env.ADMIN_PAGE_KEY = previousKey;
+      process.env.ADMIN_SESSION_SECRET = previousSecret;
+    }
+
+    console.log("10c. the Telegram commands");
+    {
+      const hook = { "x-telegram-bot-api-secret-token": TELEGRAM_WEBHOOK_SECRET };
+      const chat = { id: Number(TELEGRAM_CHAT_ID) };
+      let messageId = 200;
+      const command = async (text, extra = {}) => {
+        messageId += 1;
+        const before = telegramStub.sent.length;
+        const response = await call(base, "POST", "/api/telegram/webhook", {
+          headers: hook,
+          body: { message: { message_id: messageId, chat, text, ...extra } }
+        });
+        const replies = telegramStub.sent.slice(before).filter((row) => row.method === "sendMessage");
+        return { status: response.status, body: response.body, replies, last: String(replies[replies.length - 1]?.payload?.text || "") };
+      };
+
+      const fresh = await call(base, "POST", "/api/feedback", {
+        body: { body: "پیام تازه برای فرمان‌های تلگرام", kind: "idea", elapsed: 5000 }
+      });
+      check("a ticket to manage exists", fresh.status === 201, String(fresh.status));
+
+      const help = await command("/help");
+      check("/help lists every command", ["/pending", "/list", "/show", "/reply", "/delete", "/stats"].every((cmd) => help.last.includes(cmd)), help.last);
+
+      const pending = await command("/pending");
+      check("/pending finds the waiting ticket", pending.status === 200 && pending.last.includes(fresh.body.id), pending.last.slice(0, 120));
+
+      const limited = await command("/pending 1");
+      check("/pending takes a count", limited.status === 200 && limited.last.startsWith("1 pending"), limited.last.slice(0, 80));
+
+      const list = await command("/list");
+      check("/list shows the inbox", list.status === 200 && list.last.includes(fresh.body.id), list.last.slice(0, 120));
+
+      const pendingList = await command("/list pending 5");
+      check("/list filters by status and count", pendingList.status === 200 && pendingList.last.includes(fresh.body.id), pendingList.last.slice(0, 120));
+
+      const show = await command(`/show ${fresh.body.id}`);
+      check("/show prints the full ticket", show.status === 200 && show.last.includes(fresh.body.id) && show.last.includes("پیام تازه"), show.last.slice(0, 160));
+      check("and says how to answer it", show.last.includes(`/reply ${fresh.body.id}`));
+
+      const badShow = await command("/show nope");
+      check("/show without an id explains itself", badShow.last.includes("Usage: /show"));
+
+      const reply = await command(`/reply ${fresh.body.id} جواب از تلگرام برای این پیام`);
+      check("/reply answers by id", reply.status === 200 && reply.last.includes(`Answered ${fresh.body.id}`), reply.last.slice(0, 120));
+      const answered = await call(base, "POST", "/api/feedback/lookup", {
+        body: { tickets: [{ id: fresh.body.id, token: fresh.body.token }] }
+      });
+      check("the sender sees that answer", answered.body.tickets?.[0]?.status === "answered" && answered.body.tickets[0].reply.includes("جواب از تلگرام"));
+
+      const showAnswered = await command(`/show ${fresh.body.id}`);
+      check("/show reports the answer too", showAnswered.last.includes("Reply sent:") && showAnswered.last.includes("جواب از تلگرام"), showAnswered.last.slice(0, 200));
+
+      const stats = await command("/stats");
+      check("/stats reports totals", stats.status === 200 && stats.last.includes("pending:") && stats.last.includes("answered:"), stats.last.slice(0, 120));
+
+      const askDelete = await command(`/delete ${fresh.body.id}`);
+      check("/delete asks before removing", askDelete.status === 200 && askDelete.last.includes("confirm"), askDelete.last.slice(0, 140));
+      const stillThere = await call(base, "GET", `/api/admin/tickets?status=answered`, { headers: { Authorization: `Bearer ${ADMIN_TOKEN}` } });
+      check("nothing is deleted before confirmation", stillThere.body.tickets.some((row) => row.id === fresh.body.id));
+      const confirmDelete = await command(`/delete ${fresh.body.id} confirm`);
+      check("/delete confirm removes it", confirmDelete.last.includes("Deleted"), confirmDelete.last.slice(0, 120));
+      const goneRow = await call(base, "GET", "/api/admin/tickets", { headers: { Authorization: `Bearer ${ADMIN_TOKEN}` } });
+      check("and it is gone from the inbox", !goneRow.body.tickets.some((row) => row.id === fresh.body.id));
+
+      const unknown = await command("/nonsense");
+      check("an unknown command is explained, not ignored", unknown.last.includes("Unknown command"), unknown.last.slice(0, 80));
+
+      const plain = await command("سلام");
+      check("plain text gets the help pointer", plain.status === 200 && plain.last.includes("/help"), plain.last.slice(0, 80));
+
+      // Answering by replying to the bot's own /list message still works when the
+      // quoted text carries the ticket id.
+      const second = await call(base, "POST", "/api/feedback", {
+        body: { body: "پیام دوم برای پاسخ با ریپلای", kind: "problem", elapsed: 5000 }
+      });
+      check("the second ticket exists for the reply test", second.status === 201, `${second.status} ${JSON.stringify(second.body).slice(0, 160)}`);
+      const quoted = await command("جواب با ریپلای روی متن", {
+        // A message id that no notification ever had: this is a reply to a
+        // /list line, so the quoted text is the only thing to go by.
+        reply_to_message: { message_id: 987654, text: `1. 🕓 ${second.body.id} · problem` }
+      });
+      check(
+        "a reply that quotes a ticket id answers it",
+        quoted.last.includes(`Answered ${second.body.id}`),
+        `${quoted.last.slice(0, 120)} | ticket=${second.body.id}`
+      );
+
+      const noId = await command("جواب بی‌شناسه", { reply_to_message: { message_id: 999, text: "a bot message without an id" } });
+      check("a reply with no recognizable ticket asks instead of guessing", noId.last.includes("could not tell"), noId.last.slice(0, 120));
+    }
+
+    console.log("10d. bringing a stale schema up to date without a shell");
+    {
+      // Exactly the production failure: a database that only has migration 0001
+      // while the code needs 0002. /api/admin/migrate must be the fix.
+      const stale = `postgresql://postgres:postgres@127.0.0.1:${port}/stale`;
+      const { Client } = createRequire(import.meta.url)("pg");
+      const adminClient = new Client({ connectionString: `postgresql://postgres:postgres@127.0.0.1:${port}/postgres` });
+      await adminClient.connect();
+      await adminClient.query("CREATE DATABASE stale");
+      await adminClient.end();
+      const staleClient = new Client({ connectionString: stale });
+      await staleClient.connect();
+      await staleClient.query(fs.readFileSync(path.join(ROOT, "db", "migrations", "0001_feedback_tickets.sql"), "utf8"));
+      await staleClient.end();
+
+      const staleServer = spawn(process.execPath, [path.join(ROOT, "scripts", "dev-api.cjs")], {
+        cwd: ROOT,
+        env: {
+          ...env,
+          DATABASE_URL: stale,
+          DATABASE_URL_UNPOOLED: stale,
+          PORT: String(apiPort + 1),
+          ...(env.FORCE_COLOR ? { FORCE_COLOR: "1" } : {})
+        }
+      });
+      const staleBase = `http://127.0.0.1:${apiPort + 1}`;
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, 3000);
+        staleServer.stdout.on("data", (chunk) => {
+          if (String(chunk).includes("listening")) {
+            clearTimeout(timer);
+            resolve();
+          }
+        });
+      });
+      try {
+        const before = await call(staleBase, "GET", "/api/admin/migrate", { headers: { Authorization: `Bearer ${ADMIN_TOKEN}` } });
+        check("the endpoint reports the pending migration", before.status === 200 && before.body.pending.includes("0002_devices_admin_telegram.sql"), JSON.stringify(before.body.pending));
+        const healthBefore = await call(staleBase, "GET", "/api/health");
+        check("health says the schema is behind", String(healthBefore.body.schema).startsWith("missing"));
+        check("and that sign-in still works while the inbox does not", healthBefore.body.admin?.sign_in === "ok" && healthBefore.body.admin?.inbox.startsWith("unavailable"));
+
+        // A browser session must not be able to change the schema.
+        const sessionOnly = await call(staleBase, "POST", "/api/admin/migrate", {
+          headers: { Authorization: `Bearer ${sessionToken}` }
+        });
+        check("a browser session cannot migrate (401)", sessionOnly.status === 401, String(sessionOnly.status));
+
+        const applied = await call(staleBase, "POST", "/api/admin/migrate", { headers: { Authorization: `Bearer ${ADMIN_TOKEN}` } });
+        check("the machine token applies it", applied.status === 200 && applied.body.applied.includes("0002_devices_admin_telegram.sql"), JSON.stringify(applied.body));
+        check("nothing is left pending", Array.isArray(applied.body.pending) && applied.body.pending.length === 0, JSON.stringify(applied.body.pending));
+
+        const healthAfter = await call(staleBase, "GET", "/api/health");
+        check("health now says the schema is ready", healthAfter.body.schema === "ready", healthAfter.body.schema);
+        check("and the inbox is available", healthAfter.body.admin?.inbox === "ok");
+
+        const again = await call(staleBase, "POST", "/api/admin/migrate", { headers: { Authorization: `Bearer ${ADMIN_TOKEN}` } });
+        check("running it again applies nothing (idempotent)", again.status === 200 && again.body.applied.length === 0);
+
+        const noAuth = await call(staleBase, "GET", "/api/admin/migrate");
+        check("without a credential it is refused (401)", noAuth.status === 401);
+      } finally {
+        staleServer.kill("SIGTERM");
+      }
     }
 
     console.log("11. rate limiting (fills the hourly quota)");

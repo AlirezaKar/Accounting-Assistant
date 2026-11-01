@@ -142,23 +142,57 @@ vars only reach a new deployment). `GET /api/health` should report
    | You send | What happens |
    | --- | --- |
    | a reply to a ticket notification | that text is saved as the ticket's answer |
+   | a reply to any bot line quoting `FB-…` (a `/list` or `/pending` row) | the same, to that ticket |
    | `/reply FB-7K3QX9 your answer` | the same, by id |
-   | `/pending` | the tickets still waiting |
-   | `/help` | the three lines above |
+   | `/pending` or `/pending 5` | the oldest tickets still waiting |
+   | `/list` · `/list pending` · `/list answered` · `/list 20` | the inbox, newest first |
+   | `/show FB-7K3QX9` | one ticket in full, with the answer already sent |
+   | `/delete FB-7K3QX9` | asks first; the same command again with `confirm` deletes it |
+   | `/stats` | how many are pending, answered and of each kind |
+   | `/help` | the list above |
 
    The notification's message id is stored next to the ticket id, so a reply maps
    back even when Telegram rewrites the text. Messages from any other chat are
-   ignored, and the answer is saved through the same function the panel uses.
+   ignored, and every answer is saved through the same function the panel uses.
+   A command that hits a storage problem reports what to run in the chat instead
+   of failing the webhook (Telegram would retry a 500 forever).
 
 ### Managing tickets from the phone
 
-Open **More → Feedback**, then **tap the page title five times**: the sign-in
-window asks for `ADMIN_PAGE_KEY`. The password is exchanged once at
+Open **More → Feedback**, then press **«ورود مدیر» / “Admin sign-in”** (the button
+under the privacy note; five taps on the page title opens the same window). It
+asks for `ADMIN_PAGE_KEY`. The password is exchanged once at
 `POST /api/admin/session` for a 12-hour HMAC session; only the session is kept,
-in the encrypted app state. From then on that device shows a **Manage** button,
+in the encrypted app state — so the panel is still open after a reload, and the
+password is never stored. From then on that device shows a **Manage** button,
 which opens an inbox inside the app — every ticket, «در انتظار / پاسخ داده»
 filters, the sender's email as a mailto link, and a reply box per ticket.
 «خروج» drops the session.
+
+### A schema that is behind (the "admin does not work" case)
+
+`GET /api/health` names anything missing. If `schema` says `missing (…)` — for
+example a deployment that ran migration 0001 but not 0002 — the inbox cannot
+read tickets, and the fix used to need a shell and the direct Neon URL. Now the
+deployed app can do it, with the **machine** `ADMIN_TOKEN` (a browser session is
+refused on purpose):
+
+```bash
+curl -H "Authorization: Bearer $ADMIN_TOKEN" https://your-app.vercel.app/api/admin/migrate
+curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" https://your-app.vercel.app/api/admin/migrate
+```
+
+`GET` lists what is pending; `POST` applies it exactly once (it records each file
+in `schema_migrations` and holds an advisory lock, so two calls cannot race) and
+is safe to repeat. `npm run db:migrate` still does the same thing locally, and both
+share one bookkeeping definition (`scripts/schema-bookkeeping.cjs`).
+
+Signing in needs **only** the page key: the throttling counter is kept in the
+database and in memory, and a missing or unreachable table is treated as "no
+counter", so a deployment whose migrations have not run yet still signs in and
+says why the inbox is empty instead of refusing the password. Reading and
+answering tickets does need the tables — `GET /api/health` reports
+`"admin": {"sign_in": "ok", "inbox": "unavailable until npm run db:migrate"}`.
 
 - Two credentials, on purpose: the password is never stored on a device, and the
   machine `ADMIN_TOKEN` cannot be obtained from one — so a stolen device or a
