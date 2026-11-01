@@ -3752,7 +3752,7 @@ html[dir="ltr"] .switch.on::after {
   z-index: 200;
   background: var(--hero-bg);
   color: var(--hero-text);
-  padding: 12px 16px;
+  padding: 10px 10px 10px 16px;
   border-radius: 13px;
   font-size: 12.5px;
   font-weight: 700;
@@ -3760,13 +3760,109 @@ html[dir="ltr"] .switch.on::after {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease, transform 0.2s ease;
-  max-width: 90vw;
-  text-align: center;
+  max-width: calc(90vw - 8px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: start;
 }
 
 .ios-toast.show {
   opacity: 1;
   transform: translate(-50%, 0);
+  /* Only a message that is on screen can be dismissed. */
+  pointer-events: auto;
+}
+
+.ios-toast-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The same ✕ the text boxes carry: small round outline on the notice's own
+   surface, so "close this message" looks like the gesture people already know. */
+.notice-close {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.notice-close svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+.notice-close:hover,
+.notice-close:focus-visible {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  outline: none;
+}
+
+/* Every inline warning ends with that same ✕, on its trailing edge, without
+   stealing the text's room: the message wraps and the button stays put. */
+.notice-inline {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  transition: opacity 0.14s ease;
+}
+
+.notice-inline.is-closing {
+  opacity: 0;
+}
+
+.notice-inline .notice-close {
+  margin-inline-start: auto;
+  color: inherit;
+}
+
+.notice-inline > :not(.notice-close) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* A warning built as a block (title + text + buttons) keeps its own layout: the
+   ✕ floats on the first line instead of becoming a column. */
+.sheet-warning.notice-inline {
+  display: block;
+  position: relative;
+  padding-inline-end: calc(var(--space-3) + 30px);
+}
+
+.sheet-warning.notice-inline .notice-close {
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
+  margin: 0;
+}
+
+.notice-inline[hidden] {
+  display: none;
+}
+
+/* Coloured message lines are flex rows now, so their tuned margins still apply
+   to the text rather than to the row itself. */
+.conv-no-rate.notice-inline,
+.color-hex-error.notice-inline,
+.micro-preset-error.notice-inline {
+  align-items: center;
 }
 
 /* Top Undo banner (3-second depleting progress bar) */
@@ -4102,6 +4198,107 @@ html[dir="ltr"] .switch.on::after {
   border-color: var(--text-primary);
 }
 
+/* A hand-picked glyph or colour joins the row it belongs to, marked so it is
+   clear it is not one of the ready-made swatches. */
+.quick-create-swatch.is-custom,
+.quick-create-dot.is-custom {
+  position: relative;
+}
+
+.quick-create-swatch.is-custom {
+  font-size: 17px;
+}
+
+.quick-create-dot.is-custom {
+  box-shadow: inset 0 0 0 2px var(--bg-card), 0 0 0 1px var(--border-color);
+}
+
+.quick-create-swatch.is-custom::after,
+.quick-create-dot.is-custom::after {
+  content: "";
+  position: absolute;
+  inset-block-end: -2px;
+  inset-inline-end: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 1.5px solid var(--bg-card);
+}
+
+/* Free-form icon + colour row: a text box that accepts any emoji, and either the
+   platform colour wheel or a typed hex code. Both wrap on a narrow phone rather
+   than squeezing the field to nothing. */
+.quick-create-custom-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.quick-create-icon-input {
+  flex: 1 1 120px;
+  min-width: 0;
+  min-height: var(--control-height-sm);
+  text-align: center;
+  font-size: 18px;
+}
+
+.quick-create-custom-row .btn-compact {
+  flex: 0 0 auto;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.quick-create-color-pick {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-height-sm);
+  padding: 0 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card-elevated);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* The native colour input is the wheel: keep it small and round so it reads as a
+   swatch, and let the label carry the meaning. */
+.quick-create-color-pick input[type="color"] {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.quick-create-color-pick input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.quick-create-color-pick input[type="color"]::-webkit-color-swatch {
+  border: 1px solid var(--border-color);
+  border-radius: 50%;
+}
+
+.quick-create-hex-input {
+  flex: 1 1 90px;
+  min-width: 0;
+  min-height: var(--control-height-sm);
+  text-align: center;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
 /* The model fields inside the window (accounts have several). */
 .quick-create-fields {
   display: grid;
@@ -4111,6 +4308,12 @@ html[dir="ltr"] .switch.on::after {
 
 .quick-create-fields .form-group {
   margin: 0;
+}
+
+.quick-create-visual {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
 }
 
 .quick-create-visual[hidden] {
@@ -4501,6 +4704,78 @@ select.ios-select option.select-create-option {
 
   .dynamic-island {
     display: none !important;
+  }
+
+  /* ========================================================================
+     Keyboard up (body.kb-open, set from visualViewport in app.js)
+
+     A phone keyboard shrinks the *visual* viewport, not the layout viewport, so
+     a shell pinned with `inset: 0` keeps its full height: the field being typed
+     in ends up behind the keyboard, the sheet's sticky Save bar sits underneath
+     it, and the end of the page can never be scrolled into reach. While a
+     keyboard is up, the shell, any open sheet and the centred windows are bound
+     to the visual viewport instead, and the dock steps out of the way so the
+     form gets the room.
+     ====================================================================== */
+  body.kb-open .app-shell {
+    height: var(--vv-height, 100dvh);
+    min-height: 0;
+    top: var(--vv-top, 0);
+    bottom: auto;
+  }
+
+  /* The dock is not reachable while typing, and its 60px belongs to the form. */
+  body.kb-open .ios-tabbar {
+    display: none;
+  }
+
+  body.kb-open .ios-content {
+    /* The last row can still be scrolled clear of the keyboard edge. */
+    padding-bottom: var(--space-3);
+  }
+
+  /* The sheet is a child of a fixed backdrop: both take the visual viewport
+     while the keyboard is up, so the sheet's scroll ends just above the
+     keyboard and its sticky footer rides that edge instead of below it. */
+  body.kb-open .modal-backdrop {
+    top: var(--vv-top, 0);
+    bottom: auto;
+    height: var(--vv-height, 100dvh);
+  }
+
+  body.kb-open .ios-sheet {
+    max-height: calc(var(--vv-height, 100dvh) - 10px);
+  }
+
+  /* Windows that centre themselves were sized against 88vh of a viewport the
+     keyboard covers: fit them to what is visible, and let them scroll. */
+  body.kb-open .recovery-backdrop {
+    top: var(--vv-top, 0);
+    bottom: auto;
+    height: var(--vv-height, 100dvh);
+    padding-top: var(--space-3);
+    padding-bottom: var(--space-3);
+  }
+
+  body.kb-open .quick-create-card,
+  body.kb-open .recovery-card {
+    max-height: calc(var(--vv-height, 100dvh) - 26px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* With the keyboard up the wheel/hex row is what is being edited: keep the
+     field and its button side by side. */
+  body.kb-open .quick-create-custom-row {
+    flex-wrap: nowrap;
+  }
+
+  /* Notices are pinned to the layout viewport, so while a keyboard covers that
+     part of the screen they would be invisible - and a validation message that
+     cannot be seen is no message at all. Lift them onto the visible strip. */
+  body.kb-open .ios-toast {
+    bottom: calc(var(--kb-height, 0px) + 14px);
+    max-width: calc(100vw - 32px);
   }
 }
 
