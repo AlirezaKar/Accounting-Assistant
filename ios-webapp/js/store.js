@@ -336,7 +336,12 @@ window.AppStore = (() => {
         // Saved micro-transaction presets: [{ id, label, amount_toman, category }]
         micro_presets: [],
         last_rate_update: "",
-        onboarding_done: false
+        onboarding_done: false,
+        // Personalization answers from More -> Personalization ({ style, progress,
+        // cadence, accountability, completedAt }). Empty means "not asked yet".
+        motivation: { style: "", progress: "", cadence: "", accountability: "", completedAt: "" },
+        // Last time the in-app reminder was shown (ISO date) so cadence is honoured.
+        motivation_last_notice: ""
       },
       cms_items: getDefaultCmsItems(),
       currencies: JSON.parse(JSON.stringify(window.AppI18n.DEFAULT_CURRENCIES)),
@@ -402,7 +407,9 @@ window.AppStore = (() => {
                 app_recovery_used_at: "",
                 micro_presets: [],
                 last_rate_update: "",
-                onboarding_done: false
+                onboarding_done: false,
+                motivation: { style: "", progress: "", cadence: "", accountability: "", completedAt: "" },
+                motivation_last_notice: ""
               },
               parsed.settings || {}
             ),

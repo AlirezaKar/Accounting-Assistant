@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./assets/icon.svg" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=5.6" />
+  <link rel="stylesheet" href="./css/styles.css?v=5.7" />
 </head>
 <body class="iphone-frame-mode">
   <!-- Desktop Preview Toolbar (automatically hidden on iPhone screens) -->
@@ -76,6 +76,25 @@
     <div class="ios-sheet" id="txModalSheet"></div>
   </div>
 
+  <!-- Personalisation questions (More -> Settings -> Personalisation) -->
+  <div class="tutorial-backdrop motivation-backdrop" id="motivationOverlay" hidden>
+    <div class="tutorial-card motivation-card-win" role="dialog" aria-modal="true" aria-labelledby="motivationTitle" aria-describedby="motivationSub">
+      <div class="tutorial-top">
+        <span class="tutorial-count" id="motivationCount"></span>
+        <button type="button" class="tutorial-skip" id="btnMotivationClose">Close</button>
+      </div>
+      <div class="tutorial-illustration" id="motivationIcon" aria-hidden="true"></div>
+      <h2 class="tutorial-title" id="motivationTitle"></h2>
+      <p class="tutorial-body" id="motivationSub"></p>
+      <div class="tutorial-dots" id="motivationDots" role="progressbar" aria-label="Personalisation progress" aria-valuemin="0"></div>
+      <div class="motivation-body" id="motivationBody"></div>
+      <div class="tutorial-actions">
+        <button type="button" class="btn-secondary tutorial-back" id="btnMotivationBack">Back</button>
+        <button type="button" class="btn-primary tutorial-next" id="btnMotivationNext">Next</button>
+      </div>
+    </div>
+  </div>
+
   <!-- First-run tutorial / walkthrough (also replayable from More -> Getting started) -->
   <div class="tutorial-backdrop" id="tutorialOverlay" hidden>
     <div class="tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle" aria-describedby="tutorialBody">
@@ -91,6 +110,18 @@
         <button type="button" class="btn-secondary tutorial-back" id="btnTutorialBack">Back</button>
         <button type="button" class="btn-primary tutorial-next" id="btnTutorialNext">Next</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Reminder banner: the in-app half of a motivation nudge -->
+  <div class="motivation-banner" id="motivationBanner" role="status" aria-live="polite" hidden>
+    <div class="motivation-banner-row">
+      <div class="motivation-banner-text">
+        <strong id="motivationBannerTitle"></strong>
+        <span id="motivationBannerBody"></span>
+      </div>
+      <button type="button" class="motivation-banner-open" id="btnOpenMotivationBanner">Dashboard</button>
+      <button type="button" class="notice-close motivation-banner-close" id="btnDismissMotivationBanner" aria-label="Close">✕</button>
     </div>
   </div>
 
@@ -306,12 +337,13 @@
   </div>
 
   <!-- Application Scripts -->
-  <script src="./js/i18n.js?v=5.2"></script>
+  <script src="./js/i18n.js?v=5.3"></script>
   <script src="./js/currency-converter.js?v=1.0"></script>
   <script src="./js/secure-storage.js?v=2.0"></script>
   <script src="./js/store.js?v=3.1"></script>
   <script src="./js/jalali-picker.js?v=2.0"></script>
   <script src="./js/biometric.js?v=1.0"></script>
-  <script src="./js/app.js?v=5.6"></script>
+  <script src="./js/motivation.js?v=1.1"></script>
+  <script src="./js/app.js?v=5.7"></script>
 </body>
 </html>
