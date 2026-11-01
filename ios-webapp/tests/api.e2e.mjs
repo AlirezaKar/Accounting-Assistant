@@ -488,17 +488,22 @@ async function main() {
       });
       const titleEl = d.querySelector("#iosContent .page-title");
       check("no Manage button before anyone signs in", !d.getElementById("btnFeedbackManage"));
-      // The visible way in: the button under the privacy note.
-      const adminOpen = d.getElementById("btnFeedbackAdminOpen");
-      check("the Feedback page offers a visible admin sign-in", Boolean(adminOpen));
-      adminOpen.click();
-      await new Promise((resolve) => setTimeout(resolve, 60));
-      check("the button opens the sign-in window", !d.getElementById("feedbackAdminOverlay").hidden);
+      // There is no visible admin control on the page: the only way in is the
+      // five-tap title gesture, so a normal user cannot stumble into it.
+      check("no visible admin sign-in button on the Feedback page", !d.getElementById("btnFeedbackAdminOpen"));
+      // The gesture has to stay deliberate: four taps do nothing, the fifth opens.
+      for (let i = 0; i < 4; i += 1) titleEl.click();
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      check("four taps on the title do nothing", d.getElementById("feedbackAdminOverlay").hidden === true);
+      titleEl.click();
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      check("the fifth tap opens the admin sign-in", !d.getElementById("feedbackAdminOverlay").hidden);
       d.getElementById("btnFeedbackAdminCancel").click();
       await new Promise((resolve) => setTimeout(resolve, 40));
       check("cancel closes it again", d.getElementById("feedbackAdminOverlay").hidden === true);
+      // A fresh run after a cancel still works: the counter reset on open.
       for (let i = 0; i < 5; i += 1) titleEl.click();
-      check("five taps open the admin sign-in too", !d.getElementById("feedbackAdminOverlay").hidden);
+      check("five taps open it again after a cancel", !d.getElementById("feedbackAdminOverlay").hidden);
       // The machine token is not a password: it must be refused here.
       d.getElementById("feedbackAdminToken").value = ADMIN_TOKEN;
       d.getElementById("btnFeedbackAdminSignIn").click();

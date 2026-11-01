@@ -880,10 +880,26 @@ test("feedback: payload, token, guard, styles and the admin inbox", () => {
   assert.match(appSource, /\/api\/admin\/session/, "signing in exchanges the password for a session");
   assert.doesNotMatch(appSource, /localStorage\.setItem\([^)]*admin_/i, "no admin secret in plain localStorage");
   assert.doesNotMatch(appSource, /feedbackAdminToken\(\)/, "the old token getter is gone");
-  // Signing in is a discreet five-tap gesture on the page title.
+  // Signing in is a discreet five-tap gesture on the page title, and that is the
+  // only way in: no button on the page advertises the admin at all.
   const gate = appSource.slice(appSource.indexOf("function bindFeedbackAdminGate("), appSource.indexOf("function bindFeedbackAdminSignIn("));
   assert.match(gate, /feedbackTitleTaps >= 5/);
   assert.match(gate, /setTimeout\([\s\S]*2000/, "the tap counter expires");
+  assert.doesNotMatch(appSource, /btnFeedbackAdminOpen/, "no visible admin button on the Feedback page");
+  assert.doesNotMatch(appSource, /feedback-admin-entry/, "no admin entry card is rendered");
+  }
+
+  {
+  // The Telegram script has to stay usable on a machine that only holds the bot
+  // token: a read-only check and a menu-only re-register, both without secrets.
+  const script = fs.readFileSync(path.join(repoRoot, "scripts", "telegram-webhook.cjs"), "utf8");
+  assert.match(script, /args\.includes\("--check"\)/, "there is a read-only check");
+  assert.match(script, /args\.includes\("--commands"\)/, "the menu can be re-registered alone");
+  assert.match(script, /getWebhookInfo/, "the check reads what Telegram actually has");
+  assert.match(script, /last_error_message/, "delivery failures are reported");
+  assert.match(script, /pending_update_count/, "queued updates are reported");
+  assert.match(script, /all_private_chats/, "the private chat gets its own menu scope");
+  assert.match(script, /TELEGRAM_API_BASE/, "the endpoint can be pointed at a mock");
   }
 
   {

@@ -6654,42 +6654,6 @@ body.motivation-open {
   user-select: none;
 }
 
-/* The way into the admin panel, on the page itself: a row with the action on
-   the end, and the Telegram shortcut written under it. */
-.feedback-admin-entry {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.feedback-admin-entry-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.feedback-admin-entry-row > div {
-  min-width: 0;
-}
-
-.feedback-admin-entry-row strong {
-  display: block;
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.feedback-admin-entry-row .note-text {
-  margin: 2px 0 0;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--text-secondary);
-}
-
-.feedback-admin-entry-row button {
-  flex: 0 0 auto;
-  width: auto;
-}
-
 .feedback-admin-telegram .note-text {
   margin: 4px 0 0;
   font-size: 12.5px;

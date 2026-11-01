@@ -1,7 +1,7 @@
 {
   "name": "accounting-assistant-webapp",
   "private": true,
-  "version": "1.35.0",
+  "version": "1.36.0",
   "description": "Local-first iPhone accounting PWA, with optional Neon Postgres feedback inbox.",
   "engines": {
     "node": ">=20"
