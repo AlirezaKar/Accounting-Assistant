@@ -32,7 +32,7 @@ async function openApp(setup) {
   w.Notification = function Notification() {};
   w.Notification.permission = "denied";
   w.Notification.requestPermission = () => Promise.resolve("denied");
-  for (const file of ["i18n", "currency-converter", "secure-storage", "store", "jalali-picker", "biometric", "motivation", "app"]) {
+  for (const file of ["i18n", "currency-converter", "secure-storage", "store", "jalali-picker", "biometric", "motivation", "bank-cards", "app"]) {
     w.eval(fs.readFileSync(root + "js/" + file + ".js", "utf8"));
   }
   await w.AppStore.ready;

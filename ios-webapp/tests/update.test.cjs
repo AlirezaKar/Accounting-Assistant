@@ -31,7 +31,7 @@ test("the build identity is visible and the service worker takes over exactly on
   w.TextEncoder = TextEncoder;
   w.TextDecoder = TextDecoder;
   w.setInterval = () => 0;
-  for (const file of ['i18n', 'secure-storage', 'store', 'jalali-picker', 'biometric', 'motivation', 'app']) {
+  for (const file of ['i18n', 'secure-storage', 'store', 'jalali-picker', 'biometric', 'motivation', 'bank-cards', 'app']) {
     w.eval(read('js/' + file + '.js'));
   }
   await w.AppStore.ready;

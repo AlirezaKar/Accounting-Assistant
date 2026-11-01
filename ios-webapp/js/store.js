@@ -345,7 +345,9 @@ window.AppStore = (() => {
         // cadence, accountability, completedAt }). Empty means "not asked yet".
         motivation: { style: "", progress: "", cadence: "", accountability: "", completedAt: "" },
         // Last time the in-app reminder was shown (ISO date) so cadence is honoured.
-        motivation_last_notice: ""
+        motivation_last_notice: "",
+        // The card the user starred on the Bank cards page. One id, or empty.
+        favorite_card_id: ""
       },
       cms_items: getDefaultCmsItems(),
       currencies: JSON.parse(JSON.stringify(window.AppI18n.DEFAULT_CURRENCIES)),
@@ -417,7 +419,8 @@ window.AppStore = (() => {
                 last_rate_update: "",
                 onboarding_done: false,
                 motivation: { style: "", progress: "", cadence: "", accountability: "", completedAt: "" },
-                motivation_last_notice: ""
+                motivation_last_notice: "",
+                favorite_card_id: ""
               },
               parsed.settings || {}
             ),
@@ -1062,7 +1065,10 @@ window.AppStore = (() => {
           dash_show_quick: state.settings.dash_show_quick !== false,
           dash_show_sms: state.settings.dash_show_sms !== false,
           dash_show_week: state.settings.dash_show_week !== false,
-          dash_show_motivation: state.settings.dash_show_motivation !== false
+          dash_show_motivation: state.settings.dash_show_motivation !== false,
+          // Which card is starred. Card ids survive the round-trip, so this
+          // restores the same main card on the new device.
+          favorite_card_id: state.settings.favorite_card_id || ""
         },
         cms_items: listCmsItems(),
         currencies: state.currencies,
