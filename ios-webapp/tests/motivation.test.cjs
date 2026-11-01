@@ -6,7 +6,10 @@ const M = require("../js/motivation.js");
 
 const full = { style: "progress", progress: "milestones", cadence: "weekly", accountability: "reminders" };
 
-test("the first question is the motivation style, with one answer per question", () => {
+test("the questions: one answer each, a coming-soon slot that never stores", () => {
+  // The first question is the motivation style, only four real answers turn
+  // personalisation on, and a reserved slot can never become a stored value.
+  {
   assert.equal(M.QUESTIONS[0].id, "style");
   assert.equal(M.QUESTIONS[0].titleKey, "motivation_q_style");
   for (const question of M.QUESTIONS) {
@@ -19,9 +22,9 @@ test("the first question is the motivation style, with one answer per question",
       assert.notEqual(option.labelKey, option.descKey);
     }
   }
-});
+  }
 
-test("a coming-soon answer can never be stored, even from a future backup", () => {
+  {
   const clean = M.normalizeAnswers({ style: "own_words", progress: "progress_soon", cadence: "cadence_soon", accountability: "accountability_soon" });
   assert.deepEqual(clean, { style: "", progress: "", cadence: "", accountability: "" });
   assert.equal(M.isComplete(clean), false);
@@ -29,25 +32,29 @@ test("a coming-soon answer can never be stored, even from a future backup", () =
   assert.deepEqual(M.normalizeAnswers({ style: "nonsense" }), { style: "", progress: "", cadence: "", accountability: "" });
   assert.deepEqual(M.normalizeAnswers(null), { style: "", progress: "", cadence: "", accountability: "" });
   assert.equal(M.answeredCount({ style: "rewards", cadence: "daily" }), 2);
-});
+  }
 
-test("only a complete set of four answers turns personalisation on", () => {
+  {
   assert.equal(M.isComplete(full), true);
   assert.equal(M.isComplete({ ...full, accountability: "" }), false);
   assert.equal(M.answeredCount(full), 4);
   assert.equal(M.answeredCount({ ...full, cadence: "" }), 3);
+  }
 });
 
-test("the next milestone is the first one not yet reached", () => {
+test("the numbers behind the card: milestones, windows and quiet days", () => {
+  // The next milestone is the first one not reached; activity is measured over
+  // whole days ending today; no history is not the same as a zero-day streak.
+  {
   assert.equal(M.nextMilestone(0), 0.1);
   assert.equal(M.nextMilestone(0.1), 0.25, "a reached milestone points at the next one");
   assert.equal(M.nextMilestone(0.6), 0.75);
   assert.equal(M.nextMilestone(0.999), 1);
   assert.equal(M.nextMilestone(1), null, "past the last milestone there is nothing left to chase");
   assert.equal(M.nextMilestone(2), null);
-});
+  }
 
-test("activity counts a window of whole days ending today", () => {
+  {
   const now = new Date("2026-11-01T12:00:00");
   const txs = [
     { iso_date: "2026-11-01", tx_type: "expense", amount_toman: 100 },
@@ -68,16 +75,18 @@ test("activity counts a window of whole days ending today", () => {
   // Nothing in range is not an error.
   assert.equal(M.activity([], 7, now).activeDays, 0);
   assert.equal(M.activity([{ iso_date: "2026-01-01" }], 7, now).count, 0);
-});
+  }
 
-test("quiet days are counted from midnight, and no history is not zero", () => {
+  {
   const now = new Date("2026-11-01T23:30:00");
   assert.equal(M.daysSinceLastEntry([{ iso_date: "2026-11-01" }], now), 0);
   assert.equal(M.daysSinceLastEntry([{ iso_date: "2026-10-30" }], now), 2);
   assert.equal(M.daysSinceLastEntry([], now), null, "no history must not read as a streak");
+  }
 });
 
-test("a reminder honours the chosen cadence", () => {
+test("reminders honour the cadence and speak in the chosen style", () => {
+  {
   const now = new Date("2026-11-01T09:00:00");
   const txs = [{ iso_date: "2026-10-20", tx_type: "expense", amount_toman: 1000 }];
   const base = { txs, txCount: 1, now };
@@ -105,9 +114,9 @@ test("a reminder honours the chosen cadence", () => {
   assert.equal(M.reminderPlan({ ...full, cadence: "monthly" }, { ...base, lastNotifiedAt: "2026-10-31" }).due, false);
   // And nothing is due before a first nudge either way.
   assert.equal(M.reminderPlan({ ...full, cadence: "daily" }, base).due, true);
-});
+  }
 
-test("the reminder speaks in the style that was chosen", () => {
+  {
   const now = new Date("2026-11-01T09:00:00");
   const txs = [{ iso_date: "2026-10-20" }];
   const goal = { saved: 600000, target: 1000000 };
@@ -120,9 +129,11 @@ test("the reminder speaks in the style that was chosen", () => {
   assert.equal(plan("simplicity").titleKey, "reminder_simplicity_title");
   assert.equal(plan("accountability").titleKey, "reminder_accountability_title");
   assert.equal(plan("rewards").titleKey, "reminder_rewards_title");
+  }
 });
 
-test("the card leads with the style and stays honest on an empty ledger", () => {
+test("the card and the summary follow the answers", () => {
+  {
   const empty = M.buildMotivation(full, { txCount: 0, txs: [], now: new Date("2026-11-01T09:00:00") });
   assert.equal(empty.headlineKey, "motivation_empty_progress_h");
   assert.equal(empty.hasData, false);
@@ -155,13 +166,14 @@ test("the card leads with the style and stays honest on an empty ledger", () => 
 
   // No answer at all paints nothing at all.
   assert.equal(M.buildMotivation({}, input), null);
-});
+  }
 
-test("the summary lists the questions in order with their answers", () => {
+  {
   const rows = M.summaryRows({ style: "rewards", progress: "charts", cadence: "monthly", accountability: "" });
   assert.deepEqual(rows.map((r) => r.index), [1, 2, 3, 4]);
   assert.deepEqual(rows.map((r) => r.questionId), ["style", "progress", "cadence", "accountability"]);
   assert.equal(rows[0].labelKey, "motivation_style_rewards");
   assert.equal(rows[3].answered, false);
   assert.equal(rows[3].labelKey, "");
+  }
 });

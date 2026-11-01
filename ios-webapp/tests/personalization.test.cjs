@@ -66,7 +66,11 @@ function answerAll(page, picks = ["progress", "milestones", "weekly", "reminders
   });
 }
 
-test("every question offers exactly one greyed out coming-soon row that cannot be picked", async () => {
+test("the questions window: coming-soon rows, numbered summary, per-row edit and the card", async () => {
+  // Drives the real app: one dead row per question, one answer per question, a
+  // summary where each row opens its own question, and a dashboard card that
+  // changes shape with the chosen style.
+  {
   const page = await openApp();
   try {
     const { w, q } = page;
@@ -97,9 +101,9 @@ test("every question offers exactly one greyed out coming-soon row that cannot b
   } finally {
     page.close();
   }
-});
+  }
 
-test("the summary lists all four answers, each edit lands on that one question", async () => {
+  {
   const page = await openApp();
   try {
     const { w, q } = page;
@@ -145,9 +149,9 @@ test("the summary lists all four answers, each edit lands on that one question",
   } finally {
     page.close();
   }
-});
+  }
 
-test("the dashboard card follows the chosen style and leads back to the answers", async () => {
+  {
   const page = await openApp(async (w) => {
     w.AppStore.updateSetting("motivation", { style: "progress", progress: "milestones", cadence: "weekly", accountability: "reminders", completedAt: "2026-10-30T10:00:00.000Z" });
   }, "");
@@ -177,9 +181,9 @@ test("the dashboard card follows the chosen style and leads back to the answers"
   } finally {
     page.close();
   }
-});
+  }
 
-test("a due reminder reaches a refused-notification browser as an in-app banner", async () => {
+  {
   const page = await openApp(async (w) => {
     w.AppStore.updateSetting("motivation", { style: "accountability", progress: "milestones", cadence: "daily", accountability: "reminders", completedAt: "2026-10-01T10:00:00.000Z" });
     // Ten quiet days on a daily cadence: a nudge is due.
@@ -218,22 +222,5 @@ test("a due reminder reaches a refused-notification browser as an in-app banner"
   } finally {
     page.close();
   }
-});
-
-test("personalisation defaults exist so a backup restores into a working card", async () => {
-  const page = await openApp();
-  try {
-    const { w } = page;
-    const settings = w.AppStore.getSettings();
-    assert.deepEqual(
-      Object.assign({}, settings.motivation),
-      { style: "", progress: "", cadence: "", accountability: "", completedAt: "" }
-    );
-    assert.equal(settings.motivation_last_notice, "");
-    // A backup carrying an impossible answer cannot turn the card on.
-    assert.equal(w.AppMotivation.isComplete({ style: "own_words", progress: "forecast", cadence: "daily", accountability: "buddy" }), false);
-    assert.equal(w.AppMotivation.isComplete({ style: "rewards", progress: "progress_soon", cadence: "daily", accountability: "buddy" }), false);
-  } finally {
-    page.close();
   }
 });

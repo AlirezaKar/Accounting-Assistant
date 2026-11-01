@@ -63,3 +63,16 @@ test('existing installs keep their own data (no seeding over a saved ledger)', (
   store.importJsonBackup(backup);
   assert(store.listTransactions().some(item => item.id === tx.id));
 });
+
+test('personalisation has defaults, so a backup restores into a working card', () => {
+  const settings = store.getSettings();
+  assert.deepEqual(
+    Object.assign({}, settings.motivation),
+    { style: '', progress: '', cadence: '', accountability: '', completedAt: '' }
+  );
+  assert.equal(settings.motivation_last_notice, '');
+  // A backup carrying an impossible answer cannot turn the card on.
+  const M = require('../js/motivation.js');
+  assert.equal(M.isComplete({ style: 'own_words', progress: 'forecast', cadence: 'daily', accountability: 'buddy' }), false);
+  assert.equal(M.isComplete({ style: 'rewards', progress: 'progress_soon', cadence: 'daily', accountability: 'buddy' }), false);
+});

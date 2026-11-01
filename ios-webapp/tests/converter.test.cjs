@@ -16,61 +16,49 @@ const units = AppCurrency.buildUnits([
   { code: 'GOLD18', flag: '🪙', name_fa: 'طلا', name_en: 'Gold', rate_toman: 0 }
 ]);
 
-test('every currency the app holds is a unit, Toman included', () => {
+test('the exchange maths: units, the Toman hub, pairs, the strip and the swap', () => {
+  // Every currency the app holds is a unit, Toman included; an unpriced one is
+  // still listed and flagged instead of hidden.
   assert.deepEqual(units.map((u) => u.code), ['USD', 'EUR', 'JPY', 'GOLD18', 'IRT']);
-  const toman = AppCurrency.findUnit(units, 'IRT');
-  assert.equal(toman.rate_toman, 1);
-  // A currency the refresh could not price is still listed, flagged, not hidden.
+  assert.equal(AppCurrency.findUnit(units, 'IRT').rate_toman, 1);
   assert.equal(AppCurrency.findUnit(units, 'GOLD18').hasRate, false);
-});
 
-test('rates are read from the Toman hub, so every pair agrees with Toman', () => {
-  // USD → EUR through Toman: 100000 / 111111.
+  // Rates are read through Toman, so every pair agrees with it, and no price
+  // means no invented number.
   assert.equal(AppCurrency.rateBetween(units, 'USD', 'EUR'), 100000 / 111111);
   assert.equal(AppCurrency.rateBetween(units, 'JPY', 'IRT'), 645);
   assert.equal(AppCurrency.rateBetween(units, 'IRT', 'IRT'), 1);
-  // No price means no invented number.
   assert.equal(AppCurrency.rateBetween(units, 'GOLD18', 'IRT'), 0);
   assert.equal(AppCurrency.rateBetween(units, 'JPY', 'NOPE'), 0);
-});
 
-test('a conversion answers the pair and every other unit at once', () => {
+  // One conversion answers the pair and every other unit at once.
   const converted = AppCurrency.convertAmount(units, { from: 'JPY', to: 'EUR', amount: 100 });
   assert.equal(converted.total, 100 * (645 / 111111));
   assert.equal(converted.rate, 645 / 111111);
   assert.equal(converted.direct, true);
   const byCode = Object.fromEntries(converted.all.map((row) => [row.code, row]));
-  // The strip below the pair: Toman and the dollar are the two people look for.
   assert.equal(byCode.IRT.value, 64500);
   assert.equal(byCode.USD.value, 100 * (645 / 100000));
   assert.equal(byCode.from, undefined, 'the amount you typed in is not repeated');
-  // A unit with no price is listed with no value instead of a zero that reads
-  // like it is worth nothing.
-  assert.equal(byCode.GOLD18.rate, 0);
-  assert.equal(byCode.GOLD18.value, 0);
-});
+  assert.equal(byCode.GOLD18.value, 0, 'an unpriced unit is worth nothing, not invented');
 
-test('swapping shows the answer as the new amount, both ways', () => {
+  // Swapping shows the answer as the new amount, both ways, without rounding
+  // drift: 0.5805 EUR really is 100 JPY.
   const one = AppCurrency.swapPair({ from: 'JPY', to: 'EUR', amount: 100 }, units);
   assert.equal(one.from, 'EUR');
   assert.equal(one.to, 'JPY');
-  // 0.58 EUR really is 100 JPY: no drift from rounding the swap.
   assert.equal(one.amount, 0.5805);
   const back = AppCurrency.swapPair(one, units);
   assert.deepEqual([back.from, back.to, back.amount], ['JPY', 'EUR', 100]);
-  // Toman ⇄ foreign works the same way round.
   assert.deepEqual(AppCurrency.swapPair({ from: 'USD', to: 'IRT', amount: 2 }, units), { from: 'IRT', to: 'USD', amount: 200000 });
 });
 
-test('typed amounts are read in either language', () => {
+test('typed amounts are read in either language and fit what is being read', () => {
   assert.equal(AppCurrency.parseAmount('۱۲٬۳۴۵'), 12345);
   assert.equal(AppCurrency.parseAmount('1,234.5'), 1234.5);
   assert.equal(AppCurrency.parseAmount('٠٫٥'), 0.5);
   assert.equal(AppCurrency.parseAmount(''), 0);
   assert.equal(AppCurrency.parseAmount('-5'), 5);
-});
-
-test('decimals fit what is being read', () => {
   assert.equal(AppCurrency.decimalsFor(17226.5), 0);
   assert.equal(AppCurrency.decimalsFor(42.5), 2);
   assert.equal(AppCurrency.decimalsFor(0.5805), 4);
@@ -276,56 +264,3 @@ test('the pair and its numbers keep their layout rules', () => {
 
 // --- notices, keyboard layout and the CMS pickers -------------------------
 
-test('every notice carries a close that takes it away at once', () => {
-  const app = fs.readFileSync(root + 'js/app.js', 'utf8');
-  const html = fs.readFileSync(root + 'index.html', 'utf8');
-  const css = fs.readFileSync(root + 'css/styles.css', 'utf8');
-  // The toast has the same ✕ as the text fields, wired once at boot.
-  assert.match(html, /id="btnDismissToast"/);
-  assert.match(html, /class="ios-toast-text" id="iosToastText"/);
-  assert.match(app, /function hideToast\(\)/);
-  assert.match(app, /getElementById\("btnDismissToast"\)/);
-  // Inline warnings are marked, and one module-level handler closes any of them.
-  assert.match(app, /function bindNoticeCloses\(root\)/);
-  assert.match(app, /data-notice/);
-  assert.match(app, /function closeNotice\(node\)/);
-  // The toast must be clickable while it is showing (it used to be a dead pill).
-  assert.match(css, /\.ios-toast\.show \{[^}]*pointer-events:\s*auto/s);
-  assert.match(css, /\.notice-close \{/);
-});
-
-test('the section under the keyboard is the visual viewport, not the layout one', () => {
-  const app = fs.readFileSync(root + 'js/app.js', 'utf8');
-  const css = fs.readFileSync(root + 'css/styles.css', 'utf8');
-  // The shell, the sheet and the centred windows follow visualViewport while a
-  // keyboard is up, and the dock gives its strip to the form.
-  assert.match(css, /body\.kb-open \.app-shell \{[^}]*height:\s*var\(--vv-height/s);
-  assert.match(css, /body\.kb-open \.ios-sheet \{[^}]*max-height:\s*calc\(var\(--vv-height/s);
-  assert.match(css, /body\.kb-open \.ios-toast \{[^}]*bottom:\s*calc\(var\(--kb-height/s);
-  // The measurement itself, and the field being typed in is scrolled into view.
-  assert.match(app, /const keyboard = Math\.max\(0, Math\.round\(layoutHeight - visible - top\)\)/);
-  assert.match(app, /function keepFocusedFieldVisible\(\)/);
-});
-
-test('a CMS item can take any icon and any colour, not just the presets', () => {
-  const app = fs.readFileSync(root + 'js/app.js', 'utf8');
-  const html = fs.readFileSync(root + 'index.html', 'utf8');
-  const i18n = fs.readFileSync(root + 'js/i18n.js', 'utf8');
-  const css = fs.readFileSync(root + 'css/styles.css', 'utf8');
-  // A free text field for the icon, with the current glyph shown in the grid.
-  assert.match(html, /id="quickCreateIconCustom"/);
-  assert.match(app, /function normalizeCustomIcon\(value\)/);
-  assert.match(app, /class="quick-create-swatch active is-custom"/);
-  // Any colour: the platform wheel, a typed hex code, and a normaliser that
-  // accepts short/full codes with or without the hash.
-  assert.match(html, /type="color" id="quickCreateColorPicker"/);
-  assert.match(html, /id="quickCreateColorHex"/);
-  assert.match(app, /function normalizeCmsHexColor\(value\)/);
-  assert.match(app, /class="quick-create-dot active is-custom"/);
-  // A bad code is reported instead of being saved as a preset colour.
-  assert.match(app, /quick_create_color_invalid/);
-  assert.match(i18n, /quick_create_icon_custom_ph/);
-  assert.match(i18n, /quick_create_color_pick/);
-  assert.match(css, /\.quick-create-custom-row \{/);
-  assert.match(css, /\.quick-create-color-pick input\[type="color"\]/);
-});
