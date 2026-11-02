@@ -740,6 +740,20 @@ async function main() {
         check("health says the schema is behind", String(healthBefore.body.schema).startsWith("missing"));
         check("and that sign-in still works while the inbox does not", healthBefore.body.admin?.sign_in === "ok" && healthBefore.body.admin?.inbox.startsWith("unavailable"));
 
+        // The bug this section exists for: a deployment whose schema is one
+        // migration behind used to answer 500 to every send, because the INSERT
+        // named `device_id` before 0002 added it. A person's message must be
+        // stored anyway - the missing column is bookkeeping, not the message.
+        const sentOnStale = await call(staleBase, "POST", "/api/feedback", {
+          body: { body: "پیام روی سرور به‌روزرسانی‌نشده باید ذخیره شود", kind: "problem", elapsed: 5000 }
+        });
+        check("a ticket is accepted while the schema is behind (not 500)", sentOnStale.status === 201, `${sentOnStale.status} ${JSON.stringify(sentOnStale.body)}`);
+        check("and it comes back readable", String(sentOnStale.body.id || "").startsWith("FB-"));
+        const readOnStale = await call(staleBase, "GET", `/api/feedback/${sentOnStale.body.id}`, {
+          headers: { "x-ticket-token": sentOnStale.body.token }
+        });
+        check("the stale-schema ticket can be read back", readOnStale.status === 200, String(readOnStale.status));
+
         // A browser session must not be able to change the schema.
         const sessionOnly = await call(staleBase, "POST", "/api/admin/migrate", {
           headers: { Authorization: `Bearer ${sessionToken}` }

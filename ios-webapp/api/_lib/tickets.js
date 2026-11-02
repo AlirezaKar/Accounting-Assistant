@@ -73,8 +73,11 @@ async function sql(query, params = []) {
     const result = await pool.query(query, params);
     return { rows: result.rows || [], rowCount: result.rowCount || 0 };
   } catch (error) {
-    if (error && error.code === "42P01") {
-      throw new ApiError(503, "schema_missing", "Feedback table is missing; run `npm run db:migrate`.");
+    // 42P01 = missing table, 42703 = missing column. Both mean "this deployment
+    // is behind its migrations", and both are a configuration state rather than
+    // an unexpected failure: they must never surface as a 500.
+    if (error && (error.code === "42P01" || error.code === "42703")) {
+      throw new ApiError(503, "schema_missing", "Feedback storage is behind its migrations; run `npm run db:migrate`.");
     }
     if (error && (error.code === "ECONNREFUSED" || error.code === "ENOTFOUND" || error.code === "ETIMEDOUT")) {
       throw new ApiError(503, "storage_unreachable", "The feedback database could not be reached.");
@@ -113,24 +116,52 @@ async function countRecentFrom(ipHash, windowMinutes = 60) {
   return Number(rows?.[0]?.total || 0);
 }
 
-async function insertTicket(ticket) {
+// Which columns this database actually has. Cached for the life of the process:
+// a column cannot disappear without a redeploy, and this keeps the common path
+// to a single query. The point is that a deployment whose migrations are behind
+// still accepts a message instead of answering 500 - the ticket is the thing the
+// person typed, and its optional bookkeeping (device id) must not cost it.
+let feedbackColumns = null;
+
+async function feedbackTicketColumns() {
+  if (feedbackColumns) return feedbackColumns;
   const { rows } = await sql(
-    `INSERT INTO feedback_tickets
-       (id, token_hash, kind, body, contact, contact_allowed, locale, app_version, status, ip_hash, device_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9, $10)
+    `SELECT column_name FROM information_schema.columns WHERE table_name = 'feedback_tickets'`
+  );
+  feedbackColumns = new Set((rows || []).map((row) => row.column_name));
+  return feedbackColumns;
+}
+
+const INSERT_COLUMNS = [
+  ["id", (t) => t.id],
+  ["token_hash", (t) => t.tokenHash],
+  ["kind", (t) => t.kind],
+  ["body", (t) => t.body],
+  ["contact", (t) => t.contact || null],
+  ["contact_allowed", (t) => Boolean(t.contactAllowed)],
+  ["locale", (t) => t.locale || null],
+  ["app_version", (t) => t.appVersion || null],
+  ["ip_hash", (t) => t.ipHash || null],
+  ["device_id", (t) => t.deviceId || null]
+];
+
+async function insertTicket(ticket) {
+  let present;
+  try {
+    present = await feedbackTicketColumns();
+  } catch (_) {
+    present = null; // fall back to naming every column and letting it fail
+  }
+  // Only the columns this database has; `status` keeps its 'pending' default.
+  const used = INSERT_COLUMNS.filter(([name]) => !present || present.has(name));
+  const names = [...used.map(([name]) => name), "status"];
+  const values = [...used.map(([, value]) => value(ticket)), "pending"];
+  const placeholders = values.map((_, index) => `$${index + 1}`);
+  const { rows } = await sql(
+    `INSERT INTO feedback_tickets (${names.join(", ")})
+     VALUES (${placeholders.join(", ")})
      RETURNING id, status, created_at`,
-    [
-      ticket.id,
-      ticket.tokenHash,
-      ticket.kind,
-      ticket.body,
-      ticket.contact || null,
-      Boolean(ticket.contactAllowed),
-      ticket.locale || null,
-      ticket.appVersion || null,
-      ticket.ipHash || null,
-      ticket.deviceId || null
-    ]
+    values
   );
   return rows?.[0] || null;
 }
@@ -240,7 +271,16 @@ async function resolveDevice(deviceIdValue, secret) {
   const raw = String(secret || "").trim();
   if (!/^DV-[0-9A-Z]{6}$/.test(id) || raw.length < 24) return null;
   const { sha256 } = require("./http");
-  const { rows } = await sql(`SELECT id FROM devices WHERE id = $1 AND secret_hash = $2 LIMIT 1`, [id, sha256(raw, deviceSalt())]);
+  // A device identity is a convenience (it lets this install read back its own
+  // tickets). It is never the reason a message fails to arrive, so a database
+  // that has no `devices` table yet resolves to "no device" instead of throwing.
+  let rows;
+  try {
+    ({ rows } = await sql(`SELECT id FROM devices WHERE id = $1 AND secret_hash = $2 LIMIT 1`, [id, sha256(raw, deviceSalt())]));
+  } catch (error) {
+    if (error && error.code === "schema_missing") return null;
+    throw error;
+  }
   if (!rows?.length) return null;
   sql(`UPDATE devices SET last_seen_at = now() WHERE id = $1`, [id]).catch(() => {});
   return rows[0].id;
@@ -331,5 +371,6 @@ module.exports = {
   // test hook: drop the cached pool (the migration script and tests use it)
   _resetPool: () => {
     poolPromise = null;
+    feedbackColumns = null;
   }
 };
