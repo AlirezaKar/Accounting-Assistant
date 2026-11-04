@@ -514,4 +514,69 @@ def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> s
         min-height: 24px;
         border-radius: 5px;
     }}
+
+    /* CMS: any icon, any colour. The presets are a palette to reach for, not a
+       menu that has to be opened, so they read as swatches rather than buttons. */
+    QPushButton#IconChoiceButton {{
+        background-color: {p['bg_input']};
+        border: 1px solid {p['border']};
+        border-radius: 7px;
+        font-size: 15px;
+        padding: 0px;
+    }}
+
+    QPushButton#IconChoiceButton:hover {{
+        border-color: {p['accent']};
+    }}
+
+    QPushButton#IconChoiceButton:checked {{
+        border: 2px solid {p['accent']};
+        background-color: {p['bg_card']};
+    }}
+
+    QPushButton#ColorChoiceButton {{
+        border: 2px solid transparent;
+        border-radius: 14px;
+    }}
+
+    QPushButton#ColorChoiceButton:checked {{
+        border: 2px solid {p['text_primary']};
+    }}
+
+    QPushButton#CmsColorSwatch {{
+        border: 1px solid {p['border']};
+        border-radius: 8px;
+    }}
+
+    QLabel#CmsIconPreview {{
+        background-color: {p['bg_input']};
+        border: 1px solid {p['border']};
+        border-radius: 8px;
+        font-size: 20px;
+        color: {p['text_primary']};
+    }}
+
+    QLabel#FieldCaption {{
+        color: {p['text_secondary']};
+        font-size: 11px;
+        padding: 0px;
+    }}
+
+    QLabel#FieldError {{
+        color: {p['expense']};
+        font-size: 11px;
+    }}
+
+    QPushButton#GhostButton {{
+        background-color: transparent;
+        border: 1px solid {p['border']};
+        border-radius: 8px;
+        color: {p['text_secondary']};
+        padding: 6px 12px;
+    }}
+
+    QPushButton#GhostButton:hover {{
+        border-color: {p['accent']};
+        color: {p['text_primary']};
+    }}
     """
