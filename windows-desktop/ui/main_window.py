@@ -29,13 +29,14 @@ from PySide6.QtWidgets import (
 )
 
 from core.database import AccountingDatabase
-from core.i18n import tr
+from core.i18n import APP_VERSION, tr
 from core.theme import apply_qt_palette, get_stylesheet
 from ui.analytics_page import AnalyticsPage, GoalEntryDialog
 from ui.cms_page import CMSPage
 from ui.converter_page import ConverterPage
 from ui.dashboard_page import DashboardPage
 from ui.form_helpers import enable_clear_buttons
+from ui.profile_box import ProfileBox
 from ui.settings_page import SettingsPage
 from ui.transaction_dialog import TransactionDialog
 from ui.transactions_page import TransactionsPage
@@ -115,6 +116,18 @@ class MainWindow(QMainWindow):
         side_lay.addWidget(self.lbl_logo_sub)
         side_lay.addSpacing(14)
 
+        # Profile switcher: always visible, on every page. Each profile keeps its
+        # own books, so this box is the one thing that decides whose ledger the
+        # rest of the window shows.
+        self.profile_box = ProfileBox(
+            self.db,
+            lang=self.lang,
+            on_switched=self._on_profile_switched,
+            parent=self.sidebar,
+        )
+        side_lay.addWidget(self.profile_box)
+        side_lay.addSpacing(10)
+
         # Navigation Buttons (6 views including CMS)
         self.nav_buttons = []
         nav_keys = [
@@ -146,6 +159,13 @@ class MainWindow(QMainWindow):
         self.btn_side_lang.clicked.connect(self.toggle_language)
         side_lay.addWidget(self.btn_side_lang)
 
+        # Which build this is, in one line, without opening anything: the
+        # desktop number tracks the iOS release it was brought up to.
+        self.lbl_version = QLabel(f"v{APP_VERSION}")
+        self.lbl_version.setObjectName("AppVersion")
+        self.lbl_version.setAlignment(Qt.AlignCenter)
+        side_lay.addWidget(self.lbl_version)
+
         self.main_layout.addWidget(self.sidebar)
 
         # Stacked Pages — Each wrapped in a smooth QScrollArea
@@ -160,6 +180,7 @@ class MainWindow(QMainWindow):
             on_save_config=self.save_dashboard_config,
             on_update_data=self.update_app_data,
             on_add_goal_entry=self.open_goal_entry_from_dashboard,
+            on_open_goals=lambda: self._switch_page(3),
         )
         self.page_transactions = TransactionsPage(
             on_add_tx=self.open_add_transaction_dialog,
@@ -199,6 +220,7 @@ class MainWindow(QMainWindow):
             on_delete_card=self.delete_cms_item,
             on_customize_dashboard=self.page_dashboard._open_customize_dialog,
         )
+        self.page_settings.on_save_motivation = self._save_motivation_answers
 
         self.stack.addWidget(self._wrap_in_scroll_area(self.page_dashboard))
         self.stack.addWidget(self._wrap_in_scroll_area(self.page_transactions))
@@ -244,7 +266,19 @@ class MainWindow(QMainWindow):
             else tr("btn_theme_dark", self.lang)
         )
         self.btn_side_lang.setText(tr("btn_lang", self.lang))
+        self.profile_box.retranslate(self.lang)
 
+        self.refresh_all()
+
+    def _save_motivation_answers(self, answers: Dict[str, Any], reset: bool = False) -> None:
+        if reset:
+            self.db.reset_motivation()
+        else:
+            self.db.set_motivation_answers(answers)
+        self.refresh_all()
+
+    def _on_profile_switched(self) -> None:
+        """Whose books are open just changed, so every page starts over."""
         self.refresh_all()
 
     def refresh_all(self) -> None:
@@ -258,6 +292,11 @@ class MainWindow(QMainWindow):
         cms_items = self.db.list_cms_items()
 
         self.page_transactions.rebuild_filter_labels(self.lang)
+        # The answers and the full ledger go in before the dashboard renders, so
+        # the motivation card is built from this profile's numbers on the first pass.
+        self.page_dashboard.set_motivation_answers(
+            self.db.get_motivation_answers(), self.db.list_transactions()
+        )
         self.page_dashboard.refresh_data(
             summary=summary,
             recent_txs=recent_txs,
@@ -272,6 +311,8 @@ class MainWindow(QMainWindow):
         )
         self.page_analytics.refresh_analytics(summary, goals, self.lang, self.theme)
         self.page_cms.refresh_cms(cms_items, self.lang, self.theme)
+        self.profile_box.refresh()
+        self.page_settings.set_motivation(self.db.get_motivation_answers(), self.lang)
         self.page_settings.refresh_labels(
             lang=self.lang,
             theme=self.theme,

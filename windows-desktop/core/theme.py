@@ -155,6 +155,72 @@ def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> s
         background-color: transparent;
     }}
 
+    /* Profile switcher in the sidebar */
+    QFrame#ProfileBox {{
+        background-color: {p['bg_card']};
+        border: 1px solid {p['border']};
+        border-radius: 12px;
+    }}
+
+    QPushButton#ProfileBox:hover {{
+        background-color: {p['bg_card_hover']};
+    }}
+
+    QLabel#ProfileName {{
+        color: {p['text_primary']};
+        font-size: 13px;
+        font-weight: 700;
+        background-color: transparent;
+    }}
+
+    QLabel#ProfileMeta {{
+        color: {p['text_muted']};
+        font-size: 11px;
+        background-color: transparent;
+    }}
+
+    /* Motivation card badge chips */
+    QLabel#BadgeChip {{
+        background-color: {p['bg_card_hover']};
+        color: {p['text_primary']};
+        border: 1px solid {p['border']};
+        border-radius: 11px;
+        padding: 4px 10px;
+        font-size: 12px;
+        font-weight: 600;
+    }}
+
+    /* Closable notice: the ✕ must not inherit the 14px button padding. */
+    QPushButton#NoticeCloseButton {{
+        background-color: transparent;
+        color: {p['text_muted']};
+        border: none;
+        padding: 0px;
+        font-size: 13px;
+        font-weight: 700;
+    }}
+
+    QPushButton#NoticeCloseButton:hover {{
+        color: {p['text_primary']};
+        background-color: {p['bg_card_hover']};
+        border-radius: 10px;
+    }}
+
+    QPushButton#ProfileSwitchButton {{
+        background-color: transparent;
+        color: {p['text_secondary']};
+        border: 1px solid {p['border']};
+        border-radius: 12px;
+        /* the generic button padding (14px a side) would clip this 24px button */
+        padding: 0px;
+        font-size: 12px;
+    }}
+
+    QPushButton#ProfileSwitchButton:hover {{
+        background-color: {p['bg_card_hover']};
+        color: {p['text_primary']};
+    }}
+
     QPushButton#NavButton {{
         background-color: transparent;
         color: {p['text_secondary']};
@@ -447,5 +513,76 @@ def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> s
         background: {p['border']};
         min-height: 24px;
         border-radius: 5px;
+    }}
+
+    /* CMS: any icon, any colour. The presets are a palette to reach for, not a
+       menu that has to be opened, so they read as swatches rather than buttons. */
+    QPushButton#IconChoiceButton {{
+        background-color: {p['bg_input']};
+        border: 1px solid {p['border']};
+        border-radius: 7px;
+        font-size: 15px;
+        padding: 0px;
+    }}
+
+    QPushButton#IconChoiceButton:hover {{
+        border-color: {p['accent']};
+    }}
+
+    QPushButton#IconChoiceButton:checked {{
+        border: 2px solid {p['accent']};
+        background-color: {p['bg_card']};
+    }}
+
+    QPushButton#ColorChoiceButton {{
+        border: 2px solid transparent;
+        border-radius: 14px;
+    }}
+
+    QPushButton#ColorChoiceButton:checked {{
+        border: 2px solid {p['text_primary']};
+    }}
+
+    QPushButton#CmsColorSwatch {{
+        border: 1px solid {p['border']};
+        border-radius: 8px;
+    }}
+
+    QLabel#CmsIconPreview {{
+        background-color: {p['bg_input']};
+        border: 1px solid {p['border']};
+        border-radius: 8px;
+        font-size: 20px;
+        color: {p['text_primary']};
+    }}
+
+    QLabel#FieldCaption {{
+        color: {p['text_secondary']};
+        font-size: 11px;
+        padding: 0px;
+    }}
+
+    QLabel#FieldError {{
+        color: {p['expense']};
+        font-size: 11px;
+    }}
+
+    QLabel#AppVersion {{
+        color: {p['text_muted']};
+        font-size: 11px;
+        padding-top: 6px;
+    }}
+
+    QPushButton#GhostButton {{
+        background-color: transparent;
+        border: 1px solid {p['border']};
+        border-radius: 8px;
+        color: {p['text_secondary']};
+        padding: 6px 12px;
+    }}
+
+    QPushButton#GhostButton:hover {{
+        border-color: {p['accent']};
+        color: {p['text_primary']};
     }}
     """

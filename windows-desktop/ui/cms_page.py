@@ -8,11 +8,13 @@ and Quick Transaction Titles — with an optional Icon & Color selector.
 from typing import Any, Callable, Dict, List, Optional
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
+    QColorDialog,
     QComboBox,
     QFormLayout,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -26,8 +28,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from core.cms_visuals import (
+    apply_visuals,
+    color_choices,
+    group_has_visuals,
+    normalize_hex_color,
+    normalize_icon,
+    resolve_color,
+)
 from core.i18n import (
-    CMS_COLOR_CHOICES,
     CMS_ICON_CHOICES,
     get_cms_group_label,
     tr,
@@ -68,6 +77,7 @@ class CMSPage(QWidget):
         self.lang = "fa"
         self.theme = "dark"
         self._updating_ui = False
+        self._color = resolve_color("")
 
         self._build_ui()
         enable_clear_buttons(self)
@@ -129,23 +139,101 @@ class CMSPage(QWidget):
         self.name_en_input = QLineEdit()
         grid_form.addRow(self._make_form_label("lbl_name_en"), self.name_en_input)
 
-        # 4. Icon (Optional) + Color
-        icon_color_row = QHBoxLayout()
-        icon_color_row.setSpacing(12)
+        # 4. Icon - any emoji or character, with the presets one click away.
+        icon_row = QHBoxLayout()
+        icon_row.setSpacing(8)
 
-        self.icon_combo = QComboBox()
-        self.icon_combo.setEditable(True)
-        self.icon_combo.setMinimumWidth(200)
-        icon_color_row.addWidget(self.icon_combo, stretch=1)
+        self.icon_input = QLineEdit()
+        self.icon_input.setMaxLength(8)
+        self.icon_input.setMinimumWidth(220)
+        icon_row.addWidget(self.icon_input, stretch=1)
 
-        self.lbl_color = QLabel()
-        icon_color_row.addWidget(self.lbl_color)
+        self.btn_icon_clear = QPushButton()
+        self.btn_icon_clear.setObjectName("GhostButton")
+        self.btn_icon_clear.setCursor(Qt.PointingHandCursor)
+        self.btn_icon_clear.clicked.connect(lambda: self.icon_input.clear())
+        icon_row.addWidget(self.btn_icon_clear)
 
-        self.color_combo = QComboBox()
-        self.color_combo.setMinimumWidth(190)
-        icon_color_row.addWidget(self.color_combo, stretch=1)
+        self.icon_preview = QLabel()
+        self.icon_preview.setObjectName("CmsIconPreview")
+        self.icon_preview.setMinimumWidth(42)
+        self.icon_preview.setFixedHeight(42)
+        self.icon_preview.setAlignment(Qt.AlignCenter)
+        icon_row.addWidget(self.icon_preview)
+        self.icon_input.textChanged.connect(self._refresh_icon_preview)
 
-        grid_form.addRow(self._make_form_label("lbl_icon"), icon_color_row)
+        grid_form.addRow(self._make_form_label("lbl_icon"), icon_row)
+
+        # The presets stay visible: typing is for the odd shop that has its own
+        # symbol, not a replacement for browsing.
+        self.preset_caption = QLabel()
+        self.preset_caption.setObjectName("FieldCaption")
+        grid_form.addRow("", self.preset_caption)
+
+        # A grid, not one long row: forty glyphs in a line would force the whole
+        # page to 1700px wide, which a laptop cannot show.
+        self.preset_widget = QWidget()
+        self.preset_widget.setObjectName("TransparentContainer")
+        self.preset_row = QGridLayout(self.preset_widget)
+        self.preset_row.setSpacing(6)
+        self.preset_row.setContentsMargins(0, 0, 0, 0)
+        self.icon_buttons: List[QPushButton] = []
+        per_row = 13
+        for index, glyph in enumerate(CMS_ICON_CHOICES[1:]):  # the first entry is "no icon"
+            btn = QPushButton(glyph)
+            btn.setObjectName("IconChoiceButton")
+            btn.setCheckable(True)
+            btn.setFixedSize(34, 34)
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.setToolTip(glyph)
+            btn.clicked.connect(lambda _=False, g=glyph: self._choose_icon(g))
+            self.preset_row.addWidget(btn, index // per_row, index % per_row)
+            self.icon_buttons.append(btn)
+        for col in range(per_row):
+            self.preset_row.setColumnStretch(col, 0)
+        self.preset_row.setColumnStretch(per_row, 1)
+        grid_form.addRow("", self.preset_widget)
+
+        # 5. Colour - any colour, from the platform wheel or typed as a code.
+        color_row = QHBoxLayout()
+        color_row.setSpacing(8)
+
+        self.color_swatch = QPushButton()
+        self.color_swatch.setObjectName("CmsColorSwatch")
+        self.color_swatch.setFixedSize(42, 42)
+        self.color_swatch.setCursor(Qt.PointingHandCursor)
+        self.color_swatch.clicked.connect(self._pick_color)
+        color_row.addWidget(self.color_swatch)
+
+        self.color_input = QLineEdit()
+        # Wide enough for "#27765b" plus the clear (×) that every text field on
+        # this page carries; narrower and the code sits under the button.
+        self.color_input.setMinimumWidth(190)
+        self.color_input.setMaximumWidth(220)
+        self.color_input.textEdited.connect(self._clear_color_error)
+        self.color_input.editingFinished.connect(self._commit_typed_color)
+        color_row.addWidget(self.color_input)
+
+        self.color_error = QLabel()
+        self.color_error.setObjectName("FieldError")
+        self.color_error.setWordWrap(True)
+        self.color_error.hide()
+        color_row.addWidget(self.color_error, stretch=1)
+        color_row.addStretch()
+
+        grid_form.addRow(self._make_form_label("lbl_color"), color_row)
+
+        self.color_row_widget = QWidget()
+        self.color_row_widget.setObjectName("TransparentContainer")
+        self.color_choices_lay = QHBoxLayout(self.color_row_widget)
+        self.color_choices_lay.setSpacing(6)
+        self.color_choices_lay.setContentsMargins(0, 0, 0, 0)
+        grid_form.addRow("", self.color_row_widget)
+
+        self.no_visuals_hint = QLabel()
+        self.no_visuals_hint.setObjectName("FieldCaption")
+        self.no_visuals_hint.setWordWrap(True)
+        grid_form.addRow("", self.no_visuals_hint)
 
         form_lay.addLayout(grid_form)
 
@@ -248,24 +336,36 @@ class CMSPage(QWidget):
         if g_idx >= 0:
             self.group_combo.setCurrentIndex(g_idx)
 
-        cur_icon = self.icon_combo.currentData()
-        if cur_icon is None:
-            cur_icon = ""
-        self.icon_combo.clear()
-        for ic in CMS_ICON_CHOICES:
-            display = tr("cms_icon_optional_none", lang) if ic == "" else f"{ic}"
-            self.icon_combo.addItem(display, ic)
-        ic_idx = self.icon_combo.findData(cur_icon)
-        if ic_idx >= 0:
-            self.icon_combo.setCurrentIndex(ic_idx)
+        self.icon_input.setPlaceholderText(tr("cms_icon_custom_ph", lang))
+        self.btn_icon_clear.setText(tr("cms_icon_clear", lang))
+        self.preset_caption.setText(tr("cms_icon_presets", lang))
+        self.color_input.setPlaceholderText(tr("cms_color_hex_ph", lang))
+        self.color_swatch.setToolTip(tr("cms_color_pick", lang))
+        self.no_visuals_hint.setText(tr("cms_no_visuals_hint", lang))
+        self.color_error.setText(tr("cms_color_invalid", lang))
 
-        cur_color = self.color_combo.currentData() or "#10B981"
-        self.color_combo.clear()
-        for c_item in CMS_COLOR_CHOICES:
-            self.color_combo.addItem(c_item[lang], c_item["hex"])
-        col_idx = self.color_combo.findData(cur_color)
-        if col_idx >= 0:
-            self.color_combo.setCurrentIndex(col_idx)
+        # The preset colour row is rebuilt per language, keeping the current one.
+        cur_color = self.current_color()
+        while self.color_choices_lay.count():
+            it = self.color_choices_lay.takeAt(0)
+            w = it.widget()
+            if w is not None:
+                w.hide()
+                w.setParent(None)
+                w.deleteLater()
+        for choice in color_choices(lang):
+            btn = QPushButton()
+            btn.setObjectName("ColorChoiceButton")
+            btn.setCheckable(True)
+            btn.setFixedSize(28, 28)
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.setToolTip(f"{choice['label']} {choice['hex']}")
+            btn.setStyleSheet(f"background-color: {choice['hex']};")
+            btn.clicked.connect(lambda _=False, h=choice["hex"]: self._choose_color(h))
+            btn.setProperty("hex", choice["hex"])
+            self.color_choices_lay.addWidget(btn)
+        self.color_choices_lay.addStretch()
+        self._sync_color_widgets()
 
         cur_filter = self.filter_group_combo.currentData() or "all"
         self.filter_group_combo.clear()
@@ -285,6 +385,10 @@ class CMSPage(QWidget):
         self.lbl_group.hide()
         self.filter_group_combo.hide()
         self._updating_ui = False
+        self.group_combo.currentIndexChanged.connect(self._sync_icon_row_visibility)
+        self._refresh_icon_preview()
+        self._sync_color_widgets()
+        self._sync_icon_row_visibility()
         self._populate_table()
 
     def _change_subpage(self, index: int) -> None:
@@ -295,18 +399,97 @@ class CMSPage(QWidget):
         group = CMS_GROUPS[index]
         self.group_combo.setCurrentIndex(self.group_combo.findData(group))
         self.filter_group_combo.setCurrentIndex(self.filter_group_combo.findData(group))
+        self._sync_icon_row_visibility()
         self._populate_table()
 
-    def _get_selected_icon(self) -> str:
-        idx = self.icon_combo.currentIndex()
-        txt = self.icon_combo.currentText().strip()
-        none_lbl = tr("cms_icon_optional_none", self.lang)
-        if txt == none_lbl or (idx == 0 and txt == none_lbl):
-            return ""
-        data_val = self.icon_combo.currentData()
-        if data_val is not None and txt == str(data_val):
-            return str(data_val).strip()
-        return txt
+    # --- Icon & colour ---------------------------------------------------
+    def _choose_icon(self, glyph: str) -> None:
+        """A preset replaces whatever is typed, and stays highlighted."""
+        self.icon_input.setText(glyph)
+        self._refresh_icon_preview()
+
+    def _refresh_icon_preview(self) -> None:
+        icon = normalize_icon(self.icon_input.text())
+        for btn in self.icon_buttons:
+            btn.setChecked(btn.text() == icon and icon != "")
+        if icon:
+            self.icon_preview.setText(icon)
+            self.icon_preview.show()
+        else:
+            self.icon_preview.setText("—")
+        self._sync_icon_row_visibility()
+
+    def current_icon(self) -> str:
+        return normalize_icon(self.icon_input.text())
+
+    def current_color(self) -> str:
+        return self._color
+
+    def _choose_color(self, hex_code: str, commit: bool = True) -> None:
+        value = normalize_hex_color(hex_code)
+        if not value:
+            return
+        self._color = value
+        self.color_error.hide()
+        self._sync_color_widgets()
+        if commit and not self.color_input.hasFocus():
+            self.color_input.setText(value)
+
+    def _commit_typed_color(self) -> None:
+        """
+        A typed code is checked when the field is left, not per keystroke: "#2"
+        is not yet wrong, it is unfinished.
+        """
+        typed = self.color_input.text().strip()
+        if not typed:
+            self.color_input.setText(self._color)
+            self.color_error.hide()
+            return
+        value = normalize_hex_color(typed)
+        if not value:
+            self.color_error.setText(tr("cms_color_invalid", self.lang))
+            self.color_error.show()
+            return
+        self._color = value
+        self.color_error.hide()
+        self.color_input.setText(value)
+        self._sync_color_widgets()
+
+    def _clear_color_error(self) -> None:
+        if self.color_error.isVisible():
+            self.color_error.hide()
+
+    def _pick_color(self) -> None:
+        chosen = QColorDialog.getColor(
+            QColor(self._color), self, tr("cms_color_pick", self.lang)
+        )
+        if chosen.isValid():
+            self._choose_color(chosen.name())
+
+    def _sync_color_widgets(self) -> None:
+        self.color_swatch.setStyleSheet(
+            f"background-color: {self._color}; border-radius: 8px; border: 1px solid rgba(255,255,255,0.25);"
+        )
+        if not self.color_input.hasFocus():
+            self.color_input.setText(self._color)
+        layout = self.color_choices_lay
+        for i in range(layout.count()):
+            w = layout.itemAt(i).widget()
+            if w is not None:
+                w.setChecked(w.property("hex") == self._color)
+
+    def _sync_icon_row_visibility(self) -> None:
+        visuals = group_has_visuals(self.group_combo.currentData() or "expense_category")
+        for w in (
+            self.icon_input, self.btn_icon_clear, self.icon_preview,
+            self.preset_caption, self.preset_widget,
+            self.color_swatch, self.color_input, self.color_row_widget,
+            self.lbl_icon, self.lbl_color,
+        ):
+            w.setVisible(visuals)
+        self.no_visuals_hint.setVisible(not visuals)
+        if not visuals:
+            self.color_error.hide()
 
     def _handle_submit(self) -> None:
         name_fa = self.name_fa_input.text().strip()
@@ -320,16 +503,28 @@ class CMSPage(QWidget):
             name_en = name_fa
 
         group_type = self.group_combo.currentData() or "expense_category"
-        icon = self._get_selected_icon()
-        color = self.color_combo.currentData() or "#6366F1"
+
+        # A typed colour is validated before saving: falling back to a preset
+        # would file the item under a colour the user never asked for.
+        visuals = group_has_visuals(group_type)
+        typed_color = self.color_input.text().strip()
+        if visuals and typed_color and not normalize_hex_color(typed_color):
+            self.color_error.setText(tr("cms_color_invalid", self.lang))
+            self.color_error.show()
+            self.color_input.setFocus()
+            return
 
         payload: Dict[str, Any] = {
             "group_type": group_type,
             "name_fa": name_fa,
             "name_en": name_en,
-            "icon": icon,
-            "color": color,
+            "icon": self.current_icon() if visuals else "",
         }
+        if visuals:
+            payload["color"] = self._color
+        elif self.editing_item and self.editing_item.get("color"):
+            payload["color"] = self.editing_item["color"]
+        apply_visuals(payload, group_type)
         if self.editing_item:
             payload["id"] = self.editing_item["id"]
             payload["code"] = self.editing_item.get("code", "")
@@ -338,7 +533,10 @@ class CMSPage(QWidget):
         self.btn_cancel_edit.setVisible(False)
         self.name_fa_input.clear()
         self.name_en_input.clear()
-        self.icon_combo.setCurrentIndex(0)
+        self.icon_input.clear()
+        self._color = resolve_color("")
+        self._sync_color_widgets()
+        self.color_error.hide()
         self.on_save_item(payload)
 
     def _start_edit(self, item: Dict[str, Any]) -> None:
@@ -354,16 +552,12 @@ class CMSPage(QWidget):
         self.name_fa_input.setText(item.get("name_fa", ""))
         self.name_en_input.setText(item.get("name_en", ""))
 
-        ic = (item.get("icon") or "").strip()
-        ic_idx = self.icon_combo.findData(ic)
-        if ic_idx >= 0:
-            self.icon_combo.setCurrentIndex(ic_idx)
-        else:
-            self.icon_combo.setEditText(ic)
-
-        col_idx = self.color_combo.findData(item.get("color", "#6366F1"))
-        if col_idx >= 0:
-            self.color_combo.setCurrentIndex(col_idx)
+        self.icon_input.setText(normalize_icon(item.get("icon")))
+        self._refresh_icon_preview()
+        self._color = resolve_color(item.get("color"))
+        self.color_error.hide()
+        self._sync_color_widgets()
+        self._sync_icon_row_visibility()
 
         self.name_fa_input.setFocus()
 
@@ -374,7 +568,11 @@ class CMSPage(QWidget):
         self.btn_cancel_edit.setVisible(False)
         self.name_fa_input.clear()
         self.name_en_input.clear()
-        self.icon_combo.setCurrentIndex(0)
+        self.icon_input.clear()
+        self._color = resolve_color("")
+        self.color_error.hide()
+        self._sync_color_widgets()
+        self._sync_icon_row_visibility()
 
     def _populate_table(self) -> None:
         if self._updating_ui:
@@ -403,6 +601,20 @@ class CMSPage(QWidget):
             tr("cms_col_actions", lang),
         ]
         self.table.setHorizontalHeaderLabels(headers)
+
+        # setRowCount() shrinks the model but leaves the previous row's cell
+        # widgets alive inside the viewport, where they keep painting on top of
+        # whatever is shown: every refresh left another set of edit/delete
+        # buttons floating across the table. Take them out first.
+        for row in range(self.table.rowCount()):
+            for col in range(self.table.columnCount()):
+                stale = self.table.cellWidget(row, col)
+                if stale is not None:
+                    self.table.removeCellWidget(row, col)
+                    stale.hide()
+                    stale.setParent(None)
+                    stale.deleteLater()
+
         self.table.setRowCount(len(filtered))
 
         for row_idx, item in enumerate(filtered):

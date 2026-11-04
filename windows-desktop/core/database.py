@@ -40,6 +40,39 @@ from .jalali import (
 )
 
 
+# --- Profiles ---------------------------------------------------------------
+# A profile is a whole separate set of books on the same computer: its own
+# transactions, goals, custom data (categories/accounts/merchants/tags/quick
+# titles), currencies and per-profile settings. One SQLite file still holds
+# everything; data rows carry a profile_id and every query is scoped by it.
+#
+# These settings belong to the INSTALL, not to a profile. A profile switch must
+# never change the app lock, the encryption setup or the appearance of the
+# window chrome in a way that would surprise the person sitting at the machine.
+ACCOUNT_SETTINGS = frozenset(
+    {
+        "language",
+        "font_choice",
+        "seeded_cms",
+        "seeded_demo",
+        "last_data_update",
+        "theme",  # kept global for the desktop window chrome
+    }
+)
+
+# Keys that belong to the installation, not to a profile. active_profile_id
+# must be here: the profile switcher itself has to keep working whatever profile
+# is open, and adopting it into a profile would collide on the next open.
+GLOBAL_SETTINGS = ACCOUNT_SETTINGS | {"active_profile_id"}
+
+DEFAULT_PROFILE_NAME_FA = "پروفایل شخصی"
+DEFAULT_PROFILE_NAME_EN = "Personal"
+
+
+def _truthy(value: Any) -> bool:
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _memory_sqlite_image(image: bytes) -> bytes:
     # serialize() can retain WAL read/write header flags from a legacy database.
     # Deserialized RAM databases have no WAL files, so use rollback-journal flags.
@@ -138,19 +171,21 @@ class AccountingDatabase:
             cur.execute(
                 """
                 CREATE TABLE IF NOT EXISTS currencies (
-                    code TEXT PRIMARY KEY,
+                    code TEXT NOT NULL,
                     symbol TEXT NOT NULL,
                     flag TEXT NOT NULL,
                     name_fa TEXT NOT NULL,
                     name_en TEXT NOT NULL,
-                    rate_toman REAL NOT NULL
+                    rate_toman REAL NOT NULL,
+                    profile_id TEXT NOT NULL DEFAULT '',
+                    PRIMARY KEY (code, profile_id)
                 )
                 """
             )
             cur.execute(
                 """
                 CREATE TABLE IF NOT EXISTS cms_items (
-                    id TEXT PRIMARY KEY,
+                    id TEXT NOT NULL,
                     group_type TEXT NOT NULL,
                     code TEXT NOT NULL,
                     name_fa TEXT NOT NULL,
@@ -158,7 +193,9 @@ class AccountingDatabase:
                     icon TEXT DEFAULT '',
                     color TEXT DEFAULT '#6366F1',
                     sort_order INTEGER DEFAULT 0,
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    profile_id TEXT NOT NULL DEFAULT '',
+                    PRIMARY KEY (id, profile_id)
                 )
                 """
             )
@@ -170,13 +207,103 @@ class AccountingDatabase:
             cur.execute(
                 """
                 CREATE TABLE IF NOT EXISTS settings (
-                    key TEXT PRIMARY KEY,
-                    value TEXT NOT NULL
+                    key TEXT NOT NULL,
+                    value TEXT NOT NULL,
+                    profile_id TEXT NOT NULL DEFAULT '',
+                    PRIMARY KEY (key, profile_id)
                 )
                 """
             )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS profiles (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL DEFAULT '',
+                    color TEXT NOT NULL DEFAULT 'classic',
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            # An older install keys `settings` on key alone and `currencies` on
+            # code alone, neither of which can hold the same row for two profiles.
+            # Rebuild each once, keeping every row.
+            def _rebuild(table: str, pk_column: str, create_sql: str) -> None:
+                """Rebuild one table whose key must become (pk_column, profile_id)."""
+                info = cur.execute(f"PRAGMA table_info({table})").fetchall()
+                cols = {row["name"] for row in info}
+                pk = [row["name"] for row in info if row["pk"]]
+                if pk == [pk_column] and "profile_id" not in cols:
+                    cur.execute(f"ALTER TABLE {table} RENAME TO {table}_legacy")
+                    cur.execute(create_sql)
+                    names = ", ".join(sorted(cols))
+                    cur.execute(
+                        f"INSERT INTO {table} ({names}, profile_id) "
+                        f"SELECT {names}, '' FROM {table}_legacy"
+                    )
+                    cur.execute(f"DROP TABLE {table}_legacy")
+
+            _rebuild(
+                "settings",
+                "key",
+                """
+                CREATE TABLE settings (
+                    key TEXT NOT NULL,
+                    value TEXT NOT NULL,
+                    profile_id TEXT NOT NULL DEFAULT '',
+                    PRIMARY KEY (key, profile_id)
+                )
+                """,
+            )
+            _rebuild(
+                "currencies",
+                "code",
+                """
+                CREATE TABLE currencies (
+                    code TEXT NOT NULL,
+                    symbol TEXT NOT NULL,
+                    flag TEXT NOT NULL,
+                    name_fa TEXT NOT NULL,
+                    name_en TEXT NOT NULL,
+                    rate_toman REAL NOT NULL,
+                    profile_id TEXT NOT NULL DEFAULT '',
+                    PRIMARY KEY (code, profile_id)
+                )
+                """,
+            )
+            # Starter categories, accounts and cards share ids across profiles
+            # ("expense_category:groceries" exists in each), so the id alone cannot
+            # be the key - that was why a second profile came up with no categories.
+            _rebuild(
+                "cms_items",
+                "id",
+                """
+                CREATE TABLE cms_items (
+                    id TEXT NOT NULL,
+                    group_type TEXT NOT NULL,
+                    code TEXT NOT NULL,
+                    name_fa TEXT NOT NULL,
+                    name_en TEXT NOT NULL,
+                    icon TEXT DEFAULT '',
+                    color TEXT DEFAULT '#6366F1',
+                    sort_order INTEGER DEFAULT 0,
+                    created_at TEXT NOT NULL,
+                    card_number TEXT DEFAULT '',
+                    iban TEXT DEFAULT '',
+                    account_number TEXT DEFAULT '',
+                    card_holder TEXT DEFAULT '',
+                    bank_name TEXT DEFAULT '',
+                    profile_id TEXT NOT NULL DEFAULT '',
+                    PRIMARY KEY (id, profile_id)
+                )
+                """,
+            )
             conn.commit()
 
+        # Order matters: the first profile (and the profile_id columns) must exist
+        # before anything is seeded, or sample data would be written with no owner
+        # and never appear in any profile.
+        self._migrate_to_profiles()
         self._seed_defaults_if_needed()
         self.sync_cms_to_i18n()
 
@@ -229,47 +356,309 @@ class AccountingDatabase:
         )
         cur.execute("DROP TABLE transactions_legacy")
 
+    # --- Profiles ---------------------------------------------------------
+    def _migrate_to_profiles(self) -> None:
+        """Give every existing row a profile, once.
+
+        An installation written before profiles existed has one set of books and
+        no profile_id columns. Those rows become the first profile - untouched,
+        with the same ids - so opening the new build loses nothing. The columns
+        are added even when the tables are empty, so fresh installs follow the
+        same code path afterwards.
+        """
+        with self._connect() as conn:
+            cur = conn.cursor()
+            for table in ("transactions", "goals", "cms_items", "currencies"):
+                cols = {row["name"] for row in cur.execute(f"PRAGMA table_info({table})").fetchall()}
+                if "profile_id" not in cols:
+                    cur.execute(f"ALTER TABLE {table} ADD COLUMN profile_id TEXT NOT NULL DEFAULT ''")
+            settings_cols = {row["name"] for row in cur.execute("PRAGMA table_info(settings)").fetchall()}
+            if "profile_id" not in settings_cols:
+                cur.execute("ALTER TABLE settings ADD COLUMN profile_id TEXT NOT NULL DEFAULT ''")
+
+            cur.execute("SELECT COUNT(*) AS cnt FROM profiles")
+            if cur.fetchone()["cnt"] == 0:
+                profile_id = f"pf-{uuid.uuid4().hex[:10]}"
+                now = datetime.now().isoformat()
+                cur.execute(
+                    "INSERT INTO profiles (id, name, color, sort_order, created_at) VALUES (?, ?, ?, ?, ?)",
+                    (profile_id, "", "classic", 0, now),
+                )
+            else:
+                row = cur.execute("SELECT id FROM profiles ORDER BY sort_order ASC LIMIT 1").fetchone()
+                profile_id = row["id"]
+
+            # Adopt every unowned row.
+            for table in ("transactions", "goals", "cms_items", "currencies"):
+                cur.execute(f"UPDATE {table} SET profile_id = ? WHERE profile_id = ''", (profile_id,))
+            # Settings are trickier: the global ones stay global (profile_id = ''),
+            # everything else belongs to the first profile.
+            placeholders = ", ".join("?" for _ in GLOBAL_SETTINGS)
+            cur.execute(
+                f"UPDATE settings SET profile_id = ? WHERE profile_id = '' AND key NOT IN ({placeholders})",
+                (profile_id, *sorted(GLOBAL_SETTINGS)),
+            )
+
+            cur.execute(
+                "INSERT OR IGNORE INTO settings (key, value, profile_id) VALUES ('active_profile_id', ?, '')",
+                (profile_id,),
+            )
+            # Any row inserted before this migration is the active profile.
+            active = cur.execute(
+                "SELECT value FROM settings WHERE key = 'active_profile_id' AND profile_id = ''"
+            ).fetchone()
+            if not active or not active["value"]:
+                cur.execute(
+                    "INSERT INTO settings (key, value, profile_id) VALUES ('active_profile_id', ?, '') "
+                    "ON CONFLICT(key, profile_id) DO UPDATE SET value = excluded.value",
+                    (profile_id,),
+                )
+            conn.commit()
+
+    def _active_profile_id(self) -> str:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT value FROM settings WHERE key = 'active_profile_id' AND profile_id = ''"
+            ).fetchone()
+            if row and row["value"]:
+                return row["value"]
+            first = conn.execute("SELECT id FROM profiles ORDER BY sort_order ASC LIMIT 1").fetchone()
+            return first["id"] if first else ""
+
+    def _profile_display_name(self, name: str) -> str:
+        """The name to show. A blank name is the starter profile, as on iOS."""
+        return (name or "").strip() or DEFAULT_PROFILE_NAME_EN
+
+    def list_profiles(self) -> List[Dict[str, Any]]:
+        active = self._active_profile_id()
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM profiles ORDER BY sort_order ASC, created_at ASC").fetchall()
+            result = []
+            for row in rows:
+                item = dict(row)
+                item["display_name"] = self._profile_display_name(item.get("name"))
+                item["active"] = item["id"] == active
+                item["transactions"] = conn.execute(
+                    "SELECT COUNT(*) AS cnt FROM transactions WHERE profile_id = ?", (item["id"],)
+                ).fetchone()["cnt"]
+                item["goals"] = conn.execute(
+                    "SELECT COUNT(*) AS cnt FROM goals WHERE profile_id = ?", (item["id"],)
+                ).fetchone()["cnt"]
+                result.append(item)
+            return result
+
+    def get_active_profile(self) -> Dict[str, Any]:
+        profile_id = self._active_profile_id()
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM profiles WHERE id = ?", (profile_id,)).fetchone()
+        if row:
+            profile = dict(row)
+        else:
+            profile = {"id": profile_id, "name": "", "color": "classic", "sort_order": 0}
+        profile["display_name"] = self._profile_display_name(profile.get("name"))
+        return profile
+
+    def set_active_profile(self, profile_id: str) -> bool:
+        with self._connect() as conn:
+            exists = conn.execute("SELECT 1 FROM profiles WHERE id = ?", (profile_id,)).fetchone()
+            if not exists:
+                return False
+            conn.execute(
+                "INSERT INTO settings (key, value, profile_id) VALUES ('active_profile_id', ?, '') "
+                "ON CONFLICT(key, profile_id) DO UPDATE SET value = excluded.value",
+                (profile_id,),
+            )
+            conn.commit()
+        self.sync_cms_to_i18n()
+        return True
+
+    def create_profile(self, name: str, color: str = "classic", activate: bool = True) -> Dict[str, Any]:
+        """A new profile starts with its own starter categories and currencies.
+
+        It does not inherit the other profile's custom data: two sets of books
+        that share nothing are the entire point, and copying would make "college"
+        silently inherit "work" reminders and accounts.
+        """
+        profile_id = f"pf-{uuid.uuid4().hex[:10]}"
+        now = datetime.now().isoformat()
+        with self._connect() as conn:
+            cur = conn.cursor()
+            order = cur.execute("SELECT COALESCE(MAX(sort_order), -1) + 1 AS nxt FROM profiles").fetchone()["nxt"]
+            cur.execute(
+                "INSERT INTO profiles (id, name, color, sort_order, created_at) VALUES (?, ?, ?, ?, ?)",
+                (profile_id, (name or "").strip()[:40], color or "classic", order, now),
+            )
+            self._insert_default_cms_items(conn, profile_id)
+            # The new profile needs its own budget and dashboard defaults; without
+            # them the dashboard would read blank until something was saved.
+            for key, value in self._profile_defaults().items():
+                if key in GLOBAL_SETTINGS:
+                    continue
+                cur.execute(
+                    "INSERT OR IGNORE INTO settings (key, value, profile_id) VALUES (?, ?, ?)",
+                    (key, value, profile_id),
+                )
+            for c in DEFAULT_CURRENCIES:
+                cur.execute(
+                    "INSERT INTO currencies (code, symbol, flag, name_fa, name_en, rate_toman, profile_id) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (c["code"], c["symbol"], c["flag"], c["fa"], c["en"], c["rate_toman"], profile_id),
+                )
+            conn.commit()
+        if activate:
+            self.set_active_profile(profile_id)
+        return {"id": profile_id, "name": (name or "").strip()[:40], "color": color or "classic"}
+
+    def rename_profile(self, profile_id: str, name: str) -> bool:
+        with self._connect() as conn:
+            changed = conn.execute(
+                "UPDATE profiles SET name = ? WHERE id = ?", ((name or "").strip()[:40], profile_id)
+            ).rowcount
+            conn.commit()
+            return changed > 0
+
+    def set_profile_color(self, profile_id: str, color: str) -> bool:
+        with self._connect() as conn:
+            changed = conn.execute(
+                "UPDATE profiles SET color = ? WHERE id = ?", (color or "classic", profile_id)
+            ).rowcount
+            conn.commit()
+            return changed > 0
+
+    def delete_profile(self, profile_id: str) -> Dict[str, Any]:
+        """Erase one profile and everything in it. The last profile is never removed."""
+        with self._connect() as conn:
+            count = conn.execute("SELECT COUNT(*) AS cnt FROM profiles").fetchone()["cnt"]
+            if count <= 1:
+                return {"ok": False, "reason": "last_profile"}
+            if not conn.execute("SELECT 1 FROM profiles WHERE id = ?", (profile_id,)).fetchone():
+                return {"ok": False, "reason": "missing"}
+            cur = conn.cursor()
+            cur.execute(
+                "DELETE FROM goal_entries WHERE goal_id IN (SELECT id FROM goals WHERE profile_id = ?)",
+                (profile_id,),
+            )
+            for table in ("transactions", "goals", "cms_items", "currencies"):
+                cur.execute(f"DELETE FROM {table} WHERE profile_id = ?", (profile_id,))
+            cur.execute("DELETE FROM settings WHERE profile_id = ?", (profile_id,))
+            cur.execute("DELETE FROM profiles WHERE id = ?", (profile_id,))
+            conn.commit()
+            remaining = cur.execute("SELECT id FROM profiles ORDER BY sort_order ASC LIMIT 1").fetchone()
+            active = remaining["id"] if remaining else ""
+            cur.execute(
+                "INSERT INTO settings (key, value, profile_id) VALUES ('active_profile_id', ?, '') "
+                "ON CONFLICT(key, profile_id) DO UPDATE SET value = excluded.value",
+                (active,),
+            )
+            conn.commit()
+        self.sync_cms_to_i18n()
+        return {"ok": True, "active": active}
+
+    def profile_setting(self, key: str, default: str = "") -> str:
+        """Read a setting for the active profile, falling back to its global value."""
+        profile_id = self._active_profile_id()
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT value FROM settings WHERE key = ? AND profile_id = ?", (key, profile_id)
+            ).fetchone()
+            if row:
+                return row["value"]
+            row = conn.execute(
+                "SELECT value FROM settings WHERE key = ? AND profile_id = ''", (key,)
+            ).fetchone()
+            return row["value"] if row else default
+
+    def set_profile_setting(self, key: str, value: Any) -> None:
+        """Write a setting into the bucket that owns it.
+
+        Install-level keys stay global; everything else is written for the active
+        profile only, so two profiles can hold different budgets and colours.
+        """
+        bucket = "" if key in GLOBAL_SETTINGS else self._active_profile_id()
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO settings (key, value, profile_id) VALUES (?, ?, ?) "
+                "ON CONFLICT(key, profile_id) DO UPDATE SET value = excluded.value",
+                (key, str(value), bucket),
+            )
+            conn.commit()
+
+    # --- Motivation answers -------------------------------------------------
+    def get_motivation_answers(self) -> Dict[str, Any]:
+        """The four answers for the open profile, or an empty dict."""
+        raw = self.profile_setting("motivation_answers", "")
+        if not raw:
+            return {}
+        try:
+            parsed = json.loads(raw)
+        except (ValueError, TypeError):
+            return {}
+        return parsed if isinstance(parsed, dict) else {}
+
+    def set_motivation_answers(self, answers: Dict[str, Any]) -> None:
+        self.set_profile_setting("motivation_answers", json.dumps(answers or {}, ensure_ascii=False))
+
+    def reset_motivation(self) -> None:
+        """Turn the whole feature off: the answers go, the ledger stays."""
+        self.set_profile_setting("motivation_answers", "")
+
+    def _profile_defaults(self) -> Dict[str, str]:
+        """The starter settings, shared by the first-run seeder and new profiles."""
+        return {
+            "language": "fa",
+            "theme": "dark",
+            "font_choice": "vazir_nazanin",
+            "monthly_budget_toman": "25000000",
+            "dashboard_goal_id": "all",
+            "dash_show_kpis": "1",
+            "dash_show_budget": "1",
+            "dash_show_charts": "1",
+            "dash_show_recent": "1",
+            "dash_recent_limit": "8",
+            "last_data_update": f"{today_jalali_str()} ({today_iso_str()})",
+            "seeded_demo": "0",
+            "seeded_cms": "0",
+        }
+
     def _seed_defaults_if_needed(self) -> None:
         with self._connect() as conn:
             cur = conn.cursor()
-            defaults = {
-                "language": "fa",
-                "theme": "dark",
-                "font_choice": "vazir_nazanin",
-                "monthly_budget_toman": "25000000",
-                "dashboard_goal_id": "all",
-                "dash_show_kpis": "1",
-                "dash_show_budget": "1",
-                "dash_show_charts": "1",
-                "dash_show_recent": "1",
-                "dash_recent_limit": "8",
-                "last_data_update": f"{today_jalali_str()} ({today_iso_str()})",
-                "seeded_demo": "0",
-                "seeded_cms": "0",
-            }
+            defaults = self._profile_defaults()
+            owner = self._active_profile_id()
             for k, v in defaults.items():
-                cur.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, v))
+                # Same bucketing as set_profile_setting: install-level keys are
+                # global, the rest belong to a profile. Writing them all globally
+                # would make _migrate_to_profiles move them again on every open,
+                # rewriting the encrypted file just for opening it.
+                bucket = "" if k in GLOBAL_SETTINGS else owner
+                cur.execute(
+                    "INSERT OR IGNORE INTO settings (key, value, profile_id) VALUES (?, ?, ?)",
+                    (k, v, bucket),
+                )
 
-            cur.execute("SELECT COUNT(*) as cnt FROM currencies")
+            cur.execute("SELECT COUNT(*) as cnt FROM currencies WHERE profile_id = ?", (owner,))
             if cur.fetchone()["cnt"] == 0:
                 for c in DEFAULT_CURRENCIES:
                     cur.execute(
                         """
-                        INSERT INTO currencies (code, symbol, flag, name_fa, name_en, rate_toman)
-                        VALUES (?, ?, ?, ?, ?, ?)
+                        INSERT INTO currencies (code, symbol, flag, name_fa, name_en, rate_toman, profile_id)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
                         """,
-                        (c["code"], c["symbol"], c["flag"], c["fa"], c["en"], c["rate_toman"]),
+                        (c["code"], c["symbol"], c["flag"], c["fa"], c["en"], c["rate_toman"], owner),
                     )
 
-            cur.execute("SELECT value FROM settings WHERE key = 'seeded_cms'")
+            cur.execute("SELECT COUNT(*) as cnt FROM cms_items WHERE profile_id = ?", (owner,))
+            if cur.fetchone()["cnt"] == 0:
+                # Each profile carries its own starter categories and accounts.
+                self._insert_default_cms_items(conn, owner)
+            cur.execute("SELECT value FROM settings WHERE key = 'seeded_cms' AND profile_id = ''")
             cms_row = cur.fetchone()
-            cur.execute("SELECT COUNT(*) as cnt FROM cms_items")
-            cms_cnt = cur.fetchone()["cnt"]
-            if (cms_row and cms_row["value"] == "0") or cms_cnt == 0:
-                self._insert_default_cms_items(conn)
-                cur.execute("UPDATE settings SET value = '1' WHERE key = 'seeded_cms'")
+            if not cms_row:
+                cur.execute("INSERT INTO settings (key, value, profile_id) VALUES ('seeded_cms', '1', '')")
+            elif cms_row["value"] != "1":
+                cur.execute("UPDATE settings SET value = '1' WHERE key = 'seeded_cms' AND profile_id = ''")
 
-            cur.execute("SELECT value FROM settings WHERE key = 'seeded_demo'")
+            cur.execute("SELECT value FROM settings WHERE key = 'seeded_demo' AND profile_id = ''")
             row = cur.fetchone()
             if row and row["value"] == "0":
                 cur.execute("SELECT COUNT(*) as cnt FROM transactions")
@@ -278,13 +667,14 @@ class AccountingDatabase:
                 cur.execute("SELECT COUNT(*) as cnt FROM goals")
                 if cur.fetchone()["cnt"] == 0:
                     self._insert_sample_goals(conn)
-                cur.execute("UPDATE settings SET value = '1' WHERE key = 'seeded_demo'")
+                cur.execute("UPDATE settings SET value = '1' WHERE key = 'seeded_demo' AND profile_id = ''")
             conn.commit()
 
-    def _insert_default_cms_items(self, conn: sqlite3.Connection) -> None:
+    def _insert_default_cms_items(self, conn: sqlite3.Connection, profile_id: Optional[str] = None) -> None:
         cur = conn.cursor()
         now_iso = datetime.now().isoformat()
         order_idx = 0
+        owner = profile_id if profile_id is not None else self._active_profile_id()
 
         def _insert_row(gtype: str, code: str, fa: str, en: str, icon: str, color: str):
             nonlocal order_idx
@@ -293,10 +683,10 @@ class AccountingDatabase:
             cur.execute(
                 """
                 INSERT OR IGNORE INTO cms_items (
-                    id, group_type, code, name_fa, name_en, icon, color, sort_order, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    id, group_type, code, name_fa, name_en, icon, color, sort_order, created_at, profile_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (item_id, gtype, code, fa, en, icon, color, order_idx, now_iso),
+                (item_id, gtype, code, fa, en, icon, color, order_idx, now_iso, owner),
             )
 
         for c in DEFAULT_CATEGORIES:
@@ -319,9 +709,9 @@ class AccountingDatabase:
             _insert_row("quick_title", qt["id"], qt["fa"], qt["en"], qt.get("icon", ""), qt.get("color", "#10B981"))
 
     # --- CMS Items CRUD ---
-    def list_cms_items(self, group_type: Optional[str] = None) -> List[Dict[str, Any]]:
-        query = "SELECT * FROM cms_items WHERE 1=1"
-        params: List[Any] = []
+    def list_cms_items(self, group_type: Optional[str] = None, profile_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        query = "SELECT * FROM cms_items WHERE profile_id = ?"
+        params: List[Any] = [profile_id or self._active_profile_id()]
         if group_type and group_type != "all":
             query += " AND group_type = ?"
             params.append(group_type)
@@ -353,26 +743,35 @@ class AccountingDatabase:
         item_id = data.get("id") or f"{group_type}:{raw_code}"
         now_iso = data.get("created_at") or datetime.now().isoformat()
 
+        owner = self._active_profile_id()
         with self._connect() as conn:
-            existing = conn.execute("SELECT * FROM cms_items WHERE id = ?", (item_id,)).fetchone()
+            # The same code can exist in two profiles (both start with the starter
+            # categories), so an item is identified by its profile as well as its id.
+            existing = conn.execute(
+                "SELECT * FROM cms_items WHERE id = ? AND profile_id = ?", (item_id, owner)
+            ).fetchone()
             if existing:
                 sort_order = existing["sort_order"]
             else:
-                max_row = conn.execute("SELECT COALESCE(MAX(sort_order), 0) as m FROM cms_items").fetchone()
+                max_row = conn.execute(
+                    "SELECT COALESCE(MAX(sort_order), 0) as m FROM cms_items WHERE profile_id = ?", (owner,)
+                ).fetchone()
                 sort_order = int(max_row["m"]) + 1
 
             conn.execute(
                 """
                 INSERT OR REPLACE INTO cms_items (
-                    id, group_type, code, name_fa, name_en, icon, color, sort_order, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    id, group_type, code, name_fa, name_en, icon, color, sort_order, created_at, profile_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (item_id, group_type, raw_code, name_fa, name_en, icon, color, sort_order, now_iso),
+                (item_id, group_type, raw_code, name_fa, name_en, icon, color, sort_order, now_iso, owner),
             )
             fields = ("card_number", "iban", "account_number", "card_holder", "bank_name")
             for field in fields:
                 value = str(data[field] if field in data else (existing[field] if existing else "") or "").strip()
-                conn.execute(f"UPDATE cms_items SET {field} = ? WHERE id = ?", (value, item_id))
+                conn.execute(
+                    f"UPDATE cms_items SET {field} = ? WHERE id = ? AND profile_id = ?", (value, item_id, owner)
+                )
             conn.commit()
 
         self.sync_cms_to_i18n()
@@ -386,13 +785,16 @@ class AccountingDatabase:
         return self.save_cms_item(payload)
 
     def delete_cms_item(self, item_id: str) -> None:
+        owner = self._active_profile_id()
         with self._connect() as conn:
-            item = conn.execute("SELECT * FROM cms_items WHERE id = ?", (item_id,)).fetchone()
+            item = conn.execute(
+                "SELECT * FROM cms_items WHERE id = ? AND profile_id = ?", (item_id, owner)
+            ).fetchone()
             if item and item["group_type"] == "account" and conn.execute(
-                "SELECT 1 FROM transactions WHERE account = ? LIMIT 1", (item["code"],)
+                "SELECT 1 FROM transactions WHERE account = ? AND profile_id = ? LIMIT 1", (item["code"], owner)
             ).fetchone():
                 raise ValueError("card_in_use")
-            conn.execute("DELETE FROM cms_items WHERE id = ?", (item_id,))
+            conn.execute("DELETE FROM cms_items WHERE id = ? AND profile_id = ?", (item_id, owner))
             conn.commit()
         self.sync_cms_to_i18n()
 
@@ -414,8 +816,8 @@ class AccountingDatabase:
         cur = conn.cursor()
         cur.execute(
             """
-            INSERT INTO goals (id, title, icon, color, target_toman, deadline, notes, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO goals (id, title, icon, color, target_toman, deadline, notes, created_at, profile_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 g1_id,
@@ -426,6 +828,7 @@ class AccountingDatabase:
                 "1405/10/01",
                 "پس‌انداز هدفمند برای خرید لپ‌تاپ جدید کاری",
                 now_iso,
+                self._active_profile_id(),
             ),
         )
         cur.execute(
@@ -463,8 +866,8 @@ class AccountingDatabase:
 
         cur.execute(
             """
-            INSERT INTO goals (id, title, icon, color, target_toman, deadline, notes, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO goals (id, title, icon, color, target_toman, deadline, notes, created_at, profile_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 g2_id,
@@ -475,6 +878,7 @@ class AccountingDatabase:
                 "1405/09/15",
                 "هزینه بلیط، اقامت و گشت‌وگذار",
                 now_iso,
+                self._active_profile_id(),
             ),
         )
         cur.execute(
@@ -644,8 +1048,8 @@ class AccountingDatabase:
                 """
                 INSERT INTO transactions (
                     id, tx_type, title, amount_toman, category, account,
-                    merchant, iso_date, jalali_date, necessity, tags, notes, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    merchant, iso_date, jalali_date, necessity, tags, notes, created_at, profile_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     str(uuid.uuid4()),
@@ -661,12 +1065,13 @@ class AccountingDatabase:
                     item["tags"],
                     item["notes"],
                     datetime.now().isoformat(),
+                    self._active_profile_id(),
                 ),
             )
 
     def reset_demo_transactions(self) -> None:
         with self._connect() as conn:
-            conn.execute("DELETE FROM transactions")
+            conn.execute("DELETE FROM transactions WHERE profile_id = ?", (self._active_profile_id(),))
             conn.execute("DELETE FROM goal_entries")
             conn.execute("DELETE FROM goals")
             self._insert_sample_transactions(conn)
@@ -675,10 +1080,18 @@ class AccountingDatabase:
         self.set_setting("last_data_update", f"{today_jalali_str()} ({today_iso_str()}) - {datetime.now().strftime('%H:%M')}")
 
     def clear_all_transactions(self) -> None:
+        """Erase the open profile's books - not every profile's.
+
+        "Clear all data" on a profile must mean that profile: wiping a sibling's
+        ledger because it shares a database file would be indefensible.
+        """
+        owner = self._active_profile_id()
         with self._connect() as conn:
-            conn.execute("DELETE FROM transactions")
-            conn.execute("DELETE FROM goal_entries")
-            conn.execute("DELETE FROM goals")
+            conn.execute(
+                "DELETE FROM goal_entries WHERE goal_id IN (SELECT id FROM goals WHERE profile_id = ?)", (owner,)
+            )
+            conn.execute("DELETE FROM transactions WHERE profile_id = ?", (owner,))
+            conn.execute("DELETE FROM goals WHERE profile_id = ?", (owner,))
             conn.commit()
 
     def update_and_sync_all_data(self, shift_dates_to_today: bool = True) -> Dict[str, Any]:
@@ -695,9 +1108,16 @@ class AccountingDatabase:
         today_jal = today_jalali_str()
         updated_count = 0
 
+        # Only this profile's rows: with profiles on the same install, syncing
+        # every row would shift the dates of every other person's ledger.
+        profile_id = self._active_profile_id()
+
         with self._connect() as conn:
             cur = conn.cursor()
-            rows = cur.execute("SELECT id, iso_date, jalali_date FROM transactions").fetchall()
+            rows = cur.execute(
+                "SELECT id, iso_date, jalali_date FROM transactions WHERE profile_id = ?",
+                (profile_id,),
+            ).fetchall()
             delta_days = 0
             if shift_dates_to_today and rows:
                 parsed_dates = []
@@ -728,7 +1148,11 @@ class AccountingDatabase:
                 )
                 updated_count += 1
 
-            g_rows = cur.execute("SELECT id, iso_date, jalali_date FROM goal_entries").fetchall()
+            g_rows = cur.execute(
+                "SELECT e.id, e.iso_date, e.jalali_date FROM goal_entries e "
+                "JOIN goals g ON g.id = e.goal_id WHERE g.profile_id = ?",
+                (profile_id,),
+            ).fetchall()
             for gr in g_rows:
                 iso_d, jal_d = jalali_or_iso_to_iso(gr["iso_date"] or gr["jalali_date"] or "")
                 if delta_days > 0:
@@ -758,17 +1182,15 @@ class AccountingDatabase:
 
     # --- Settings & Dashboard Customization ---
     def get_setting(self, key: str, default: str = "") -> str:
-        with self._connect() as conn:
-            row = conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
-            return row["value"] if row else default
+        """Read a setting, profile-aware.
+
+        Per-profile keys answer for the open profile and fall back to whatever the
+        install had before profiles existed; install-level keys are global.
+        """
+        return self.profile_setting(key, default)
 
     def set_setting(self, key: str, value: str) -> None:
-        with self._connect() as conn:
-            conn.execute(
-                "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                (key, str(value)),
-            )
-            conn.commit()
+        self.set_profile_setting(key, value)
 
     def get_dashboard_config(self) -> Dict[str, Any]:
         limit_str = self.get_setting("dash_recent_limit", "8")
@@ -801,8 +1223,11 @@ class AccountingDatabase:
 
     # --- Goals & Projects CRUD ---
     def list_goals(self) -> List[Dict[str, Any]]:
+        owner = self._active_profile_id()
         with self._connect() as conn:
-            g_rows = conn.execute("SELECT * FROM goals ORDER BY created_at DESC").fetchall()
+            g_rows = conn.execute(
+                "SELECT * FROM goals WHERE profile_id = ? ORDER BY created_at DESC", (owner,)
+            ).fetchall()
             goals: List[Dict[str, Any]] = []
             for g in g_rows:
                 gd = dict(g)
@@ -820,8 +1245,8 @@ class AccountingDatabase:
             conn.execute(
                 """
                 INSERT OR REPLACE INTO goals (
-                    id, title, icon, color, target_toman, deadline, notes, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    id, title, icon, color, target_toman, deadline, notes, created_at, profile_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     goal_id,
@@ -832,15 +1257,20 @@ class AccountingDatabase:
                     data.get("deadline", "").strip(),
                     data.get("notes", "").strip(),
                     data.get("created_at") or datetime.now().isoformat(),
+                    self._active_profile_id(),
                 ),
             )
             conn.commit()
         return goal_id
 
     def delete_goal(self, goal_id: str) -> None:
+        owner = self._active_profile_id()
         with self._connect() as conn:
-            conn.execute("DELETE FROM goal_entries WHERE goal_id = ?", (goal_id,))
-            conn.execute("DELETE FROM goals WHERE id = ?", (goal_id,))
+            conn.execute(
+                "DELETE FROM goal_entries WHERE goal_id = ? AND goal_id IN (SELECT id FROM goals WHERE profile_id = ?)",
+                (goal_id, owner),
+            )
+            conn.execute("DELETE FROM goals WHERE id = ? AND profile_id = ?", (goal_id, owner))
             conn.commit()
         if self.get_setting("dashboard_goal_id", "all") == goal_id:
             self.set_setting("dashboard_goal_id", "all")
@@ -890,8 +1320,8 @@ class AccountingDatabase:
                 """
                 INSERT OR REPLACE INTO transactions (
                     id, tx_type, title, amount_toman, category, account,
-                    merchant, iso_date, jalali_date, necessity, tags, notes, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    merchant, iso_date, jalali_date, necessity, tags, notes, created_at, profile_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     tx_id,
@@ -907,6 +1337,7 @@ class AccountingDatabase:
                     data.get("tags", "").strip(),
                     data.get("notes", "").strip(),
                     data.get("created_at") or datetime.now().isoformat(),
+                    self._active_profile_id(),
                 ),
             )
             conn.commit()
@@ -918,12 +1349,16 @@ class AccountingDatabase:
 
     def delete_transaction(self, tx_id: str) -> None:
         with self._connect() as conn:
-            conn.execute("DELETE FROM transactions WHERE id = ?", (tx_id,))
+            conn.execute(
+                "DELETE FROM transactions WHERE id = ? AND profile_id = ?", (tx_id, self._active_profile_id())
+            )
             conn.commit()
 
     def get_transaction(self, tx_id: str) -> Optional[Dict[str, Any]]:
         with self._connect() as conn:
-            row = conn.execute("SELECT * FROM transactions WHERE id = ?", (tx_id,)).fetchone()
+            row = conn.execute(
+                "SELECT * FROM transactions WHERE id = ? AND profile_id = ?", (tx_id, self._active_profile_id())
+            ).fetchone()
             return dict(row) if row else None
 
     def list_transactions(
@@ -934,8 +1369,8 @@ class AccountingDatabase:
         search: str = "",
         limit: Optional[int] = None,
     ) -> List[Dict[str, Any]]:
-        query = "SELECT * FROM transactions WHERE 1=1"
-        params: List[Any] = []
+        query = "SELECT * FROM transactions WHERE profile_id = ?"
+        params: List[Any] = [self._active_profile_id()]
 
         # "expense" also returns micro-transactions (small routine expenses),
         # while "micro" isolates them. None/"all" returns everything.
@@ -1038,27 +1473,31 @@ class AccountingDatabase:
     # --- Currencies ---
     def get_currencies(self) -> List[Dict[str, Any]]:
         with self._connect() as conn:
-            rows = conn.execute("SELECT * FROM currencies ORDER BY rowid ASC").fetchall()
+            rows = conn.execute(
+                "SELECT * FROM currencies WHERE profile_id = ? ORDER BY rowid ASC",
+                (self._active_profile_id(),),
+            ).fetchall()
             return [dict(r) for r in rows]
 
     def update_currency_rate(self, code: str, rate_toman: float) -> None:
         with self._connect() as conn:
             conn.execute(
-                "UPDATE currencies SET rate_toman = ? WHERE code = ?",
-                (float(rate_toman), code.upper()),
+                "UPDATE currencies SET rate_toman = ? WHERE code = ? AND profile_id = ?",
+                (float(rate_toman), code.upper(), self._active_profile_id()),
             )
             conn.commit()
 
     def reset_default_currencies(self) -> None:
+        owner = self._active_profile_id()
         with self._connect() as conn:
-            conn.execute("DELETE FROM currencies")
+            conn.execute("DELETE FROM currencies WHERE profile_id = ?", (owner,))
             for c in DEFAULT_CURRENCIES:
                 conn.execute(
                     """
-                    INSERT INTO currencies (code, symbol, flag, name_fa, name_en, rate_toman)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    INSERT INTO currencies (code, symbol, flag, name_fa, name_en, rate_toman, profile_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (c["code"], c["symbol"], c["flag"], c["fa"], c["en"], c["rate_toman"]),
+                    (c["code"], c["symbol"], c["flag"], c["fa"], c["en"], c["rate_toman"], owner),
                 )
             conn.commit()
 

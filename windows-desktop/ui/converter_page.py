@@ -35,6 +35,18 @@ class ConverterPage(QWidget):
         self.api_rates = {}
         root = QVBoxLayout(self)
         root.setContentsMargins(24, 20, 24, 24)
+        root.setSpacing(14)
+
+        # A page heading like every other page has. The converter used to open on
+        # a bare card, so the window announced nothing about where you were.
+        self.lbl_page_title = QLabel()
+        self.lbl_page_title.setObjectName("PageTitle")
+        self.lbl_page_subtitle = QLabel()
+        self.lbl_page_subtitle.setObjectName("PageSubtitle")
+        self.lbl_page_subtitle.setWordWrap(True)
+        root.addWidget(self.lbl_page_title)
+        root.addWidget(self.lbl_page_subtitle)
+
         card = QFrame()
         card.setObjectName('Card')
         layout = QVBoxLayout(card)
@@ -48,6 +60,7 @@ class ConverterPage(QWidget):
         header.addWidget(self.btn_fetch_live)
         layout.addLayout(header)
         self.lbl_currency = QLabel()
+        self.lbl_currency.hide()  # the card header carries this label already
         layout.addWidget(self.lbl_currency)
         self.fx_currency_combo = QComboBox()
         self.fx_currency_combo.currentIndexChanged.connect(self._recalculate_fx_to_toman)
@@ -73,7 +86,12 @@ class ConverterPage(QWidget):
         self.lang = lang
         if api_rates is not None:
             self.api_rates = api_rates
-        self.title.setText(tr('conv_title', lang))
+        self.lbl_page_title.setText(tr('conv_title', lang))
+        self.lbl_page_subtitle.setText(tr('conv_subtitle', lang))
+        # The card carries the conversion itself; the page heading above already
+        # says what the page is, so the card header is just its label.
+        self.title.setText(tr('conv_select_currency', lang))
+        self.title.setObjectName('CardTitle')
         self.lbl_currency.setText(tr('conv_select_currency', lang))
         self.lbl_amount.setText(tr('conv_enter_fx', lang))
         self.btn_fetch_live.setText(tr('conv_live_btn', lang))
@@ -97,9 +115,13 @@ class ConverterPage(QWidget):
                 total = 0
         except ValueError:
             total = 0
-        self.lbl_unit.setText(f'1 {code} = {format_toman(rate, self.lang)}' if rate > 0 else '—')
-        self.lbl_fx_result_toman.setText(format_toman(total, self.lang) if rate > 0 else '—')
-        self.lbl_fx_result_words.setText(toman_to_words(total, self.lang) if rate > 0 else '')
+        self.lbl_unit.setText(f'1 {code} = {format_toman(rate, self.lang)}' if rate > 0 else '')
+        self.lbl_fx_result_toman.setText(format_toman(total, self.lang) if rate > 0 else '')
+        # An empty result says why, instead of showing a dash and leaving the
+        # person to guess whether the conversion worked.
+        self.lbl_fx_result_words.setText(
+            toman_to_words(total, self.lang) if rate > 0 else tr('conv_no_rate', self.lang)
+        )
 
     def _handle_fetch_live_api(self):
         self.btn_fetch_live.setEnabled(False)

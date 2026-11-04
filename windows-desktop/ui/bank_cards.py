@@ -2,9 +2,9 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit,
-    QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QHeaderView,
-    QVBoxLayout, QWidget,
+    QMessageBox, QPushButton, QVBoxLayout, QWidget,
 )
+from ui.card_face import CardFaceList
 from ui.form_helpers import enable_clear_buttons
 from core.i18n import tr
 from core.bank_cards import normalize_card
@@ -88,11 +88,11 @@ class BankCardsWidget(QFrame):
         layout.addWidget(self.warning)
         self.empty = QLabel()
         layout.addWidget(self.empty)
-        self.table = QTableWidget(0, 3)
-        self.table.setEditTriggers(QTableWidget.NoEditTriggers)
-        self.table.verticalHeader().hide()
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        layout.addWidget(self.table)
+        # Each card is drawn as the plastic (ui/card_face.py); the table of
+        # name / masked number / buttons that used to be here was the thing the
+        # v1.34 redesign replaced.
+        self.faces = CardFaceList(lang=self.lang, on_edit=self._edit, on_delete=self._delete)
+        layout.addWidget(self.faces)
 
     def refresh(self, items, lang):
         self.lang = lang
@@ -104,26 +104,27 @@ class BankCardsWidget(QFrame):
         self.warning.setText(tr('cards_privacy', lang))
         self.empty.setText(tr('cards_empty', lang))
         self.empty.setVisible(not self.cards)
-        self.table.setVisible(bool(self.cards))
-        self.table.setHorizontalHeaderLabels([tr('card_name', lang), tr('card_number', lang), tr('cms_col_actions', lang)])
-        self.table.setRowCount(len(self.cards))
-        self.table.setMinimumHeight(160)
-        for row, card in enumerate(self.cards):
-            label = card.get('name_fa' if lang == 'fa' else 'name_en') or card['name_fa']
-            name = QTableWidgetItem(label)
-            self.table.setItem(row, 0, name)
-            number = QTableWidgetItem('•••• ' + card['card_number'][-4:] if card.get('card_number') else '—')
-            self.table.setItem(row, 1, number)
-            actions = QWidget()
-            buttons = QHBoxLayout(actions)
-            edit = QPushButton(tr('btn_edit', lang))
-            edit.clicked.connect(lambda _=False, item=card: self._edit(item))
-            delete = QPushButton(tr('btn_delete', lang))
-            delete.clicked.connect(lambda _=False, item=card: self._delete(item))
-            buttons.addWidget(edit)
-            buttons.addWidget(delete)
-            self.table.setCellWidget(row, 2, actions)
-            self.table.setRowHeight(row, 52)
+        self.faces.setVisible(bool(self.cards))
+        self.faces.refresh(self.cards, lang)
+        # The faces are built now, after this widget was first laid out inside a
+        # scroll area that sized it while the list was empty - which leaves the
+        # plastic drawn into an 18px strip. updateGeometry alone is not enough
+        # for a hidden scroll host, so ask for a fresh layout on the next turn of
+        # the event loop, once Qt is laying things out anyway.
+        from PySide6.QtCore import QTimer
+
+        def _remeasure() -> None:
+            widget = self
+            for _ in range(4):
+                if widget.layout() is not None:
+                    widget.layout().invalidate()
+                widget.adjustSize()
+                widget.updateGeometry()
+                widget = widget.parentWidget()
+                if widget is None:
+                    break
+
+        QTimer.singleShot(0, _remeasure)
 
     def _edit(self, card=None):
         dialog = BankCardDialog(self.lang, card, self)

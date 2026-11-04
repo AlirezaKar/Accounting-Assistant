@@ -17,11 +17,15 @@ Two things live here so every form behaves the same way:
 from typing import Iterable, List, Optional, Tuple
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QFontMetrics, QPainter
 from PySide6.QtWidgets import (
+    QComboBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QPushButton,
+    QStyle,
+    QStyleOptionComboBox,
     QVBoxLayout,
     QWidget,
 )
@@ -164,3 +168,37 @@ def enable_clear_buttons(root: Optional[QWidget], extra: Iterable[QWidget] = ())
         if field.echoMode() == QLineEdit.EchoMode.Password:
             continue
         field.setClearButtonEnabled(True)
+
+
+class ElidingComboBox(QComboBox):
+    """A combo box that ellipsises its current text instead of cutting it off.
+
+    A combo has to fit whatever column it lives in, and its entries are much
+    longer than that. Qt draws the text straight across and clips it mid-word -
+    "All Types (Income, Expense & Micro)" showed as "All Types (Income," with no
+    sign that anything was missing. The popup still shows every entry in full.
+    """
+
+    def paintEvent(self, event) -> None:
+        metrics = QFontMetrics(self.font())
+        painter = QPainter(self)
+        option = QStyleOptionComboBox()
+        self.initStyleOption(option)
+        # Draw the frame and arrow ourselves, then the text elided to fit.
+        full = option.currentText
+        option.currentText = ""
+        style = self.style()
+        style.drawComplexControl(QStyle.CC_ComboBox, option, painter, self)
+        style.drawControl(QStyle.CE_ComboBoxLabel, option, painter, self)
+
+        # The arrow sits on the trailing side, which flips in Persian, so the
+        # text gets the rest of the width on whichever side it starts from.
+        rtl = self.layoutDirection() == Qt.RightToLeft
+        arrow = 28
+        room = self.width() - 20 - arrow
+        text = metrics.elidedText(full, Qt.ElideRight, max(room, 20))
+        rect = self.rect().adjusted(arrow if rtl else 8, 0, -8 if rtl else -arrow, 0)
+        align = (Qt.AlignVCenter | (Qt.AlignRight if rtl else Qt.AlignLeft))
+        painter.setPen(self.palette().color(self.foregroundRole()))
+        painter.drawText(rect, align, text)
+        painter.end()

@@ -7,7 +7,7 @@ to open a full details popup dialog.
 from typing import Any, Callable, Dict, List
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtGui import QColor, QFont, QFontMetrics
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QSizePolicy,
     QLineEdit,
     QPushButton,
     QTableWidget,
@@ -35,7 +36,8 @@ from core.i18n import (
 )
 from core.jalali import format_date_display, format_toman, toman_to_words
 from core.theme import get_palette
-from ui.form_helpers import enable_clear_buttons
+from ui.form_helpers import ElidingComboBox, enable_clear_buttons
+from ui.notice import ClosableNotice
 
 class TransactionDetailDialog(QDialog):
     """Popup dialog showing complete details of a transaction when its Title is clicked."""
@@ -190,13 +192,29 @@ class TransactionsPage(QWidget):
         top_row = QHBoxLayout()
         self.lbl_title = QLabel()
         self.lbl_title.setObjectName("PageTitle")
-        top_row.addWidget(self.lbl_title)
-        top_row.addStretch()
+        # The heading is the longest text on the row in English ("Transactions
+        # (Purchases & Income)" is 465px), and a QLabel refuses to shrink by
+        # default, so the three buttons beside it were crushed and their labels
+        # clipped. It yields first: the window title and the page itself already
+        # say what this is, and the heading never has to be read whole.
+        self.lbl_title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        # Wide enough to name the page ("Transactions…" rather than "Tran…") even
+        # at the 1024px minimum, where the three buttons and this heading share
+        # one row.
+        self.lbl_title.setMinimumWidth(200)
+        self.lbl_title.setTextInteractionFlags(Qt.NoTextInteraction)
+        self._title_blocked = False
+        top_row.addWidget(self.lbl_title, stretch=1)
 
         self.btn_export_csv = QPushButton()
         self.btn_export_csv.setCursor(Qt.PointingHandCursor)
         self.btn_export_csv.clicked.connect(self.on_export_csv)
         top_row.addWidget(self.btn_export_csv)
+
+        # The header buttons used to size themselves to their full labels, so at
+        # the app's 1024px minimum the row alone demanded 849px and the table got
+        # what was left. They may now shrink and elide; the tooltip keeps the full
+        # wording, and the window's default size shows it anyway.
 
         self.btn_add_expense = QPushButton()
         self.btn_add_expense.setObjectName("ExpenseButton")
@@ -210,6 +228,16 @@ class TransactionsPage(QWidget):
         self.btn_add_income.clicked.connect(lambda: self.on_add_tx("income"))
         top_row.addWidget(self.btn_add_income)
 
+        # Each button sizes to its own label. They used to be given a 96px
+        # minimum with no floor at all, so once the row was over-full they were
+        # squeezed to 141/185/128px and "Export Excel (CSV)" was cut to "xport
+        # Excel (C...". They now only shrink when the window is genuinely too
+        # small, and keep the icon and the first words legible.
+        for btn in (self.btn_export_csv, self.btn_add_expense, self.btn_add_income):
+            btn.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+            # They may give up a little room at the smallest window - their labels
+            # are elided by Qt at that point - but never enough to lose the icon.
+            btn.setMinimumWidth(110)
         root.addLayout(top_row)
 
         # Filter Bar Card
@@ -226,48 +254,140 @@ class TransactionsPage(QWidget):
         self.search_input.textChanged.connect(self._emit_filter)
         filter_row.addWidget(self.search_input, stretch=2)
 
-        self.type_combo = QComboBox()
-        self.type_combo.currentIndexChanged.connect(self._emit_filter)
-        filter_row.addWidget(self.type_combo, stretch=1)
-
-        self.cat_combo = QComboBox()
-        self.cat_combo.currentIndexChanged.connect(self._emit_filter)
-        filter_row.addWidget(self.cat_combo, stretch=1)
-
-        self.acc_combo = QComboBox()
-        self.acc_combo.currentIndexChanged.connect(self._emit_filter)
-        filter_row.addWidget(self.acc_combo, stretch=1)
+        # The filters must not set a floor for the whole page: a combo box sizes
+        # itself to its longest entry, and three of those together were wider than
+        # the app's minimum window, squeezing the table (and the titles in it).
+        # They shrink, and their own popup still shows full labels.
+        for attr, key in (("type_combo", "type"), ("cat_combo", "cat"), ("acc_combo", "acc")):
+            combo = ElidingComboBox()
+            combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            combo.setMinimumContentsLength(8)
+            combo.setMinimumWidth(110)
+            combo.currentIndexChanged.connect(self._emit_filter)
+            filter_row.addWidget(combo, stretch=1)
+            setattr(self, attr, combo)
 
         filter_vbox.addLayout(filter_row)
 
-        self.lbl_click_hint = QLabel()
-        self.lbl_click_hint.setObjectName("WordsPreview")
-        self.lbl_click_hint.setWordWrap(True)
-        filter_vbox.addWidget(self.lbl_click_hint)
+        # A hint you have read is a hint you no longer need; it used to hold its
+        # line forever.
+        self.hint_notice = ClosableNotice(lang=self.lang)
+        filter_vbox.addWidget(self.hint_notice)
 
         root.addWidget(filter_card)
 
         # Spacious 7-Column Transactions Table (with compact icon buttons & clickable title)
-        self.table = QTableWidget(0, 7)
+        self.table = QTableWidget(0, 6)
         self.table.setAlternatingRowColors(True)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.verticalHeader().setVisible(False)
-        self.table.verticalHeader().setDefaultSectionSize(52)
+        self.table.verticalHeader().setDefaultSectionSize(58)
         self.table.setMinimumHeight(460)
+        # A floor for the table itself: below this the columns would have to crush
+        # each other, so the page scrolls sideways instead. The titles stay legible,
+        # which is the whole point of this layout.
+        self.table.setMinimumWidth(760)
 
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
-        header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
-        header.setSectionResizeMode(2, QHeaderView.Stretch)
-        header.setSectionResizeMode(3, QHeaderView.ResizeToContents)
-        header.setSectionResizeMode(4, QHeaderView.ResizeToContents)
-        header.setSectionResizeMode(5, QHeaderView.ResizeToContents)
-        header.setSectionResizeMode(6, QHeaderView.Fixed)
-        self.table.setColumnWidth(6, 92)
+        # The title is the one thing that must never be clipped: it used to
+        # collapse to "سود ..." / "قهوه و ..." because five content-sized
+        # neighbours ate the row. It stretches, and the columns that can safely
+        # give way (category, account) are interactive rather than pinned to
+        # their widest entry, so long titles keep the room they need.
+        # A header's sum of section hints is a hard floor for the whole page, so
+        # keep the per-section minimum modest: the title column stretches and the
+        # rest are set explicitly in _apply_column_widths.
+        header.setMinimumSectionSize(60)
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(0, QHeaderView.Stretch)      # title - takes what is left
+        header.setSectionResizeMode(1, QHeaderView.Fixed)        # category (hidden when tight)
+        header.setSectionResizeMode(2, QHeaderView.Fixed)        # account (hidden when tight)
+        header.setSectionResizeMode(3, QHeaderView.Fixed)        # date + type
+        header.setSectionResizeMode(4, QHeaderView.Fixed)        # amount
+        header.setSectionResizeMode(5, QHeaderView.Fixed)        # actions
+        self.table.setColumnWidth(5, 92)
+        self._apply_column_widths()
+        self.table.setWordWrap(False)
+        self.table.setTextElideMode(Qt.ElideRight)
 
         self.table.cellClicked.connect(self._on_cell_clicked)
         root.addWidget(self.table, stretch=1)
+
+    def _apply_column_widths(self) -> None:
+        """Keep the title readable at every window size.
+
+        Measured against the real labels: a category is up to 180px, an account
+        124px, date+type 99px, an amount 132px, and the title needs ~250px to show
+        its longest entries whole. A 1024px window (the app's minimum) cannot hold
+        all of that, so as the table narrows the least critical columns stand
+        aside - account first, then category - rather than every column clipping.
+        Both values remain visible in the row tooltip and on the details dialog, so
+        nothing is lost, and they come back as soon as the window grows.
+        """
+        if not hasattr(self, "table"):
+            return
+        available = max(self.table.viewport().width(), 500)
+        actions, amount, meta = 92, 158, 112
+        spare = available - actions - amount - meta
+
+        account_width = 140
+        category_width = 190
+        # The title is guaranteed this much before a neighbour is allowed to take
+        # space: its longest current entries need ~250px, and cell padding eats
+        # another ~20px. Category goes first (it is the widest), then account; both
+        # stay in the tooltip and the details dialog, and return as the window grows.
+        title_floor = 270
+        show_category = spare - category_width >= title_floor
+        show_account = show_category and spare - category_width - account_width >= title_floor
+
+        self.table.setColumnHidden(2, not show_account)
+        self.table.setColumnHidden(1, not show_category)
+        if show_category:
+            self.table.setColumnWidth(1, category_width)
+        if show_account:
+            self.table.setColumnWidth(2, account_width)
+        self.table.setColumnWidth(3, meta)
+        self.table.setColumnWidth(4, self._amount_column_width())
+        # Column 0 stretches, so Qt hands it the remainder automatically.
+
+    def _amount_column_width(self) -> int:
+        """Wide enough for the longest amount in the table, so no number is elided."""
+        metrics = QFontMetrics(self.table.font())
+        widest = 0
+        for row in range(self.table.rowCount()):
+            item = self.table.item(row, 4)
+            if item is not None:
+                widest = max(widest, metrics.horizontalAdvance(item.text()))
+        return max(120, widest + 34)
+
+    def _set_title_text(self, text: str) -> None:
+        """Set the heading, elided to whatever room the buttons leave it.
+
+        A QLabel with Ignored horizontal policy is clipped mid-word rather than
+        elided, which read as "Transactions (Purchase" with no sign that
+        anything was missing.
+        """
+        self._title_full = text
+        self._elide_title()
+
+    def _elide_title(self) -> None:
+        if not getattr(self, "_title_full", ""):
+            return
+        metrics = QFontMetrics(self.lbl_title.font())
+        room = max(self.lbl_title.width(), 40) - 8
+        self.lbl_title.setText(metrics.elidedText(self._title_full, Qt.ElideRight, room))
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._apply_column_widths()
+        self._elide_title()
+
+    def showEvent(self, event) -> None:
+        # The viewport's final width is only known after the first layout pass, so
+        # size the columns once more when the page actually appears.
+        super().showEvent(event)
+        self._apply_column_widths()
 
     def _emit_filter(self) -> None:
         if not self._updating_filters:
@@ -289,12 +409,15 @@ class TransactionsPage(QWidget):
         cur_cat = self.cat_combo.currentData()
         cur_acc = self.acc_combo.currentData()
 
-        self.lbl_title.setText(tr("nav_transactions", lang))
+        # The sidebar shows the short name; the page keeps the full one, elided
+        # when the header buttons need the room.
+        self._set_title_text(tr("page_title_transactions", lang))
         self.btn_export_csv.setText(f"📥 {tr('btn_export_csv', lang)}")
         self.btn_add_expense.setText(tr("btn_add_expense", lang))
         self.btn_add_income.setText(tr("btn_add_income", lang))
         self.search_input.setPlaceholderText(tr("search_placeholder", lang))
-        self.lbl_click_hint.setText(tr("click_title_hint", lang))
+        self.hint_notice.set_lang(lang)
+        self.hint_notice.setText(tr("click_title_hint", lang))
 
         self.type_combo.clear()
         self.type_combo.addItem(tr("filter_all_types", lang), "all")
@@ -331,16 +454,36 @@ class TransactionsPage(QWidget):
         self.theme = theme
         palette = get_palette(theme)
 
+        # Six columns instead of seven. The old layout pinned date, type, category,
+        # account, amount and actions each to its widest entry, which inside a
+        # 965px viewport left the title about 100px - so it collapsed to "سود ..."
+        # and "قهوه و ...". Date and type now share one quiet line, which returns
+        # the width to the title. iOS v1.33 solved this by stacking rows on three
+        # lines because a phone is 390px wide; a desktop has the room to solve it
+        # with columns instead.
         headers = [
-            tr("col_date", lang),
-            tr("col_type", lang),
             tr("col_title", lang),
             tr("col_category", lang),
             tr("col_account", lang),
+            tr("col_meta", lang),
             tr("col_amount", lang),
             tr("col_actions", lang),
         ]
         self.table.setHorizontalHeaderLabels(headers)
+
+        # Row widgets of the rows being replaced must go before the count shrinks:
+        # setRowCount() drops the model's rows but leaves their cell widgets alive
+        # in the viewport, where they keep painting over the new ones. Every
+        # refresh used to leave another set of edit/delete buttons behind.
+        for row in range(self.table.rowCount()):
+            for col in range(self.table.columnCount()):
+                stale = self.table.cellWidget(row, col)
+                if stale is not None:
+                    self.table.removeCellWidget(row, col)
+                    stale.hide()
+                    stale.setParent(None)
+                    stale.deleteLater()
+
         self.table.setRowCount(len(transactions))
 
         for row_idx, tx in enumerate(transactions):
@@ -355,10 +498,13 @@ class TransactionsPage(QWidget):
             else:
                 type_str = f"➖ {tr('type_expense', lang)}"
 
-            title_text = f"🔍  {tx.get('title', '')}"
+            # The title keeps its icon; the magnifier that used to prefix it was
+            # a hint to click, and the row's tooltip and cursor say that better.
+            title_text = tx.get("title", "")
             cat_str = get_category_label(tx.get("category", ""), lang)
             acc_str = get_account_label(tx.get("account", "main_card"), lang)
             amt_str = ("+ " if is_inc else "- ") + format_toman(tx["amount_toman"], lang)
+            meta_str = f"{date_str}\n{type_str}"
 
             tooltip = (
                 f"{tx.get('title', '')}\n"
@@ -366,17 +512,24 @@ class TransactionsPage(QWidget):
                 f"{tx.get('merchant', '')} | {tx.get('notes', '')}"
             ).strip()
 
-            cells = [date_str, type_str, title_text, cat_str, acc_str, amt_str]
+            cells = [title_text, cat_str, acc_str, meta_str, amt_str]
             for col_idx, text in enumerate(cells):
-                item = QTableWidgetItem(f"  {text}  ")
+                item = QTableWidgetItem(text)
                 item.setToolTip(tooltip)
                 item.setTextAlignment(Qt.AlignCenter)
-                if col_idx == 2:
+                if col_idx == 0:
+                    # The title is the row's identity: bold, and left/right aligned
+                    # so a long one reads as a line of text rather than centred mush.
+                    item.setTextAlignment(
+                        (Qt.AlignRight if lang == "fa" else Qt.AlignLeft) | Qt.AlignVCenter
+                    )
                     f = item.font()
                     f.setBold(True)
                     item.setFont(f)
                     item.setForeground(QColor(palette["accent"]))
-                elif col_idx == 5:
+                elif col_idx == 3:
+                    item.setForeground(QColor(palette["text_secondary"]))
+                elif col_idx == 4:
                     f = item.font()
                     f.setBold(True)
                     item.setFont(f)
@@ -408,10 +561,13 @@ class TransactionsPage(QWidget):
 
             action_layout.addWidget(btn_edit)
             action_layout.addWidget(btn_del)
-            self.table.setCellWidget(row_idx, 6, action_widget)
+            # Column 5 is Actions. This said 6, which the six-column table does
+            # not have, so every row's edit/delete buttons were quietly dropped
+            # and the Actions column stayed empty.
+            self.table.setCellWidget(row_idx, 5, action_widget)
 
     def _on_cell_clicked(self, row: int, col: int) -> None:
-        if 0 <= row < len(self.current_transactions) and col != 6:
+        if 0 <= row < len(self.current_transactions) and col != 5:
             tx = self.current_transactions[row]
             dlg = TransactionDetailDialog(
                 tx=tx,
