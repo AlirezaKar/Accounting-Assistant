@@ -7018,3 +7018,212 @@ html[dir="rtl"] .conv-swap-btn svg {
   font-size: 17.5px;
   letter-spacing: -0.2px;
 }
+
+/* --- Profiles -------------------------------------------------------------
+   The box at the top of More names the open profile; the dropdown under it is
+   the switcher. A profile has no picture - a colour dot and the name carry the
+   identity, which keeps the row quiet and needs no upload or storage. */
+.profile-box {
+  display: grid;
+  gap: 0;
+  padding: var(--space-2);
+}
+
+.profile-box-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.profile-box-main:active {
+  background: var(--accent-soft);
+}
+
+.profile-box-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.profile-box-info small {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.profile-box-info strong {
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-box-count {
+  flex: 0 0 auto;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.profile-box-chev {
+  transition: transform 160ms ease;
+}
+
+.profile-box-main[aria-expanded="true"] .profile-box-chev {
+  transform: rotate(90deg);
+}
+
+/* The dot is the profile's colour; one rule colours every place it appears. */
+.profile-dot {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.profile-dot[data-profile-color="classic"] { background: #27765b; }
+.profile-dot[data-profile-color="ocean"] { background: #29628c; }
+.profile-dot[data-profile-color="violet"] { background: #6050b7; }
+.profile-dot[data-profile-color="sunset"] { background: #ac4f30; }
+.profile-dot[data-profile-color="amber"] { background: #885d10; }
+.profile-dot[data-profile-color="rose"] { background: #a2415e; }
+.profile-dot[data-profile-color="slate"] { background: #4b6472; }
+
+.profile-menu {
+  display: grid;
+  gap: 2px;
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.profile-menu[hidden] {
+  display: none;
+}
+
+.profile-menu-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.profile-menu-row:active,
+.profile-menu-row.active {
+  background: var(--accent-soft);
+}
+
+.profile-menu-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.profile-menu-info strong {
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-menu-info small {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.profile-menu-check {
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.profile-menu-plus {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px dashed var(--border-strong, var(--border));
+  color: var(--text-secondary);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.profile-menu-new .profile-menu-info strong {
+  color: var(--accent);
+}
+
+/* Colour picker on the profile settings page and in the new-profile sheet. */
+.profile-color-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.profile-color {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.profile-color > span {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+}
+
+.profile-color.active {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.profile-color[data-profile-color-pick="classic"] > span { background: #27765b; }
+.profile-color[data-profile-color-pick="ocean"] > span { background: #29628c; }
+.profile-color[data-profile-color-pick="violet"] > span { background: #6050b7; }
+.profile-color[data-profile-color-pick="sunset"] > span { background: #ac4f30; }
+.profile-color[data-profile-color-pick="amber"] > span { background: #885d10; }
+.profile-color[data-profile-color-pick="rose"] > span { background: #a2415e; }
+.profile-color[data-profile-color-pick="slate"] > span { background: #4b6472; }
+
+.setting-row-danger .setting-info strong {
+  color: var(--expense);
+}
+
+.setting-row[disabled] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.segmented-wrap {
+  flex-wrap: wrap;
+}

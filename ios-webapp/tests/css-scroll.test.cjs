@@ -781,7 +781,9 @@ test("feedback: payload, token, guard, styles and the admin inbox", () => {
   // The one page that talks to a server: what it sends, what it never sends,
   // how the reply is unlocked, and how the inbox behaves without a session.
   {
-  assert.match(appSource, /const MORE_SUBPAGES = new Set\(\[[^\]]*"feedback"\]\)/);
+  // Membership, not position: these subpages are matched by the router whichever
+  // order they appear in the set.
+  assert.match(appSource, /const MORE_SUBPAGES = new Set\(\[[^\]]*"feedback"[^\]]*\]\)/);
   const more = appSource.slice(appSource.indexOf("function renderMore(container)"), appSource.indexOf("// --- 10. Terms of Service"));
   const aboutGroup = more.slice(more.indexOf('key: "about"'));
   const rows = [...aboutGroup.matchAll(/\["([a-z]+)", "[a-z]+",/g)].map((m) => m[1]);

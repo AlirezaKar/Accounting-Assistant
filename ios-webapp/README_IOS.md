@@ -202,6 +202,32 @@ curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" https://your-app.vercel.app
 arrives, replies are on. After changing the command list, `--commands` alone is
 enough — it re-registers the menu without touching the webhook.
 
+### Profiles: several sets of books on one device
+
+A profile is a complete, separate ledger — transactions, goals, accounts,
+categories and custom data, currencies and settings. Work, college and personal
+stay apart without a second install and without an account.
+
+- **Where it lives:** the box at the top of **More**. Tapping it drops down the
+  profile list, with **New profile** at the end of the list. There is no picture:
+  a colour dot and the name identify a profile.
+- **Its own settings page** (from the dropdown): name, colour, theme, monthly
+  budget and default currency, plus *Make a copy* and *Delete profile*. The
+  colour doubles as the profile's palette, so a profile is recognisable inside
+  the app, not just in the switcher.
+- **What is deliberately NOT per profile:** the app lock (PIN/biometrics), the
+  device identity used by Feedback, and the feedback admin session. These belong
+  to the install — a profile switch must never change who can open the app.
+- **The last profile cannot be deleted**, so the app always has books open.
+- **Storage**: one encrypted document holds every profile. A pre-profile
+  installation is migrated on first load: its single set of books becomes the
+  first profile, untouched.
+- **Backups** carry every profile. The open profile is also written in the
+  pre-profile shape at the top level, so an older bundle (a stale service worker)
+  reading the same document still finds its ledger instead of a blank one.
+
+Deleting a profile erases everything inside it permanently — it is not a filter.
+
 ### Managing tickets from the phone
 
 Open **More → Feedback** and tap the page title **five times**. That opens the
