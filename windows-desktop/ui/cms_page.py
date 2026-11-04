@@ -601,6 +601,20 @@ class CMSPage(QWidget):
             tr("cms_col_actions", lang),
         ]
         self.table.setHorizontalHeaderLabels(headers)
+
+        # setRowCount() shrinks the model but leaves the previous row's cell
+        # widgets alive inside the viewport, where they keep painting on top of
+        # whatever is shown: every refresh left another set of edit/delete
+        # buttons floating across the table. Take them out first.
+        for row in range(self.table.rowCount()):
+            for col in range(self.table.columnCount()):
+                stale = self.table.cellWidget(row, col)
+                if stale is not None:
+                    self.table.removeCellWidget(row, col)
+                    stale.hide()
+                    stale.setParent(None)
+                    stale.deleteLater()
+
         self.table.setRowCount(len(filtered))
 
         for row_idx, item in enumerate(filtered):

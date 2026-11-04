@@ -48,3 +48,61 @@ class TestClosableNotice(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipIf(QApplication is None, "PySide6 is not installed")
+class TestCmsTableDoesNotLeakRows(unittest.TestCase):
+    """A refreshed table must not keep painting the rows it replaced.
+
+    setRowCount() shrinks the model but leaves the old rows' cell widgets alive
+    inside the viewport, so every refresh used to add another set of edit/delete
+    buttons floating across whatever was on screen.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def _page(self):
+        from ui.cms_page import CMSPage
+
+        return CMSPage(
+            on_save_item=lambda data: None,
+            on_delete_item=lambda item_id: None,
+            on_reset_defaults=lambda: None,
+        )
+
+    def _items(self):
+        return [
+            {
+                "id": f"expense_category:item{index}",
+                "group_type": "expense_category",
+                "name_fa": f"مورد {index}",
+                "name_en": f"Item {index}",
+                "icon": "🛒",
+                "color": "#10B981",
+            }
+            for index in range(6)
+        ]
+
+    def test_repeated_refreshes_keep_one_set_of_action_buttons(self):
+        from PySide6.QtWidgets import QPushButton
+
+        page = self._page()
+        page.refresh_cms(self._items(), "en", "dark")
+        self.assertEqual(page.table.rowCount(), 6)
+        first = len(page.table.viewport().findChildren(QPushButton))
+
+        for _ in range(3):
+            page.refresh_cms(self._items(), "en", "dark")
+        self.assertEqual(len(page.table.viewport().findChildren(QPushButton)), first)
+
+    def test_filtering_the_table_removes_its_rows_buttons(self):
+        from PySide6.QtWidgets import QPushButton
+
+        page = self._page()
+        page.refresh_cms(self._items(), "en", "dark")
+        page.search_input.setText("nothing matches this")
+        page._populate_table()
+        self.assertEqual(page.table.rowCount(), 0)
+        self.assertEqual(len(page.table.viewport().findChildren(QPushButton)), 0)
