@@ -310,6 +310,83 @@ window.AppStore = (() => {
     return list;
   }
 
+  // --- Profiles -------------------------------------------------------------
+  // A profile is a whole separate set of books on the same device: its own
+  // transactions, goals, accounts/categories/custom data, currencies and its own
+  // settings (appearance included). Nothing is shared between two profiles except
+  // the encryption key and the things that belong to the install rather than to
+  // the books (device identity, biometric lock, the feedback admin session).
+  //
+  // Stored shape: { profiles: [{id, settings, cms_items, currencies,
+  // transactions, goals}], active_profile_id }. An installation written before
+  // this existed is migrated on load: its single set of books becomes the first
+  // profile, untouched.
+  const PROFILE_SETTINGS = [
+    "language", "theme", "font_choice", "monthly_budget_toman", "dashboard_goal_id",
+    "dash_show_kpis", "dash_show_budget", "dash_show_charts", "dash_show_recent",
+    "dash_show_quick", "dash_show_sms", "dash_show_week", "dash_show_motivation",
+    "iphone_frame", "mask_amounts", "draft_ttl_minutes",
+    "ui_palette", "ui_accent_color", "ui_background", "ui_background_color",
+    "micro_presets", "onboarding_done",
+    "motivation", "motivation_last_notice", "favorite_card_id",
+    "api_rates_verified", "last_rate_update"
+  ];
+  // Belong to the install, never to one profile: a lock or a device identity that
+  // changed when you switched profile would be a security bug, not a feature.
+  const ACCOUNT_SETTINGS = [
+    "app_biometric", "app_pin", "app_recovery_code", "app_recovery_created_at",
+    "app_recovery_used_at", "device_identity", "feedback_admin_session",
+    "feedback_tickets", "notifications_permission"
+  ];
+  const PROFILE_COLORS = ["classic", "ocean", "violet", "sunset", "amber", "rose", "slate"];
+
+  // Account settings describe the install (the lock, the device identity, the
+  // feedback session). They are stored once at the document root and are never
+  // copied into a profile, so switching profile cannot change who can open the
+  // app or which device the server sees.
+  function splitAccountSettings(settingsBag) {
+    const profileSettings = Object.assign({}, settingsBag);
+    const account = {};
+    for (const key of ACCOUNT_SETTINGS) {
+      if (Object.prototype.hasOwnProperty.call(profileSettings, key)) {
+        account[key] = profileSettings[key];
+        delete profileSettings[key];
+      }
+    }
+    return { profileSettings, account };
+  }
+
+  function newProfileId() {
+    return `pf-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  function newProfile(name, options = {}) {
+    const settings = splitAccountSettings(
+      Object.assign({}, createInitialState().settings, options.settings || {})
+    ).profileSettings;
+    const color = options.color && PROFILE_COLORS.includes(options.color) ? options.color : "classic";
+    return {
+      id: options.id || newProfileId(),
+      name: String(name || "").trim().slice(0, 40),
+      color,
+      // Per-profile appearance: a work profile can be dark ocean while personal
+      // stays light classic, which is the point of independent settings.
+      settings: Object.assign(settings, {
+        theme: options.theme || settings.theme,
+        ui_palette: options.palette || color,
+        ui_accent_color: options.accent || "",
+        ui_background: options.background || "auto",
+        ui_background_color: options.backgroundColor || ""
+      }),
+      // Every profile starts with the starter categories/accounts, so a fresh
+      // profile is usable immediately without borrowing another's books.
+      cms_items: JSON.parse(JSON.stringify(getDefaultCmsItems())),
+      currencies: JSON.parse(JSON.stringify(window.AppI18n.DEFAULT_CURRENCIES)),
+      transactions: [],
+      goals: []
+    };
+  }
+
   function createInitialState() {
     return {
       settings: {
@@ -363,19 +440,144 @@ window.AppStore = (() => {
     };
   }
 
-  let state = null;
+  // The live document: profiles plus which one is open. `state` is a view of the
+  // active profile (getter below), so every accessor - and everything already
+  // written against `state` - keeps working unchanged, one profile at a time.
+  let store = null;
   let pendingSave = Promise.resolve();
   let storageError = null;
+
+  function activeProfile() {
+    if (!store) return null;
+    return store.profiles.find((profile) => profile.id === store.active_profile_id) || store.profiles[0] || null;
+  }
+
+  // Everything that used to be `state.settings` and friends now resolves through
+  // the open profile. Written as an object literal so reads stay cheap.
+  const state = new Proxy({}, {
+    get(_target, key) {
+      const profile = activeProfile();
+      if (!profile) return undefined;
+      // A merged view: per-profile settings on top of the account-level ones, so
+      // `getSettings().language` and `getSettings().app_biometric` both answer
+      // correctly without every caller knowing which bucket a key lives in.
+      if (key === "settings") return mergedSettings(profile);
+      return profile[key];
+    },
+    set(_target, key, value) {
+      const profile = activeProfile();
+      if (profile) profile[key] = value;
+      return true;
+    },
+    has(_target, key) {
+      const profile = activeProfile();
+      return Boolean(profile) && key in profile;
+    },
+    ownKeys() {
+      const profile = activeProfile();
+      return profile ? Reflect.ownKeys(profile) : [];
+    },
+    getOwnPropertyDescriptor(_target, key) {
+      const profile = activeProfile();
+      if (!profile || !(key in profile)) return undefined;
+      return { enumerable: true, configurable: true, value: profile[key] };
+    }
+  });
+
   const ready = (async () => {
     const raw = localStorage.getItem(STORAGE_KEY);
     const parsed = raw ? await window.SecureStorage.decryptState(raw) : null;
-    if (parsed && !Array.isArray(parsed.transactions)) throw new Error("Invalid stored data; nothing was overwritten.");
-    state = loadState(parsed);
+    if (parsed && !Array.isArray(parsed.transactions) && !Array.isArray(parsed.profiles)) {
+      throw new Error("Invalid stored data; nothing was overwritten.");
+    }
+    store = loadStore(parsed);
     ensureDefaultCmsItems();
-    window.AppI18n.syncCmsLists(state.cms_items);
+    window.AppI18n.syncCmsLists(activeProfile().cms_items);
     saveState();
     await flush(); // Also migrates legacy plaintext before exposing the UI.
   })();
+
+  // Reads either shape: the profiles document, or the single-books document every
+  // earlier version wrote. The older one is upgraded in place - its transactions,
+  // goals, custom data and settings become the first profile, so an existing
+  // installation opens exactly as it was.
+  function loadStore(parsed) {
+    if (parsed && Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
+      const profiles = parsed.profiles.map((profile) => normalizeProfile(profile));
+      const activeId = profiles.some((profile) => profile.id === parsed.active_profile_id)
+        ? parsed.active_profile_id
+        : profiles[0].id;
+      const account = splitAccountSettings(Object.assign({}, parsed.account_settings || {})).account;
+      return { profiles, active_profile_id: activeId, account_settings: Object.assign(defaultAccountSettings(), account) };
+    }
+    const single = loadState(parsed);
+    // The one document becomes profile one, and whatever was account-level in it
+    // (the lock, the device identity, the admin session) is lifted to the root.
+    const lifted = splitAccountSettings(single.settings);
+    single.settings = lifted.profileSettings;
+    const first = normalizeProfile({
+      id: newProfileId(),
+      name: "",
+      color: single.settings.ui_palette || "classic",
+      settings: single.settings,
+      cms_items: single.cms_items,
+      currencies: single.currencies,
+      transactions: single.transactions,
+      goals: single.goals
+    });
+    return {
+      profiles: [first],
+      active_profile_id: first.id,
+      account_settings: Object.assign(defaultAccountSettings(), lifted.account)
+    };
+  }
+
+  // Per-profile settings with the install-level ones laid on top: for an account
+  // key the root value is the truth, whatever a stored profile happens to carry.
+  function mergedSettings(profile) {
+    return Object.assign({}, withoutAccountKeys(profile.settings), store.account_settings);
+  }
+
+  function withoutAccountKeys(settingsBag) {
+    const copy = Object.assign({}, settingsBag);
+    for (const key of ACCOUNT_SETTINGS) delete copy[key];
+    return copy;
+  }
+
+  function defaultAccountSettings() {
+    return {
+      app_biometric: null,
+      app_pin: "",
+      app_recovery_code: "",
+      app_recovery_created_at: "",
+      app_recovery_used_at: "",
+      device_identity: null,
+      feedback_admin_session: null,
+      feedback_tickets: [],
+      notifications_permission: ""
+    };
+  }
+
+  function normalizeProfile(profile) {
+    const defaults = createInitialState();
+    const base = {
+      id: profile && profile.id ? String(profile.id) : newProfileId(),
+      name: String((profile && profile.name) || "").slice(0, 40),
+      color: profile && PROFILE_COLORS.includes(profile.color) ? profile.color : "classic",
+      settings: withoutAccountKeys(Object.assign(defaults.settings, (profile && profile.settings) || {})),
+      cms_items:
+        profile && Array.isArray(profile.cms_items) && profile.cms_items.length > 0
+          ? profile.cms_items
+          : defaults.cms_items,
+      currencies:
+        profile && Array.isArray(profile.currencies) && profile.currencies.length > 0
+          ? profile.currencies
+          : defaults.currencies,
+      transactions: profile && Array.isArray(profile.transactions) ? profile.transactions : [],
+      goals: profile && Array.isArray(profile.goals) ? profile.goals : []
+    };
+    return base;
+  }
 
   async function flush() {
     await pendingSave;
@@ -465,9 +667,27 @@ window.AppStore = (() => {
     return added;
   }
 
-  function saveState(nextState = state) {
-    state = nextState;
-    const snapshot = JSON.stringify(state);
+  // The document is written in two layers on purpose:
+  //
+  //   profiles/active_profile_id  the complete multi-profile store
+  //   transactions/goals/cms_items/...  a mirror of the OPEN profile
+  //
+  // The mirror is not redundancy for its own sake. A service worker can serve an
+  // older bundle for a while after an update, and that build reads
+  // `parsed.transactions` directly: without the mirror it would find nothing,
+  // fall back to a blank state and destroy the ledger. With it, an older bundle
+  // keeps working on the profile that happens to be open.
+  function saveState() {
+    const profile = activeProfile();
+    const snapshot = JSON.stringify(
+      Object.assign({}, store, {
+        settings: mergedSettings(profile),
+        cms_items: profile.cms_items,
+        currencies: profile.currencies,
+        transactions: profile.transactions,
+        goals: profile.goals
+      })
+    );
     pendingSave = pendingSave.then(async () => {
       const encrypted = await window.SecureStorage.encryptState(snapshot);
       localStorage.setItem(STORAGE_KEY, encrypted);
@@ -479,13 +699,110 @@ window.AppStore = (() => {
     });
   }
 
+  // The merged settings view (account-level underneath, the open profile on top).
   function getSettings() {
-    return state.settings;
+    return mergedSettings(activeProfile());
+  }
+
+  // Account-level keys are written once for the install; everything else belongs
+  // to the open profile. Callers never have to know which bucket a key is in.
+  function setSetting(key, value) {
+    if (ACCOUNT_SETTINGS.includes(key)) store.account_settings[key] = value;
+    else activeProfile().settings[key] = value;
   }
 
   function updateSetting(key, value) {
-    state.settings[key] = value;
+    setSetting(key, value);
     saveState();
+  }
+
+  // --- Profile API ----------------------------------------------------------
+  function listProfiles() {
+    return store.profiles.map((profile) => ({
+      id: profile.id,
+      name: profile.name,
+      color: profile.color,
+      active: profile.id === store.active_profile_id,
+      transactions: profile.transactions.length,
+      goals: profile.goals.length
+    }));
+  }
+
+  function getActiveProfile() {
+    const profile = activeProfile();
+    return { id: profile.id, name: profile.name, color: profile.color };
+  }
+
+  function getActiveProfileId() {
+    return store.active_profile_id;
+  }
+
+  function setActiveProfile(id) {
+    if (!store.profiles.some((profile) => profile.id === id)) return false;
+    if (store.active_profile_id === id) return true;
+    store.active_profile_id = id;
+    // Custom data drives the category/account vocabularies the whole UI reads from
+    // AppI18n, so the switch has to re-publish the new profile's lists.
+    window.AppI18n.syncCmsLists(activeProfile().cms_items);
+    saveState();
+    return true;
+  }
+
+  function createProfile(name, options = {}) {
+    const profile = newProfile(name || `Profile ${store.profiles.length + 1}`, options);
+    if (options.id && store.profiles.some((existing) => existing.id === options.id)) return null;
+    store.profiles.push(profile);
+    if (options.activate !== false) {
+      store.active_profile_id = profile.id;
+      window.AppI18n.syncCmsLists(profile.cms_items);
+    }
+    saveState();
+    return { id: profile.id, name: profile.name, color: profile.color };
+  }
+
+  function renameProfile(id, name) {
+    const profile = store.profiles.find((item) => item.id === id);
+    if (!profile) return false;
+    profile.name = String(name || "").trim().slice(0, 40);
+    saveState();
+    return true;
+  }
+
+  // Colour doubles as the profile's palette, so a profile is recognisable at a
+  // glance in the switcher and inside the app.
+  function updateProfileAppearance(id, patch = {}) {
+    const profile = store.profiles.find((item) => item.id === id);
+    if (!profile) return false;
+    if (patch.color && PROFILE_COLORS.includes(patch.color)) profile.color = patch.color;
+    if (patch.name !== undefined) profile.name = String(patch.name || "").trim().slice(0, 40);
+    saveState();
+    return true;
+  }
+
+  function duplicateProfile(id, name) {
+    const source = store.profiles.find((item) => item.id === id);
+    if (!source) return null;
+    const copy = JSON.parse(JSON.stringify(source));
+    copy.id = newProfileId();
+    copy.name = String(name || `${source.name || "Profile"} ·`.trim()).slice(0, 40);
+    store.profiles.push(copy);
+    saveState();
+    return { id: copy.id, name: copy.name, color: copy.color };
+  }
+
+  // The last profile is never deleted: the app must always have books open.
+  function deleteProfile(id) {
+    if (store.profiles.length <= 1) return { ok: false, reason: "last_profile" };
+    const index = store.profiles.findIndex((item) => item.id === id);
+    if (index < 0) return { ok: false, reason: "missing" };
+    const wasActive = store.active_profile_id === id;
+    store.profiles.splice(index, 1);
+    if (wasActive) {
+      store.active_profile_id = store.profiles[Math.min(index, store.profiles.length - 1)].id;
+      window.AppI18n.syncCmsLists(activeProfile().cms_items);
+    }
+    saveState();
+    return { ok: true, active: store.active_profile_id };
   }
 
   function getCurrencies() {
@@ -620,9 +937,9 @@ window.AppStore = (() => {
     if (!globalUsdRatios.XAU) {
       state.currencies = state.currencies.map((c) => c.code === "GOLD18" ? { ...c, rate_toman: 0 } : c);
     }
-    state.settings.api_rates_verified = true;
+    setSetting("api_rates_verified", true);
     const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    state.settings.last_rate_update = `${window.AppI18n.todayJalaliStr()} - ${nowStr}`;
+    setSetting("last_rate_update", `${window.AppI18n.todayJalaliStr()} - ${nowStr}`);
     saveState();
 
     return {
@@ -762,7 +1079,7 @@ window.AppStore = (() => {
     }
     window.AppI18n.syncCmsLists(state.cms_items || []);
     const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    state.settings.last_rate_update = `${window.AppI18n.todayJalaliStr()} - ${nowStr}`;
+    setSetting("last_rate_update", `${window.AppI18n.todayJalaliStr()} - ${nowStr}`);
     saveState();
     return true;
   }
@@ -1077,7 +1394,21 @@ window.AppStore = (() => {
         cms_items: listCmsItems(),
         currencies: state.currencies,
         goals: listGoals(),
-        transactions: state.transactions
+        transactions: state.transactions,
+        // The file above is the open profile (so a backup still opens on an older
+        // build, and every existing importer keeps working). Everything needed to
+        // restore the other profiles travels alongside it, per-profile and complete.
+        profiles: store.profiles.map((profile) => ({
+          id: profile.id,
+          name: profile.name,
+          color: profile.color,
+          settings: Object.assign({}, profile.settings),
+          cms_items: profile.cms_items,
+          currencies: profile.currencies,
+          goals: profile.goals,
+          transactions: profile.transactions
+        })),
+        active_profile_id: store.active_profile_id
       },
       null,
       2
@@ -1086,6 +1417,34 @@ window.AppStore = (() => {
 
   function importJsonBackup(jsonStr) {
     const payload = JSON.parse(jsonStr);
+    // A backup written by a profile-aware build carries every profile. Restoring it
+    // must not quietly keep only the one that happened to be open, so the document
+    // is rebuilt from the file and the caller re-renders.
+    if (Array.isArray(payload.profiles) && payload.profiles.length > 0) {
+      const restored = payload.profiles.map((profile) =>
+        normalizeProfile({
+          id: profile.id,
+          name: profile.name,
+          color: profile.color,
+          // Nothing from the file may take over the install-level lock, and the
+          // keys must be removed rather than set to undefined - an undefined value
+          // would shadow the account-level setting in the merged view.
+          settings: withoutAccountKeys(profile.settings || {}),
+          cms_items: profile.cms_items,
+          currencies: profile.currencies,
+          transactions: profile.transactions,
+          goals: profile.goals
+        })
+      );
+      const active = restored.some((profile) => profile.id === payload.active_profile_id)
+        ? payload.active_profile_id
+        : restored[0].id;
+      store.profiles = restored;
+      store.active_profile_id = active;
+      window.AppI18n.syncCmsLists(activeProfile().cms_items);
+      saveState();
+      return restored.reduce((total, profile) => total + profile.transactions.length, 0);
+    }
     if (Array.isArray(payload.cms_items) && payload.cms_items.length > 0) {
       for (const item of payload.cms_items) {
         if (item && (item.name_fa || item.fa)) {
@@ -1147,6 +1506,17 @@ window.AppStore = (() => {
     flush,
     getSettings,
     updateSetting,
+    // Profiles: separate books on one device.
+    listProfiles,
+    getActiveProfile,
+    getActiveProfileId,
+    setActiveProfile,
+    createProfile,
+    renameProfile,
+    updateProfileAppearance,
+    duplicateProfile,
+    deleteProfile,
+    PROFILE_COLORS,
     getCurrencies,
     updateCurrencyRates,
     recalculateFromUsdBase,
