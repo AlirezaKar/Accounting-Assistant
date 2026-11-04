@@ -19,10 +19,37 @@ A fast, native Windows Desktop personal accounting application built with **Pyth
 - **Encrypted Storage**: The complete database is encrypted with AES-256-GCM and its key is protected by Windows DPAPI. Existing SQLite data migrates automatically. See [storage and recovery notes](../README.md#-storage-migration--recovery).
 - **Compatible Backup & Sync with iPhone (iOS Web App)**:
   - Export/Import `.json` backups that work seamlessly with the companion `ios-webapp/` version, plus `.csv` export (UTF-8 with BOM) for Microsoft Excel.
+- **Profiles — separate sets of books on one PC**:
+  - The box above the navigation lists every profile; a new one is the last entry in that list. Each profile keeps its own transactions, goals, accounts, categories, currencies and settings, so two people can share a laptop without sharing a ledger. There are no accounts and nothing leaves the machine.
+  - A profile is a name and a colour dot (no photo). Deleting a profile asks first and refuses the last one.
+- **Real bank cards**: each saved card is drawn as the plastic — the bank's mark, the chip, the number in four groups of four, the holder and a masked expiry. Karafarin, Melli and Blu carry their real marks; any other bank gets a neutral face with its initial. The bank is recognised from whatever you typed (`بانك ملي`, `بانک ملی ایران شعبه ونک`, `BLU Bank`).
+- **Motivation card on the Overview**: answer four short questions in Settings → Personalisation and the dashboard grows a card in the style you chose — a milestone rail, quick add, an active-days score or badges. Each question has one answer, and the card stays out of the way until you have answered.
+- **Any icon, any colour**: categories, accounts and merchants take any emoji and any colour — picked from the wheel or typed as a code (`#27765B`, `27765b`, `27f`). A code that is not a colour is reported instead of being replaced by a preset.
+- **Closable notices**: every banner and warning has a ×, so a message never sits over the thing you are reading.
+
+### Version
+
+The desktop build follows the iOS web app's numbering — this is **v1.38**, matching the iOS release it was brought up to. The running version is printed at the foot of the sidebar.
 
 ---
 
 Requires **Python 3.11+** when running from source. JSON backup exports now require a passphrase; keep it safe. CSV is an explicitly warned plaintext export.
+
+## 📱 What is different from the iPhone app
+
+The desktop build carries the same behaviour wherever the feature makes sense on a
+PC, and drops the parts that only exist because a phone has a touch screen:
+
+| iPhone feature | On the desktop |
+| --- | --- |
+| Profile switcher on the More page | A permanent box in the sidebar, above the navigation |
+| Swipe from the left edge to go back | Not present — there are no touch gestures; use the sidebar |
+| Keyboard-aware layout (visual viewport) | Not needed — a window does not lose space to a keyboard |
+| Five taps on a page title to open admin | Not present, and no admin entry point: that is the phone's job |
+| Feedback and Telegram admin | Not present — feedback is handled from the phone |
+
+Everything else — profiles, cards, motivation, icons and colours, notices — is the
+same feature with a desktop face.
 
 ## 🚀 How to Run on Windows
 

@@ -17,6 +17,7 @@ a = Analysis(
         'core.secure_storage',
         'core.bank_cards',
         'core.card_faces',
+        'core.cms_visuals',
         'core.motivation',
         'ui.bank_cards',
         'ui.card_face',

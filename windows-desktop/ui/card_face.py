@@ -12,6 +12,7 @@ uses rather than inventing a date.
 """
 
 import os
+import sys
 from typing import Any, Dict, Optional
 
 from PySide6.QtCore import QRectF, Qt
@@ -26,10 +27,15 @@ def assets_dir() -> str:
     """Where the bank marks live, both in the source tree and in a bundle."""
     here = os.path.dirname(os.path.abspath(__file__))
     candidates = [
-        os.path.join(here, "..", "assets"),
+        os.path.join(here, "..", "assets"),  # running from the source tree
         os.path.join(here, "assets"),
-        os.path.join(os.path.dirname(here), "_MEIPASS", "assets"),
     ]
+    # PyInstaller onefile unpacks the datas into a temporary folder and records
+    # it in sys._MEIPASS; it is not next to this module, so it has to be asked
+    # for by name or the bundle comes up with no bank marks.
+    meipass = getattr(sys, "_MEIPASS", "")
+    if meipass:
+        candidates.insert(0, os.path.join(meipass, "assets"))
     for path in candidates:
         if os.path.isdir(path):
             return os.path.abspath(path)

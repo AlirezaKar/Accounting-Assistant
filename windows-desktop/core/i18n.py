@@ -103,6 +103,10 @@ CUSTOM_MERCHANTS: List[Dict[str, str]] = copy.deepcopy(DEFAULT_MERCHANTS)
 CUSTOM_TAGS: List[Dict[str, str]] = copy.deepcopy(DEFAULT_TAGS)
 CUSTOM_TITLES: List[Dict[str, str]] = copy.deepcopy(DEFAULT_QUICK_TITLES)
 
+# The desktop build follows the iOS web app's numbering, so "which version are
+# you on" has one answer across both. Bump it with the iOS release it matches.
+APP_VERSION = "1.38"
+
 CMS_ICON_CHOICES: List[str] = [
     "",
     "🛒", "🍔", "☕", "🚕", "🚗", "⛽", "🏠", "🛍️", "💊", "🏥",

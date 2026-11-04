@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.database import AccountingDatabase
-from core.i18n import tr
+from core.i18n import APP_VERSION, tr
 from core.theme import apply_qt_palette, get_stylesheet
 from ui.analytics_page import AnalyticsPage, GoalEntryDialog
 from ui.cms_page import CMSPage
@@ -158,6 +158,13 @@ class MainWindow(QMainWindow):
         self.btn_side_lang.setCursor(Qt.PointingHandCursor)
         self.btn_side_lang.clicked.connect(self.toggle_language)
         side_lay.addWidget(self.btn_side_lang)
+
+        # Which build this is, in one line, without opening anything: the
+        # desktop number tracks the iOS release it was brought up to.
+        self.lbl_version = QLabel(f"v{APP_VERSION}")
+        self.lbl_version.setObjectName("AppVersion")
+        self.lbl_version.setAlignment(Qt.AlignCenter)
+        side_lay.addWidget(self.lbl_version)
 
         self.main_layout.addWidget(self.sidebar)
 

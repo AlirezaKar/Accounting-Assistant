@@ -567,6 +567,12 @@ def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> s
         font-size: 11px;
     }}
 
+    QLabel#AppVersion {{
+        color: {p['text_muted']};
+        font-size: 11px;
+        padding-top: 6px;
+    }}
+
     QPushButton#GhostButton {{
         background-color: transparent;
         border: 1px solid {p['border']};
