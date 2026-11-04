@@ -198,7 +198,10 @@ class TransactionsPage(QWidget):
         # clipped. It yields first: the window title and the page itself already
         # say what this is, and the heading never has to be read whole.
         self.lbl_title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.lbl_title.setMinimumWidth(120)
+        # Wide enough to name the page ("Transactions…" rather than "Tran…") even
+        # at the 1024px minimum, where the three buttons and this heading share
+        # one row.
+        self.lbl_title.setMinimumWidth(200)
         self.lbl_title.setTextInteractionFlags(Qt.NoTextInteraction)
         self._title_blocked = False
         top_row.addWidget(self.lbl_title, stretch=1)
@@ -232,6 +235,9 @@ class TransactionsPage(QWidget):
         # small, and keep the icon and the first words legible.
         for btn in (self.btn_export_csv, self.btn_add_expense, self.btn_add_income):
             btn.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+            # They may give up a little room at the smallest window - their labels
+            # are elided by Qt at that point - but never enough to lose the icon.
+            btn.setMinimumWidth(110)
         root.addLayout(top_row)
 
         # Filter Bar Card
