@@ -376,8 +376,13 @@ class AnalyticsPage(QWidget):
             if entries:
                 for e in entries:
                     e_row = QHBoxLayout()
+                    # A deposit into a goal is a plus, so the sign belongs to the
+                    # number rather than stranded at one end of a right-to-left
+                    # line ("Toman 18,000,000+"). An LRM keeps the chips in the
+                    # order they are meant to be read in either language.
+                    amount = f"+{format_toman(abs(e.get('amount_toman', 0)), lang)}"
                     e_lbl = QLabel(
-                        f"• {e.get('title', '')} ({e.get('jalali_date', '')}):  +{format_toman(e.get('amount_toman', 0), lang)}"
+                        f"\u2022 {e.get('title', '')} ({e.get('jalali_date', '')}):  \u200e{amount}"
                     )
                     e_row.addWidget(e_lbl)
                     e_row.addStretch()
