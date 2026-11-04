@@ -1108,9 +1108,16 @@ class AccountingDatabase:
         today_jal = today_jalali_str()
         updated_count = 0
 
+        # Only this profile's rows: with profiles on the same install, syncing
+        # every row would shift the dates of every other person's ledger.
+        profile_id = self._active_profile_id()
+
         with self._connect() as conn:
             cur = conn.cursor()
-            rows = cur.execute("SELECT id, iso_date, jalali_date FROM transactions").fetchall()
+            rows = cur.execute(
+                "SELECT id, iso_date, jalali_date FROM transactions WHERE profile_id = ?",
+                (profile_id,),
+            ).fetchall()
             delta_days = 0
             if shift_dates_to_today and rows:
                 parsed_dates = []
@@ -1141,7 +1148,11 @@ class AccountingDatabase:
                 )
                 updated_count += 1
 
-            g_rows = cur.execute("SELECT id, iso_date, jalali_date FROM goal_entries").fetchall()
+            g_rows = cur.execute(
+                "SELECT e.id, e.iso_date, e.jalali_date FROM goal_entries e "
+                "JOIN goals g ON g.id = e.goal_id WHERE g.profile_id = ?",
+                (profile_id,),
+            ).fetchall()
             for gr in g_rows:
                 iso_d, jal_d = jalali_or_iso_to_iso(gr["iso_date"] or gr["jalali_date"] or "")
                 if delta_days > 0:

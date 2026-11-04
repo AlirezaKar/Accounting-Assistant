@@ -218,6 +218,39 @@ class TestMigrationOfOlderInstalls(unittest.TestCase):
             db.create_profile("Second")
             self.assertEqual(db.get_setting("monthly_budget_toman"), "25000000")
 
+    def test_a_data_sync_only_moves_the_open_profiles_dates(self):
+        # "Update and sync all data" shifts dates forward until the newest one is
+        # today. Run while another profile is open, it used to shift every
+        # profile's rows, silently rewriting books the user was not looking at.
+        with tempfile.TemporaryDirectory() as temp:
+            db = AccountingDatabase(temp + "/books.db")
+            first_id = db._active_profile_id()
+            second = db.create_profile("Second", activate=True)
+            second_id = second["id"] if isinstance(second, dict) else second
+
+            with db._connect() as conn:
+                rows = (
+                    ("t-first", first_id, "2025-01-05", "1403/10/16", "old"),
+                    ("t-second", second_id, "2026-11-04", "1405/08/13", "today"),
+                )
+                for tx_id, profile_id, iso, jal, title in rows:
+                    conn.execute(
+                        "INSERT INTO transactions (id, profile_id, tx_type, amount_toman, title,"
+                        " category, account, iso_date, jalali_date, created_at)"
+                        " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                        (tx_id, profile_id, "expense", 1000, title, "groceries", "cash",
+                         iso, jal, iso + "T00:00:00"),
+                    )
+                conn.commit()
+
+            db.update_and_sync_all_data(shift_dates_to_today=True)
+
+            with db._connect() as conn:
+                first_date = conn.execute(
+                    "SELECT iso_date FROM transactions WHERE id = 't-first'"
+                ).fetchone()["iso_date"]
+            self.assertEqual(first_date, "2025-01-05")
+
     def test_opening_an_existing_database_does_not_rewrite_it(self):
         # Seeding must be idempotent: a read-only open should not bump the file,
         # or the encrypted database would change every time the app starts.
