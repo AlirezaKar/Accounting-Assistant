@@ -155,6 +155,45 @@ def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> s
         background-color: transparent;
     }}
 
+    /* Profile switcher in the sidebar */
+    QFrame#ProfileBox {{
+        background-color: {p['bg_card']};
+        border: 1px solid {p['border']};
+        border-radius: 12px;
+    }}
+
+    QPushButton#ProfileBox:hover {{
+        background-color: {p['bg_card_hover']};
+    }}
+
+    QLabel#ProfileName {{
+        color: {p['text_primary']};
+        font-size: 13px;
+        font-weight: 700;
+        background-color: transparent;
+    }}
+
+    QLabel#ProfileMeta {{
+        color: {p['text_muted']};
+        font-size: 11px;
+        background-color: transparent;
+    }}
+
+    QPushButton#ProfileSwitchButton {{
+        background-color: transparent;
+        color: {p['text_secondary']};
+        border: 1px solid {p['border']};
+        border-radius: 12px;
+        /* the generic button padding (14px a side) would clip this 24px button */
+        padding: 0px;
+        font-size: 12px;
+    }}
+
+    QPushButton#ProfileSwitchButton:hover {{
+        background-color: {p['bg_card_hover']};
+        color: {p['text_primary']};
+    }}
+
     QPushButton#NavButton {{
         background-color: transparent;
         color: {p['text_secondary']};

@@ -36,6 +36,7 @@ from ui.cms_page import CMSPage
 from ui.converter_page import ConverterPage
 from ui.dashboard_page import DashboardPage
 from ui.form_helpers import enable_clear_buttons
+from ui.profile_box import ProfileBox
 from ui.settings_page import SettingsPage
 from ui.transaction_dialog import TransactionDialog
 from ui.transactions_page import TransactionsPage
@@ -114,6 +115,18 @@ class MainWindow(QMainWindow):
         side_lay.addWidget(self.lbl_logo_title)
         side_lay.addWidget(self.lbl_logo_sub)
         side_lay.addSpacing(14)
+
+        # Profile switcher: always visible, on every page. Each profile keeps its
+        # own books, so this box is the one thing that decides whose ledger the
+        # rest of the window shows.
+        self.profile_box = ProfileBox(
+            self.db,
+            lang=self.lang,
+            on_switched=self._on_profile_switched,
+            parent=self.sidebar,
+        )
+        side_lay.addWidget(self.profile_box)
+        side_lay.addSpacing(10)
 
         # Navigation Buttons (6 views including CMS)
         self.nav_buttons = []
@@ -244,7 +257,12 @@ class MainWindow(QMainWindow):
             else tr("btn_theme_dark", self.lang)
         )
         self.btn_side_lang.setText(tr("btn_lang", self.lang))
+        self.profile_box.retranslate(self.lang)
 
+        self.refresh_all()
+
+    def _on_profile_switched(self) -> None:
+        """Whose books are open just changed, so every page starts over."""
         self.refresh_all()
 
     def refresh_all(self) -> None:
@@ -272,6 +290,7 @@ class MainWindow(QMainWindow):
         )
         self.page_analytics.refresh_analytics(summary, goals, self.lang, self.theme)
         self.page_cms.refresh_cms(cms_items, self.lang, self.theme)
+        self.profile_box.refresh()
         self.page_settings.refresh_labels(
             lang=self.lang,
             theme=self.theme,
