@@ -179,6 +179,22 @@ def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> s
         background-color: transparent;
     }}
 
+    /* Closable notice: the ✕ must not inherit the 14px button padding. */
+    QPushButton#NoticeCloseButton {{
+        background-color: transparent;
+        color: {p['text_muted']};
+        border: none;
+        padding: 0px;
+        font-size: 13px;
+        font-weight: 700;
+    }}
+
+    QPushButton#NoticeCloseButton:hover {{
+        color: {p['text_primary']};
+        background-color: {p['bg_card_hover']};
+        border-radius: 10px;
+    }}
+
     QPushButton#ProfileSwitchButton {{
         background-color: transparent;
         color: {p['text_secondary']};

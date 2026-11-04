@@ -36,6 +36,7 @@ from core.i18n import (
 from core.jalali import format_date_display, format_toman, toman_to_words
 from core.theme import get_palette
 from ui.form_helpers import enable_clear_buttons
+from ui.notice import ClosableNotice
 
 class TransactionDetailDialog(QDialog):
     """Popup dialog showing complete details of a transaction when its Title is clicked."""
@@ -249,10 +250,10 @@ class TransactionsPage(QWidget):
 
         filter_vbox.addLayout(filter_row)
 
-        self.lbl_click_hint = QLabel()
-        self.lbl_click_hint.setObjectName("WordsPreview")
-        self.lbl_click_hint.setWordWrap(True)
-        filter_vbox.addWidget(self.lbl_click_hint)
+        # A hint you have read is a hint you no longer need; it used to hold its
+        # line forever.
+        self.hint_notice = ClosableNotice(lang=self.lang)
+        filter_vbox.addWidget(self.hint_notice)
 
         root.addWidget(filter_card)
 
@@ -376,7 +377,8 @@ class TransactionsPage(QWidget):
         self.btn_add_expense.setText(tr("btn_add_expense", lang))
         self.btn_add_income.setText(tr("btn_add_income", lang))
         self.search_input.setPlaceholderText(tr("search_placeholder", lang))
-        self.lbl_click_hint.setText(tr("click_title_hint", lang))
+        self.hint_notice.set_lang(lang)
+        self.hint_notice.setText(tr("click_title_hint", lang))
 
         self.type_combo.clear()
         self.type_combo.addItem(tr("filter_all_types", lang), "all")
