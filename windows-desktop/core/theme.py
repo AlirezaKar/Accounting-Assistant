@@ -179,6 +179,17 @@ def get_stylesheet(theme: str = "dark", font_choice: str = "vazir_nazanin") -> s
         background-color: transparent;
     }}
 
+    /* Motivation card badge chips */
+    QLabel#BadgeChip {{
+        background-color: {p['bg_card_hover']};
+        color: {p['text_primary']};
+        border: 1px solid {p['border']};
+        border-radius: 11px;
+        padding: 4px 10px;
+        font-size: 12px;
+        font-weight: 600;
+    }}
+
     /* Closable notice: the ✕ must not inherit the 14px button padding. */
     QPushButton#NoticeCloseButton {{
         background-color: transparent;

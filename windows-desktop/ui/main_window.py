@@ -173,6 +173,7 @@ class MainWindow(QMainWindow):
             on_save_config=self.save_dashboard_config,
             on_update_data=self.update_app_data,
             on_add_goal_entry=self.open_goal_entry_from_dashboard,
+            on_open_goals=lambda: self._switch_page(3),
         )
         self.page_transactions = TransactionsPage(
             on_add_tx=self.open_add_transaction_dialog,
@@ -212,6 +213,7 @@ class MainWindow(QMainWindow):
             on_delete_card=self.delete_cms_item,
             on_customize_dashboard=self.page_dashboard._open_customize_dialog,
         )
+        self.page_settings.on_save_motivation = self._save_motivation_answers
 
         self.stack.addWidget(self._wrap_in_scroll_area(self.page_dashboard))
         self.stack.addWidget(self._wrap_in_scroll_area(self.page_transactions))
@@ -261,6 +263,13 @@ class MainWindow(QMainWindow):
 
         self.refresh_all()
 
+    def _save_motivation_answers(self, answers: Dict[str, Any], reset: bool = False) -> None:
+        if reset:
+            self.db.reset_motivation()
+        else:
+            self.db.set_motivation_answers(answers)
+        self.refresh_all()
+
     def _on_profile_switched(self) -> None:
         """Whose books are open just changed, so every page starts over."""
         self.refresh_all()
@@ -276,6 +285,11 @@ class MainWindow(QMainWindow):
         cms_items = self.db.list_cms_items()
 
         self.page_transactions.rebuild_filter_labels(self.lang)
+        # The answers and the full ledger go in before the dashboard renders, so
+        # the motivation card is built from this profile's numbers on the first pass.
+        self.page_dashboard.set_motivation_answers(
+            self.db.get_motivation_answers(), self.db.list_transactions()
+        )
         self.page_dashboard.refresh_data(
             summary=summary,
             recent_txs=recent_txs,
@@ -291,6 +305,7 @@ class MainWindow(QMainWindow):
         self.page_analytics.refresh_analytics(summary, goals, self.lang, self.theme)
         self.page_cms.refresh_cms(cms_items, self.lang, self.theme)
         self.profile_box.refresh()
+        self.page_settings.set_motivation(self.db.get_motivation_answers(), self.lang)
         self.page_settings.refresh_labels(
             lang=self.lang,
             theme=self.theme,

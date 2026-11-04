@@ -583,6 +583,25 @@ class AccountingDatabase:
             )
             conn.commit()
 
+    # --- Motivation answers -------------------------------------------------
+    def get_motivation_answers(self) -> Dict[str, Any]:
+        """The four answers for the open profile, or an empty dict."""
+        raw = self.profile_setting("motivation_answers", "")
+        if not raw:
+            return {}
+        try:
+            parsed = json.loads(raw)
+        except (ValueError, TypeError):
+            return {}
+        return parsed if isinstance(parsed, dict) else {}
+
+    def set_motivation_answers(self, answers: Dict[str, Any]) -> None:
+        self.set_profile_setting("motivation_answers", json.dumps(answers or {}, ensure_ascii=False))
+
+    def reset_motivation(self) -> None:
+        """Turn the whole feature off: the answers go, the ledger stays."""
+        self.set_profile_setting("motivation_answers", "")
+
     def _profile_defaults(self) -> Dict[str, str]:
         """The starter settings, shared by the first-run seeder and new profiles."""
         return {

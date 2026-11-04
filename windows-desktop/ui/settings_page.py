@@ -53,6 +53,8 @@ class SettingsPage(QWidget):
         self.on_reset_demo = on_reset_demo
         self.on_clear_all = on_clear_all
         self.on_update_data = on_update_data
+        self._motivation_answers = {}
+        self.on_save_motivation = None
         self.on_open_cms = on_open_cms
         self.on_customize_dashboard = on_customize_dashboard
         self.on_save_card = on_save_card
@@ -109,6 +111,17 @@ class SettingsPage(QWidget):
         if self.on_customize_dashboard:
             self.btn_customize_dashboard.clicked.connect(self.on_customize_dashboard)
         app_lay.addWidget(self.btn_customize_dashboard)
+
+        # Personalisation sits with the dashboard controls: it changes what the
+        # dashboard shows, and on iOS it lives in the same part of Settings.
+        self.btn_personalisation = QPushButton()
+        self.btn_personalisation.setCursor(Qt.PointingHandCursor)
+        self.btn_personalisation.clicked.connect(self.open_personalisation)
+        app_lay.addWidget(self.btn_personalisation)
+        self.lbl_personalisation_status = QLabel()
+        self.lbl_personalisation_status.setObjectName("WordsPreview")
+        self.lbl_personalisation_status.setWordWrap(True)
+        app_lay.addWidget(self.lbl_personalisation_status)
         root.addWidget(app_card)
 
         self.bank_cards = BankCardsWidget(self.on_save_card, self.on_delete_card)
@@ -220,6 +233,30 @@ class SettingsPage(QWidget):
             if val:
                 self.on_change_font(val)
 
+    def open_personalisation(self) -> None:
+        from ui.personalisation import PersonalisationDialog
+
+        dlg = PersonalisationDialog(
+            self._motivation_answers, lang=self.lang, theme=self.theme, parent=self
+        )
+        if dlg.exec() != PersonalisationDialog.Accepted:
+            return
+        if self.on_save_motivation:
+            # An empty result means the reader chose Reset: the whole feature goes
+            # away while the ledger is left alone.
+            self.on_save_motivation(dlg.result_answers or {}, bool(dlg.result_reset))
+
+    def set_motivation(self, answers, lang: str) -> None:
+        """The window owns the answers; this page only shows and edits them."""
+        self._motivation_answers = dict(answers or {})
+        style = self._motivation_answers.get("style")
+        if style:
+            self.lbl_personalisation_status.setText(
+                tr("motivation_now_on", lang).format(style=tr("motivation_style_" + style, lang))
+            )
+        else:
+            self.lbl_personalisation_status.setText(tr("motivation_now_off", lang))
+
     def refresh_labels(
         self,
         lang: str,
@@ -229,9 +266,13 @@ class SettingsPage(QWidget):
         cards=None,
     ) -> None:
         self._updating = True
+        self.lang = lang
+        self.theme = theme
         self.bank_cards.refresh(cards or [], lang)
         self.lbl_title.setText(tr("settings_title", lang))
         self.btn_customize_dashboard.setText(tr("dash_customize_btn", lang))
+        self.btn_personalisation.setText(tr("motivation_open", lang))
+        self.set_motivation(self._motivation_answers, lang)
         self.lbl_appearance.setText(tr("settings_appearance", lang))
         self.lbl_current_theme.setText(
             tr("lbl_current_theme_dark", lang)

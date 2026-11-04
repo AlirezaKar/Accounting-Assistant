@@ -36,7 +36,9 @@ from core.jalali import (
     get_dynamic_today_banner,
     toman_to_words,
 )
+from core import motivation as motivation_model
 from core.theme import get_palette
+from ui.motivation_card import MotivationCard
 from ui.form_helpers import enable_clear_buttons
 
 
@@ -308,6 +310,7 @@ class DashboardPage(QWidget):
         on_save_config: Optional[Callable[[Dict[str, Any]], None]] = None,
         on_update_data: Optional[Callable[[], None]] = None,
         on_add_goal_entry: Optional[Callable[[Dict[str, Any]], None]] = None,
+        on_open_goals: Optional[Callable[[], None]] = None,
         parent=None,
     ):
         super().__init__(parent)
@@ -320,6 +323,9 @@ class DashboardPage(QWidget):
         self.on_save_config = on_save_config
         self.on_update_data = on_update_data
         self.on_add_goal_entry = on_add_goal_entry
+        self.on_open_goals = on_open_goals
+        self.motivation_answers: Dict[str, Any] = {}
+        self._all_txs: Optional[List[Dict[str, Any]]] = None
 
         self.lang = "fa"
         self.theme = "dark"
@@ -477,6 +483,15 @@ class DashboardPage(QWidget):
 
         self.root_layout.addWidget(self.budget_card)
 
+        # Motivation card: only appears once the matching question has an answer,
+        # so an un-personalised dashboard looks exactly as it did before.
+        self.motivation_card = MotivationCard(
+            lang=self.lang,
+            theme=self.theme,
+            on_see_goals=self.on_open_goals,
+        )
+        self.root_layout.addWidget(self.motivation_card)
+
         # Charts Row Container (Donut + Cashflow)
         self.charts_container = QWidget()
         self.charts_container.setObjectName("TransparentContainer")
@@ -588,6 +603,45 @@ class DashboardPage(QWidget):
             if self.on_save_config:
                 self.on_save_config(dlg.result_config)
 
+    def _refresh_motivation(self, summary: Dict[str, Any], txs: List[Dict[str, Any]]) -> None:
+        """Build and paint the motivation card for the answers in force.
+
+        The card's numbers come from what the dashboard already computed: the
+        transaction list for the window, the selected goal, and the summary's
+        savings rate. Nothing extra is stored, so a backup restores it.
+        """
+        # When the dashboard is set to "all goals" there is no single selected
+        # goal, so the card uses the combined totals the budget bar already shows -
+        # an all-goals dashboard with a 0% card would contradict itself.
+        goal = summary.get("selected_goal") or {}
+        goal_input = None
+        if goal:
+            saved = sum(float(e.get("amount_toman", 0)) for e in goal.get("entries", []))
+            goal_input = {"title": goal.get("title", ""), "saved": saved, "target": float(goal.get("target_toman", 0))}
+        elif float(summary.get("goals_total_target") or 0) > 0:
+            goal_input = {
+                "title": "",
+                "saved": float(summary.get("goals_total_saved") or 0),
+                "target": float(summary.get("goals_total_target") or 0),
+            }
+
+        # The window's stats need every transaction in it, not just the recent list.
+        window_card = motivation_model.build_motivation(
+            self.motivation_answers,
+            {
+                "txCount": summary.get("tx_count", 0),
+                "summary": summary,
+                "goal": goal_input,
+                "txs": self._all_txs if self._all_txs is not None else txs,
+            },
+        )
+        self.motivation_card.refresh(window_card, self.lang, self.theme)
+
+    def set_motivation_answers(self, answers: Dict[str, Any], all_txs: Optional[List[Dict[str, Any]]] = None) -> None:
+        """Called by the window: keep the answers and the full ledger for the window maths."""
+        self.motivation_answers = dict(answers or {})
+        self._all_txs = all_txs
+
     def refresh_data(
         self,
         summary: Dict[str, Any],
@@ -621,6 +675,7 @@ class DashboardPage(QWidget):
         self.budget_card.setVisible(bool(self.dash_config.get("show_budget", True)))
         self.charts_container.setVisible(bool(self.dash_config.get("show_charts", True)))
         self.recent_card.setVisible(bool(self.dash_config.get("show_recent", True)))
+        self._refresh_motivation(summary, recent_txs)
 
         # KPIs
         bal = summary["net_balance"]
