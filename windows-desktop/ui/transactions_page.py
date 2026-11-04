@@ -36,7 +36,7 @@ from core.i18n import (
 )
 from core.jalali import format_date_display, format_toman, toman_to_words
 from core.theme import get_palette
-from ui.form_helpers import enable_clear_buttons
+from ui.form_helpers import ElidingComboBox, enable_clear_buttons
 from ui.notice import ClosableNotice
 
 class TransactionDetailDialog(QDialog):
@@ -253,7 +253,7 @@ class TransactionsPage(QWidget):
         # the app's minimum window, squeezing the table (and the titles in it).
         # They shrink, and their own popup still shows full labels.
         for attr, key in (("type_combo", "type"), ("cat_combo", "cat"), ("acc_combo", "acc")):
-            combo = QComboBox()
+            combo = ElidingComboBox()
             combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
             combo.setMinimumContentsLength(8)
             combo.setMinimumWidth(110)
@@ -403,7 +403,9 @@ class TransactionsPage(QWidget):
         cur_cat = self.cat_combo.currentData()
         cur_acc = self.acc_combo.currentData()
 
-        self._set_title_text(tr("nav_transactions", lang))
+        # The sidebar shows the short name; the page keeps the full one, elided
+        # when the header buttons need the room.
+        self._set_title_text(tr("page_title_transactions", lang))
         self.btn_export_csv.setText(f"📥 {tr('btn_export_csv', lang)}")
         self.btn_add_expense.setText(tr("btn_add_expense", lang))
         self.btn_add_income.setText(tr("btn_add_income", lang))
