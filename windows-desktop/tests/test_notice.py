@@ -152,3 +152,48 @@ class TestTransactionsTableActions(unittest.TestCase):
             window.refresh_all()
             self.app.processEvents()
         self.assertEqual(len(table.viewport().findChildren(QPushButton)), first)
+
+
+@unittest.skipIf(QApplication is None, "PySide6 is not installed")
+class TestNavLabelsAreDrawnWhole(unittest.TestCase):
+    """Every sidebar label must fit its column and show its own text."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def _window(self, english: bool):
+        import tempfile
+
+        from core.database import AccountingDatabase
+        from ui.main_window import MainWindow
+
+        db = AccountingDatabase(tempfile.mkdtemp() + "/w.db")
+        window = MainWindow(db=db)
+        window.resize(1280, 800)
+        window.show()
+        if english:
+            window.toggle_language()
+        self.app.processEvents()
+        self.app.processEvents()
+        return window
+
+    def test_labels_fit_the_sidebar_in_both_languages(self):
+        for english in (False, True):
+            window = self._window(english)
+            for key, button in window.nav_buttons:
+                drawn = button.text().replace("&&", "&")
+                needed = button.fontMetrics().horizontalAdvance(drawn)
+                self.assertLessEqual(
+                    needed + 24, button.width(), f"{key} is clipped in {'en' if english else 'fa'}"
+                )
+            window.close()
+
+    def test_an_ampersand_is_escaped_so_qt_does_not_eat_it(self):
+        # A lone & is a mnemonic marker: Qt drops it and underlines the next
+        # letter, so "Goals & Reports" used to draw as "Goals _Reports".
+        window = self._window(english=True)
+        for key, button in window.nav_buttons:
+            text = button.text()
+            if "&" in text:
+                self.assertIn("&&", text, f"{key} has an unescaped &")
