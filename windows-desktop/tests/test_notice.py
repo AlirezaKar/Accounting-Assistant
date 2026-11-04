@@ -106,3 +106,49 @@ class TestCmsTableDoesNotLeakRows(unittest.TestCase):
         page._populate_table()
         self.assertEqual(page.table.rowCount(), 0)
         self.assertEqual(len(page.table.viewport().findChildren(QPushButton)), 0)
+
+
+@unittest.skipIf(QApplication is None, "PySide6 is not installed")
+class TestTransactionsTableActions(unittest.TestCase):
+    """Every row needs its edit/delete buttons, exactly once."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def _window(self):
+        import tempfile
+
+        from core.database import AccountingDatabase
+        from ui.main_window import MainWindow
+
+        db = AccountingDatabase(tempfile.mkdtemp() + "/w.db")
+        window = MainWindow(db=db)
+        window.resize(1280, 800)
+        window.show()
+        window._switch_page(1)
+        self.app.processEvents()
+        return window
+
+    def test_the_actions_column_holds_a_widget_on_every_row(self):
+        from PySide6.QtWidgets import QPushButton
+
+        window = self._window()
+        table = window.page_transactions.table
+        self.assertGreater(table.rowCount(), 0)
+        for row in range(table.rowCount()):
+            cell = table.cellWidget(row, 5)
+            self.assertIsNotNone(cell, f"row {row} has no action buttons")
+            self.assertEqual(len(cell.findChildren(QPushButton)), 2)
+
+    def test_refreshing_does_not_pile_up_action_buttons(self):
+        from PySide6.QtWidgets import QPushButton
+
+        window = self._window()
+        table = window.page_transactions.table
+        first = len(table.viewport().findChildren(QPushButton))
+        self.assertGreater(first, 0)
+        for _ in range(3):
+            window.refresh_all()
+            self.app.processEvents()
+        self.assertEqual(len(table.viewport().findChildren(QPushButton)), first)

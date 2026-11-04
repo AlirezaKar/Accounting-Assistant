@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QSizePolicy,
     QLineEdit,
     QPushButton,
     QTableWidget,
@@ -191,8 +192,16 @@ class TransactionsPage(QWidget):
         top_row = QHBoxLayout()
         self.lbl_title = QLabel()
         self.lbl_title.setObjectName("PageTitle")
-        top_row.addWidget(self.lbl_title)
-        top_row.addStretch()
+        # The heading is the longest text on the row in English ("Transactions
+        # (Purchases & Income)" is 465px), and a QLabel refuses to shrink by
+        # default, so the three buttons beside it were crushed and their labels
+        # clipped. It yields first: the window title and the page itself already
+        # say what this is, and the heading never has to be read whole.
+        self.lbl_title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.lbl_title.setMinimumWidth(120)
+        self.lbl_title.setTextInteractionFlags(Qt.NoTextInteraction)
+        self._title_blocked = False
+        top_row.addWidget(self.lbl_title, stretch=1)
 
         self.btn_export_csv = QPushButton()
         self.btn_export_csv.setCursor(Qt.PointingHandCursor)
@@ -216,9 +225,13 @@ class TransactionsPage(QWidget):
         self.btn_add_income.clicked.connect(lambda: self.on_add_tx("income"))
         top_row.addWidget(self.btn_add_income)
 
+        # Each button sizes to its own label. They used to be given a 96px
+        # minimum with no floor at all, so once the row was over-full they were
+        # squeezed to 141/185/128px and "Export Excel (CSV)" was cut to "xport
+        # Excel (C...". They now only shrink when the window is genuinely too
+        # small, and keep the icon and the first words legible.
         for btn in (self.btn_export_csv, self.btn_add_expense, self.btn_add_income):
-            btn.setMinimumWidth(96)
-            btn.setSizePolicy(btn.sizePolicy().horizontalPolicy(), btn.sizePolicy().verticalPolicy())
+            btn.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         root.addLayout(top_row)
 
         # Filter Bar Card
@@ -342,9 +355,27 @@ class TransactionsPage(QWidget):
                 widest = max(widest, metrics.horizontalAdvance(item.text()))
         return max(120, widest + 34)
 
+    def _set_title_text(self, text: str) -> None:
+        """Set the heading, elided to whatever room the buttons leave it.
+
+        A QLabel with Ignored horizontal policy is clipped mid-word rather than
+        elided, which read as "Transactions (Purchase" with no sign that
+        anything was missing.
+        """
+        self._title_full = text
+        self._elide_title()
+
+    def _elide_title(self) -> None:
+        if not getattr(self, "_title_full", ""):
+            return
+        metrics = QFontMetrics(self.lbl_title.font())
+        room = max(self.lbl_title.width(), 40) - 8
+        self.lbl_title.setText(metrics.elidedText(self._title_full, Qt.ElideRight, room))
+
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         self._apply_column_widths()
+        self._elide_title()
 
     def showEvent(self, event) -> None:
         # The viewport's final width is only known after the first layout pass, so
@@ -372,7 +403,7 @@ class TransactionsPage(QWidget):
         cur_cat = self.cat_combo.currentData()
         cur_acc = self.acc_combo.currentData()
 
-        self.lbl_title.setText(tr("nav_transactions", lang))
+        self._set_title_text(tr("nav_transactions", lang))
         self.btn_export_csv.setText(f"📥 {tr('btn_export_csv', lang)}")
         self.btn_add_expense.setText(tr("btn_add_expense", lang))
         self.btn_add_income.setText(tr("btn_add_income", lang))
@@ -431,6 +462,20 @@ class TransactionsPage(QWidget):
             tr("col_actions", lang),
         ]
         self.table.setHorizontalHeaderLabels(headers)
+
+        # Row widgets of the rows being replaced must go before the count shrinks:
+        # setRowCount() drops the model's rows but leaves their cell widgets alive
+        # in the viewport, where they keep painting over the new ones. Every
+        # refresh used to leave another set of edit/delete buttons behind.
+        for row in range(self.table.rowCount()):
+            for col in range(self.table.columnCount()):
+                stale = self.table.cellWidget(row, col)
+                if stale is not None:
+                    self.table.removeCellWidget(row, col)
+                    stale.hide()
+                    stale.setParent(None)
+                    stale.deleteLater()
+
         self.table.setRowCount(len(transactions))
 
         for row_idx, tx in enumerate(transactions):
@@ -508,10 +553,13 @@ class TransactionsPage(QWidget):
 
             action_layout.addWidget(btn_edit)
             action_layout.addWidget(btn_del)
-            self.table.setCellWidget(row_idx, 6, action_widget)
+            # Column 5 is Actions. This said 6, which the six-column table does
+            # not have, so every row's edit/delete buttons were quietly dropped
+            # and the Actions column stayed empty.
+            self.table.setCellWidget(row_idx, 5, action_widget)
 
     def _on_cell_clicked(self, row: int, col: int) -> None:
-        if 0 <= row < len(self.current_transactions) and col != 6:
+        if 0 <= row < len(self.current_transactions) and col != 5:
             tx = self.current_transactions[row]
             dlg = TransactionDetailDialog(
                 tx=tx,
