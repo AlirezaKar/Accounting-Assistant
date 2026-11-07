@@ -262,7 +262,11 @@ test("design system: tokens, states, compact buttons, settings and dock layout",
   assert.match(blockAfter("\n.color-hex-input {"), /direction:\s*ltr/);
   assert.match(blockAfter(".color-hex-input.invalid"), /border-color:\s*var\(--expense\)/);
   assert.match(blockAfter(".color-preset {" ), /border-radius:\s*50%/);
-  assert.match(blockAfter(".theme-swatch-dot-custom"), /conic-gradient/);
+  // The custom tile's rainbow marker moved from a dot onto the shared preview
+  // element when both swatch grids were unified; it must still be a rainbow.
+  assert.match(blockAfter(".theme-swatch-custom .theme-swatch-preview::after"), /conic-gradient/);
+  // No rule may target the retired dot class, or the marker would vanish.
+  assert.equal(css.indexOf(".theme-swatch-dot-custom"), -1);
   assert.match(blockAfter(".color-lightness-input::-webkit-slider-runnable-track"), /linear-gradient/);
   }
 });
@@ -533,10 +537,18 @@ test("micro presets, CMS item windows and bank-SMS templates", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
   const store = fs.readFileSync(path.join(__dirname, "..", "js", "store.js"), "utf8");
-  // Presets are stored in settings and only rendered for the micro type.
+  // Presets live in settings, one list per transaction type. `micro_presets`
+  // stays as the key it has always been, so presets saved before expense and
+  // income got their own lists keep working.
   assert.match(store, /micro_presets: \[\]/);
   assert.match(app, /function getMicroPresets/);
-  assert.match(app, /txType === "micro" \? getMicroPresets\(\) : \[\]/);
+  assert.match(app, /function getTxPresets/);
+  assert.match(app, /expense_presets/);
+  assert.match(app, /income_presets/);
+  // The form reads the list for whichever type is open, not micro only.
+  assert.match(app, /const microPresets = getTxPresets\(txType\)/);
+  // ...and the box is rendered above the amount, for every type.
+  assert.equal(/txType === "micro"\s*\n?\s*\? `<div class="form-group micro-presets"/.test(app), false);
   assert.match(app, /data-micro-preset-add/);
   assert.match(app, /data-micro-preset-delete/);
   assert.match(app, /function saveMicroPresets|const saveMicroPresets/);
@@ -565,6 +577,8 @@ test("micro presets, CMS item windows and bank-SMS templates", () => {
   assert.match(app, /function cmsFieldOptions/);
   // Presets are edited through settings, not as CMS rows.
   assert.match(app, /saveMicroPresets\(getMicroPresets\(\)\.filter/);
+  // The in-sheet editor writes to the open type's list.
+  assert.match(app, /saveTxPresets\(txType, presets\)/);
   // The preset box button turns on an editing mode instead of just opening a form.
   assert.match(app, /function startPresetEdit|const startPresetEdit/);
   assert.match(app, /const presetEditorIsEditing/);
@@ -963,4 +977,60 @@ test("the bank card face: one artwork per bank, the printed shape, and the copy 
   // label never jumps sideways when a row is selected.
   assert.match(blockAfter("\n.copy-field-tick {"), /color:\s*transparent/);
   assert.match(blockAfter(".copy-field[aria-pressed=\"true\"] .copy-field-tick"), /color:\s*var\(--on-accent\)/);
+});
+
+test("the five reported appearance and preset defects stay fixed", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+
+  // 1. Profile colour circles: the sheet paints every palette entry, and the
+  //    stylesheet colours each one through the attribute the sheet writes.
+  assert.match(app, /data-profile-sheet-color/);
+  const store = fs.readFileSync(path.join(__dirname, "..", "js", "store.js"), "utf8");
+  const profileColors = store.match(/PROFILE_COLORS\s*=\s*\[([^\]]+)\]/);
+  assert.ok(profileColors, "the profile colour list exists");
+  const paletteIds = profileColors[1].match(/"[a-z]+"/g).map((s) => s.slice(1, -1));
+  assert.equal(paletteIds.length, 7, "seven colours are offered");
+  for (const id of paletteIds) {
+    // The paint goes on the circle itself, so the swatch is visible before any
+    // name or tick is drawn.
+    assert.match(blockAfter(`.profile-color[data-profile-sheet-color="${id}"] > span`), /background:\s*#/, `${id} paints its circle`);
+  }
+  // A circle with no paint rule would be invisible - the exact reported bug.
+  assert.doesNotMatch(css, /\.profile-color\[data-profile-color\]/, "the old attribute is gone, not merely unused");
+
+  // 2. Background tiles read the same state as the accent tiles. The accent
+  //    grid was reading `settingsSurfaceTheme` while the background grid still
+  //    read `resolvedTheme`, so the two grids described different themes.
+  assert.doesNotMatch(app, /backgroundSwatchColors\(id, resolvedTheme/, "no background tile reads the raw mode");
+  assert.match(app, /backgroundSwatchColors\(id, settingsSurfaceTheme, palette\)/);
+  assert.match(app, /backgroundSwatchColors\(id, surfaceTheme, palette\)/);
+  // Both grids share one preview element, so they read as one control.
+  assert.match(app, /class="theme-swatch theme-swatch-background"/);
+  assert.match(app, /class="theme-swatch theme-swatch-accent/);
+  assert.match(app, /--swatch-card:/);
+
+  // 3. Light/Dark: the surface follows the mode, never the background colour,
+  //    and a custom colour that fights the mode is adapted instead of winning.
+  const surface = app.slice(app.indexOf("function resolveSurface()"), app.indexOf("function getAppliedAccentColor()"));
+  assert.match(surface, /const mode = getResolvedTheme\(\)/);
+  assert.match(surface, /surfaceTheme: mode/, "the mode decides the surface");
+  assert.match(surface, /agreesWithMode/, "a custom colour that agrees with the mode is used as picked");
+  assert.match(surface, /mixHexColors\(custom, mode === "dark" \? "#0b100e" : "#ffffff", 0\.9\)/,
+    "a custom colour that fights the mode is adapted to it");
+
+  // 4/5. The preset box: above the amount for every type, and Edit lists the
+  //      saved presets without opening the create form.
+  // Anchored to the transaction sheet: `amountEntryHtml` is also used by the
+  // goal forms higher up the file.
+  const boxAt = app.indexOf('<div class="form-group micro-presets"');
+  const amountAt = app.indexOf("${amountEntryHtml({", boxAt);
+  assert.ok(boxAt !== -1 && amountAt !== -1 && boxAt < amountAt, "presets sit above the amount");
+  assert.match(app, /const microPresets = getTxPresets\(txType\)/, "the list belongs to the open type");
+  const listOpen = app.slice(app.indexOf("const setPresetListOpen ="), app.indexOf("const renderMicroPresetChips"));
+  assert.match(listOpen, /list\.hidden = !presetListOpen \|\| !hasPresets/, "Edit reveals the saved list");
+  assert.match(listOpen, /micro_preset_done" : "micro_preset_manage"/, "Edit relabels itself");
+  assert.match(listOpen, /if \(presetListOpen\) setPresetEditorOpen\(false\)/, "Edit closes the create form");
+  const editorOpen = app.slice(app.indexOf("const setPresetEditorOpen ="), app.indexOf("const setPresetListOpen ="));
+  assert.match(editorOpen, /if \(open && presetListOpen\) setPresetListOpen\(false\)/, "\"+\" closes the list");
+  assert.doesNotMatch(editorOpen, /btnManageMicroPresets\.textContent/, "the form never relabels the Edit button");
 });

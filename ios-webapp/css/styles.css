@@ -2569,14 +2569,9 @@ html[dir="rtl"] .segmented-btn + .segmented-btn {
   box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
-.theme-swatch-dot {
-  width: var(--icon-size-lg);
-  height: var(--icon-size-lg);
-  flex: 0 0 var(--icon-size-lg);
-  border: 1px solid var(--border-color);
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--swatch-accent) 0 55%, var(--swatch-bg) 55% 100%);
-}
+/* Both swatch grids - accent and background - use .theme-swatch-preview, so
+   the accent tiles and the background tiles read as one control in two groups.
+   (.theme-swatch-dot is gone: it drew a two-tone circle that matched nothing.) */
 
 /* Background tiles preview a page, not just a colour: the outer square is the
    page background, the inner card is the surface that sits on it, and the small
@@ -2619,6 +2614,19 @@ html[dir="rtl"] .segmented-btn + .segmented-btn {
   min-width: 0;
 }
 
+/* Background tiles hold two things side by side: the little page preview and
+   the name + hex. Without this the label stacked under the preview, the tile
+   grew to twice the height of an accent swatch, and the two grids set beside
+   each other looked like different kinds of control. */
+.theme-swatch-background {
+  align-items: center;
+  text-align: start;
+}
+
+.theme-swatch-background .theme-swatch-preview {
+  align-self: center;
+}
+
 .theme-swatch-hex {
   color: var(--text-secondary);
   font-size: 10.5px;
@@ -2642,19 +2650,24 @@ html[dir="rtl"] .segmented-btn + .segmented-btn {
   background: var(--expense-soft);
 }
 
-/* Rainbow dot marking the custom "pick any color" tile */
-.theme-swatch-dot-custom {
-  border: 0;
+/* Rainbow marker on the custom "pick any colour" tile: the one tile whose
+   accent is not a fixed palette entry, so it is the one that needs a sign. */
+.theme-swatch-custom .theme-swatch-preview {
+  position: relative;
+  overflow: hidden;
+}
+
+.theme-swatch-custom .theme-swatch-preview::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   background:
     conic-gradient(
       from 0deg,
       #f43f5e, #f59e0b, #84cc16, #10b981,
       #06b6d4, #3b82f6, #8b5cf6, #ec4899, #f43f5e
     );
-}
-
-.theme-swatch-custom[aria-pressed="true"] .theme-swatch-dot-custom {
-  box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4px var(--accent);
+  opacity: 0.9;
 }
 
 /* --- Custom colour studio: circular wheel + colour codes --- */
@@ -7207,13 +7220,17 @@ html[dir="rtl"] .conv-swap-btn svg {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 
-.profile-color[data-profile-color-pick="classic"] > span { background: #27765b; }
-.profile-color[data-profile-color-pick="ocean"] > span { background: #29628c; }
-.profile-color[data-profile-color-pick="violet"] > span { background: #6050b7; }
-.profile-color[data-profile-color-pick="sunset"] > span { background: #ac4f30; }
-.profile-color[data-profile-color-pick="amber"] > span { background: #885d10; }
-.profile-color[data-profile-color-pick="rose"] > span { background: #a2415e; }
-.profile-color[data-profile-color-pick="slate"] > span { background: #4b6472; }
+/* The buttons carry `data-profile-sheet-color` (that is what the new-profile
+   sheet writes and what its click handler reads). These rules used to select
+   `data-profile-color-pick`, an attribute nothing has ever set, so every circle
+   rendered as an empty 30px disc. */
+.profile-color[data-profile-sheet-color="classic"] > span { background: #27765b; }
+.profile-color[data-profile-sheet-color="ocean"] > span { background: #29628c; }
+.profile-color[data-profile-sheet-color="violet"] > span { background: #6050b7; }
+.profile-color[data-profile-sheet-color="sunset"] > span { background: #ac4f30; }
+.profile-color[data-profile-sheet-color="amber"] > span { background: #885d10; }
+.profile-color[data-profile-sheet-color="rose"] > span { background: #a2415e; }
+.profile-color[data-profile-sheet-color="slate"] > span { background: #4b6472; }
 
 .setting-row-danger .setting-info strong {
   color: var(--expense);

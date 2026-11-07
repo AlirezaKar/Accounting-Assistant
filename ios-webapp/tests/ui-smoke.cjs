@@ -653,9 +653,10 @@ const copyFields=[...d.querySelectorAll('.copy-field')];assert.equal(copyFields.
   // Save/Cancel live in a sticky top bar so they stay reachable while the form scrolls.
  // Micro transactions get their own one-tap presets: add, apply and delete them.
  d.getElementById('btnFabAdd').click();
- assert.equal(d.getElementById('microPresets'),null,'presets are only for the micro type');
+ // Presets are no longer micro-only: every transaction type offers the same box.
+ const microBlock=d.getElementById('microPresets');assert(microBlock,'the expense form offers presets');
  d.getElementById('segMicro').click();await settle(0);
- const microBlock=d.getElementById('microPresets');assert(microBlock,'micro form should offer presets');
+ assert(d.getElementById('microPresets'),'micro form should offer presets');
  assert(d.getElementById('microPresetChips'));
  assert.equal(d.getElementById('microPresetsEmpty').hidden,false);
  d.getElementById('microPresetChips').querySelector('[data-micro-preset-add]').click();
