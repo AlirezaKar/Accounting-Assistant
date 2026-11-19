@@ -3108,6 +3108,7 @@ function txShownTotals(items) {
 // --- Calendar state (Jalali display, Gregorian cursor) ---
 let txCalRange = "month"; // month | week | year
 let txCalMode = "detailed"; // compact | list | detailed
+let txCalView = "single"; // multi | list | single (weekly view only)
 let txCalCursor = new Date();
 const TX_CAL_WEEKDAYS = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
 
@@ -3166,8 +3167,6 @@ function renderTxCalendar() {
   const shell = document.getElementById("txCalShell");
   if (!shell) return;
   const lang = getLang();
-  const modeGroup = document.getElementById("txCalModeGroup");
-  if (modeGroup) modeGroup.style.display = txCalRange === "year" ? "none" : "flex";
   const allTx = Store.listTransactions({ tx_type: "all" });
   const todayISO = new Date().toISOString().slice(0, 10);
 
@@ -3181,40 +3180,94 @@ function renderTxCalendar() {
   const start = new Date(y, m, 1);
   const wd = (start.getDay() + 1) % 7; // week starts on Saturday (Iranian calendar)
   start.setDate(start.getDate() - wd);
-  const count = txCalRange === "week" ? 7 : 42;
-  const end = new Date(start);
-  end.setDate(start.getDate() + count - 1);
+
+  let count, end;
+  if (txCalRange === "week") {
+    if (txCalView === "single") {
+      // Single day view: show only the cursor date
+      count = 1;
+      end = new Date(start);
+      end.setDate(start.getDate());
+    } else {
+      // Multi-day / list: show full week
+      count = 7;
+      end = new Date(start);
+      end.setDate(start.getDate() + 6);
+    }
+  } else {
+    count = 42;
+    end = new Date(start);
+    end.setDate(start.getDate() + count - 1);
+  }
 
   const [jy, jm] = txCalJalaliParts(new Date(y, m, 1));
   const labelEl = document.getElementById("txCalLabel");
   if (labelEl) {
-    labelEl.textContent = txCalRange === "week"
-      ? `${txCalJalaliLabel(start, lang)} ${lang === "fa" ? "تا" : "to"} ${txCalJalaliLabel(end, lang)}`
-      : `${JALALI_MONTHS_FA[jm]} ${toPersianDigits(String(jy))}`;
+    if (txCalRange === "week" && txCalView === "single") {
+      const [sy, sm, sd] = txCalJalaliParts(start);
+      labelEl.textContent = `${JALALI_MONTHS_FA[sm]} ${toPersianDigits(String(sd))} ${toPersianDigits(String(sy))}`;
+    } else if (txCalRange === "week") {
+      labelEl.textContent = `${txCalJalaliLabel(start, lang)} ${lang === "fa" ? "تا" : "to"} ${txCalJalaliLabel(end, lang)}`;
+    } else {
+      labelEl.textContent = `${JALALI_MONTHS_FA[jm]} ${toPersianDigits(String(jy))}`;
+    }
   }
 
-  shell.className = `tx-shell ${txCalRange === "week" ? "tx-week-view" : ""} mode-${txCalMode}`;
-  let out = `<div class="tx-weekdays">${TX_CAL_WEEKDAYS.map((d) => `<div>${d}</div>`).join("")}</div><div class="tx-cal-grid">`;
-  for (let i = 0; i < count; i++) {
-    const d = new Date(start);
-    d.setDate(start.getDate() + i);
-    const iso = d.toISOString().slice(0, 10);
-    const [, , jd] = txCalJalaliParts(d);
-    const items = allTx.filter((t) => t.iso_date === iso);
-    const today = iso === todayISO;
-    out += `<div class="tx-day ${txCalRange === "month" && d.getMonth() !== m ? "outside" : ""} ${today ? "today" : ""}">
-      <span class="tx-day-num">${toPersianDigits(String(jd))}</span>
-      <div class="tx-day-events">
-        ${items
-          .map(
-            (t) =>
-              `<div class="tx-day-event" style="--tx-color:${getCategoryMeta(t.category).color}" title="${escapeHtml(t.title)}"><i class="tx-day-mark"></i><span class="tx-day-text">${escapeHtml(t.title)}</span></div>`
-          )
-          .join("")}
-      </div>
-    </div>`;
+  shell.className = `tx-shell ${txCalRange === "week" ? "tx-week-view" : ""} ${txCalView ? `view-${txCalView}` : ""} mode-${txCalMode}`;
+  let out = "";
+
+  if (txCalRange === "week" && txCalView === "list") {
+    // List view: vertical list of days
+    out += `<div class="tx-week-list">`;
+    for (let i = 0; i < count; i++) {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      const iso = d.toISOString().slice(0, 10);
+      const [, , jd] = txCalJalaliParts(d);
+      const weekday = TX_CAL_WEEKDAYS[(d.getDay() + 1) % 7];
+      const items = allTx.filter((t) => t.iso_date === iso);
+      const today = iso === todayISO;
+      out += `<div class="tx-day-list ${today ? "today" : ""}">
+        <div class="tx-day-list-head">
+          <span class="tx-day-list-wd">${weekday}</span>
+          <span class="tx-day-list-num">${toPersianDigits(String(jd))}</span>
+        </div>
+        <div class="tx-day-events">
+          ${items
+            .map(
+              (t) =>
+                `<div class="tx-day-event" style="--tx-color:${getCategoryMeta(t.category).color}" title="${escapeHtml(t.title)}"><i class="tx-day-mark"></i><span class="tx-day-text">${escapeHtml(t.title)}</span></div>`
+            )
+            .join("")}
+        </div>
+      </div>`;
+    }
+    out += `</div>`;
+  } else {
+    // Grid view (month or week multi/single)
+    out += `<div class="tx-weekdays">${TX_CAL_WEEKDAYS.map((d) => `<div>${d}</div>`).join("")}</div><div class="tx-cal-grid">`;
+    for (let i = 0; i < count; i++) {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      const iso = d.toISOString().slice(0, 10);
+      const [, , jd] = txCalJalaliParts(d);
+      const items = allTx.filter((t) => t.iso_date === iso);
+      const today = iso === todayISO;
+      const outside = txCalRange === "month" && d.getMonth() !== m;
+      out += `<div class="tx-day ${outside ? "outside" : ""} ${today ? "today" : ""}">
+        <span class="tx-day-num">${toPersianDigits(String(jd))}</span>
+        <div class="tx-day-events">
+          ${items
+            .map(
+              (t) =>
+                `<div class="tx-day-event" style="--tx-color:${getCategoryMeta(t.category).color}" title="${escapeHtml(t.title)}"><i class="tx-day-mark"></i><span class="tx-day-text">${escapeHtml(t.title)}</span></div>`
+            )
+            .join("")}
+        </div>
+      </div>`;
+    }
+    out += "</div>";
   }
-  out += "</div>";
   shell.innerHTML = out;
 }
 
@@ -3314,17 +3367,6 @@ function renderTransactions(container) {
         lang
       })}
       <div class="tx-page">
-        <div class="tx-toolbar">
-          <div class="tx-toolbar-group">
-            <label for="txSortSelect">${lang === "fa" ? "مرتب‌سازی بر اساس" : "Sort by"}</label>
-            <select class="ios-select" id="txSortSelect">${sortOptions}</select>
-          </div>
-          <div class="tx-toolbar-group">
-            <span class="tx-view-note" id="txSortHint">${sortHint}</span>
-            <button type="button" class="icon-btn" id="txResetOrder">${lang === "fa" ? "بازنشانی ترتیب" : "Reset order"}</button>
-          </div>
-        </div>
-
         <div class="tx-summary">
           <div class="tx-stat tx-inc"><span>${tr("shown_income", lang)}</span><strong id="txSumIncome">${money(totals.income, lang)}</strong></div>
           <div class="tx-stat tx-out"><span>${tr("shown_expense", lang)}</span><strong id="txSumExpense">${money(totals.expense, lang)}</strong></div>
@@ -3365,6 +3407,16 @@ function renderTransactions(container) {
 
         <div class="note-text" style="margin:0 2px;">${tr("click_title_hint", lang)}</div>
 
+        <!-- Flat sort bar below filters (no dedicated box) -->
+        <div class="tx-sort-bar">
+          <div class="tx-sort-group">
+            <label for="txSortSelect">${lang === "fa" ? "مرتب‌سازی بر اساس" : "Sort by"}</label>
+            <select class="ios-select" id="txSortSelect">${sortOptions}</select>
+          </div>
+          <span class="tx-view-note" id="txSortHint">${sortHint}</span>
+          <button type="button" class="icon-btn" id="txResetOrder">${lang === "fa" ? "بازنشانی ترتیب" : "Reset order"}</button>
+        </div>
+
         <div class="tx-grid" id="txListContainer">
           ${buildTxGroupsHtml(filtered, lang)}
         </div>
@@ -3374,23 +3426,29 @@ function renderTransactions(container) {
         <section class="tx-calendar" aria-labelledby="txCalHeading">
           <h2 id="txCalHeading" class="tx-cal-title">${lang === "fa" ? "تقویم تراکنش‌ها" : "Transaction Calendar"}</h2>
           <p class="tx-cal-sub">${lang === "fa" ? "نمای کلی تراکنش‌ها در طول زمان" : "Transactions over time"}</p>
-          <div class="tx-toolbar">
-            <div class="tx-toolbar-group">
-              <div class="tx-cal-segment" id="txCalRange">
-                <button type="button" data-range="month" class="${txCalRange === "month" ? "active" : ""}">${lang === "fa" ? "ماهانه" : "Monthly"}</button>
-                <button type="button" data-range="week" class="${txCalRange === "week" ? "active" : ""}">${lang === "fa" ? "هفتگی" : "Weekly"}</button>
-                <button type="button" data-range="year" class="${txCalRange === "year" ? "active" : ""}">${lang === "fa" ? "سالانه" : "Yearly"}</button>
-              </div>
+          <div class="tx-cal-toolbar">
+            <div class="tx-cal-segment" id="txCalRange">
+              <button type="button" data-range="month" class="${txCalRange === "month" ? "active" : ""}">${lang === "fa" ? "ماهانه" : "Monthly"}</button>
+              <button type="button" data-range="week" class="${txCalRange === "week" ? "active" : ""}">${lang === "fa" ? "هفتگی" : "Weekly"}</button>
+              <button type="button" data-range="year" class="${txCalRange === "year" ? "active" : ""}">${lang === "fa" ? "سالانه" : "Yearly"}</button>
             </div>
-            <div class="tx-toolbar-group" id="txCalModeGroup">
-              <label>${lang === "fa" ? "نمای رویداد" : "Event style"}</label>
-              <div class="tx-cal-segment" id="txCalMode">
-                <button type="button" data-mode="compact" class="${txCalMode === "compact" ? "active" : ""}">${lang === "fa" ? "فشرده" : "Compact"}</button>
-                <button type="button" data-mode="list" class="${txCalMode === "list" ? "active" : ""}">${lang === "fa" ? "خطی" : "List"}</button>
-                <button type="button" data-mode="detailed" class="${txCalMode === "detailed" ? "active" : ""}">${lang === "fa" ? "جزئیات" : "Detailed"}</button>
-              </div>
+            <div class="tx-cal-segment" id="txCalMode">
+              <button type="button" data-mode="compact" class="${txCalMode === "compact" ? "active" : ""}">${lang === "fa" ? "فشرده" : "Compact"}</button>
+              <button type="button" data-mode="list" class="${txCalMode === "list" ? "active" : ""}">${lang === "fa" ? "خطی" : "List"}</button>
+              <button type="button" data-mode="detailed" class="${txCalMode === "detailed" ? "active" : ""}">${lang === "fa" ? "جزئیات" : "Detailed"}</button>
             </div>
           </div>
+
+          ${txCalRange === "week"
+            ? `
+          <div class="tx-cal-view-toggle">
+            <button type="button" class="tx-cal-view-btn ${txCalView === "multi" ? "active" : ""}" data-view="multi">${lang === "fa" ? "چند روزه" : "Multi-day"}</button>
+            <button type="button" class="tx-cal-view-btn ${txCalView === "list" ? "active" : ""}" data-view="list">${lang === "fa" ? "لیستی" : "List"}</button>
+            <button type="button" class="tx-cal-view-btn ${txCalView === "single" ? "active" : ""}" data-view="single">${lang === "fa" ? "یک روزه" : "Single day"}</button>
+          </div>
+          `
+            : ""
+          }
           <div class="tx-cal-head">
             <div class="tx-cal-controls">
               <button type="button" class="tx-nav-btn" id="txCalPrev" aria-label="${lang === "fa" ? "قبلی" : "Previous"}">‹</button>
@@ -3488,6 +3546,20 @@ function renderTransactions(container) {
     txCalRange = "month";
     syncTxCalTabs();
     renderTxCalendar();
+  });
+
+  // Weekly view toggle (multi / list / single day)
+  document.querySelectorAll(".tx-cal-view-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      const view = e.currentTarget.getAttribute("data-view");
+      if (view) {
+        txCalView = view;
+        document.querySelectorAll(".tx-cal-view-btn").forEach((b) =>
+          b.classList.toggle("active", b === e.currentTarget)
+        );
+        renderTxCalendar();
+      }
+    });
   });
 
   syncTxCalTabs();
