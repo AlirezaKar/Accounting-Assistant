@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore } from "../store/useAppStore";
-import { transactionApi, goalApi, currencyApi } from "../services/api";
+import { currencyApi } from "../services/api";
 import {
   Plus,
   ArrowRight,
@@ -14,32 +14,34 @@ import {
 
 export default function Dashboard() {
   const { t } = useTranslation();
-  const { transactions, setTransactions, getSummary, setLoading } = useAppStore();
+  const {
+    transactions,
+    goals,
+    getSummary,
+    setLoading,
+    dbReady,
+  } = useAppStore();
   const [summary, setSummary] = useState(null);
   const [loading, setLoadingState] = useState(true);
 
   useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
-    try {
-      setLoadingState(true);
-      setLoading(true);
-      const [txRes, goalsRes] = await Promise.all([
-        transactionApi.list({ limit: 10 }),
-        goalApi.list(),
-      ]);
-      setTransactions(txRes.data);
+    if (dbReady) {
       setSummary(getSummary());
       setLoadingState(false);
       setLoading(false);
-    } catch (err) {
-      console.error("Dashboard load error:", err);
-      setLoadingState(false);
-      setLoading(false);
     }
-  };
+  }, [dbReady, setLoading, setSummary]);
+
+  if (!dbReady) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="flex flex-col items-center gap-2 animate-pulse">
+          <div className="w-12 h-12 bg-accent rounded-full" />
+          <p className="text-text-muted text-sm">Loading storage...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -145,14 +147,13 @@ export default function Dashboard() {
         <div className="bg-bg-card border border-border-color rounded-xl p-4">
           <h3 className="font-medium text-text-primary mb-4">{t("goal_entries")}</h3>
           <div className="space-y-3">
-            {[
-              { title: "Laptop Fund", progress: 45, saved: 29250000, target: 65000000 },
-              { title: "Travel Fund", progress: 30, saved: 7500000, target: 25000000 },
-            ].map((goal, i) => (
+            {goals.slice(0, 2).map((goal, i) => (
               <div key={i} className="space-y-1">
                 <div className="flex justify-between text-sm">
                   <span className="text-text-secondary">{goal.title}</span>
-                  <span className="text-text-primary font-medium">{goal.progress}%</span>
+                  <span className="text-text-primary font-medium">
+                    {goal.progress}%
+                  </span>
                 </div>
                 <div className="w-full bg-white/10 rounded-full h-2">
                   <div
@@ -166,6 +167,11 @@ export default function Dashboard() {
                 </div>
               </div>
             ))}
+            {goals.length === 0 && (
+              <div className="py-4 text-center text-text-muted text-sm">
+                {t("tx_list_empty")}
+              </div>
+            )}
           </div>
         </div>
       </div>

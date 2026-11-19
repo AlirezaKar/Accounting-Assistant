@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { Routes, Route, useLocation } from "react-router-dom";
 import { useTranslation, Trans } from "react-i18next";
 import { useEffect, useState } from "react";
 import i18n from "./i18n";
@@ -36,31 +36,29 @@ function App() {
   if (!mounted) return null;
 
   return (
-    <BrowserRouter>
-      <div className="min-h-screen bg-bg-app text-text-primary transition-colors duration-300">
-        {/* Top header: fixed on all screen sizes */}
-        <Header />
+    <div className="min-h-screen bg-bg-app text-text-primary transition-colors duration-300">
+      {/* Top header: fixed on all screen sizes */}
+      <Header />
 
-        {/* Sidebar: overlay on mobile, persistent on desktop */}
-        <Sidebar />
+      {/* Sidebar: overlay on mobile, persistent on desktop */}
+      <Sidebar />
 
-        {/* Main content area */}
-        <main className="pt-16 pb-20 px-4 md:pl-64 md:pr-6 md:pt-20">
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/transactions" element={<Transactions />} />
-            <Route path="/calendar" element={<Calendar />} />
-            <Route path="/sms" element={<SMS />} />
-            <Route path="/goals" element={<Goals />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/backup" element={<Backup />} />
-          </Routes>
-        </main>
+      {/* Main content area */}
+      <main className="pt-16 pb-20 px-4 md:pl-64 md:pr-6 md:pt-20">
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/transactions" element={<Transactions />} />
+          <Route path="/calendar" element={<Calendar />} />
+          <Route path="/sms" element={<SMS />} />
+          <Route path="/goals" element={<Goals />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/backup" element={<Backup />} />
+        </Routes>
+      </main>
 
-        <GoToTop />
-      </div>
-    </BrowserRouter>
+      <GoToTop />
+    </div>
   );
 }
 

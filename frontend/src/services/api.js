@@ -17,13 +17,11 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response) {
-      // Server responded with error status
       const status = error.response.status;
       const message =
         error.response.data?.message || "An error occurred";
       console.error(`API Error ${status}: ${message}`);
     } else if (error.request) {
-      // No response received (network error)
       console.error("API Network Error: No response from server");
     } else {
       console.error("API Error:", error.message);
@@ -32,49 +30,9 @@ api.interceptors.response.use(
   }
 );
 
-// ============ Profiles ============
-export const profileApi = {
-  list: () => api.get("/profiles/"),
-  create: (data) => api.post("/profiles/", data),
-  get: (id) => api.get(`/profiles/${id}`),
-  update: (id, data) => api.put(`/profiles/${id}`, data),
-  delete: (id) => api.delete(`/profiles/${id}`),
-};
-
-// ============ Transactions ============
-export const transactionApi = {
-  list: (params = {}) => api.get("/transactions/", { params }),
-  create: (data) => api.post("/transactions/", data),
-  get: (id) => api.get(`/transactions/${id}`),
-  update: (id, data) => api.put(`/transactions/${id}`, data),
-  delete: (id) => api.delete(`/transactions/${id}`),
-  getAvailablePeriods: (periodType, profileId = "") =>
-    api.get("/transactions/periods/available", {
-      params: { period_type: periodType, profile_id: profileId },
-    }),
-  deletePeriod: (periodType, periodKey, profileId = "") =>
-    api.delete(
-      `/transactions/period/${periodType}/${periodKey}`,
-      { params: { profile_id: profileId } }
-    ),
-  reorder: (transactionIds, profileId = "") =>
-    api.post(
-      "/transactions/reorder",
-      { transaction_ids: transactionIds },
-      { params: { profile_id: profileId } }
-    ),
-};
-
-// ============ Goals ============
-export const goalApi = {
-  list: (profileId = "") => api.get("/goals/", { params: { profile_id: profileId } }),
-  create: (data) => api.post("/goals/", data),
-  get: (id) => api.get(`/goals/${id}`),
-  update: (id, data) => api.put(`/goals/${id}`, data),
-  delete: (id) => api.delete(`/goals/${id}`),
-  addEntry: (goalId, data) => api.post(`/goals/${goalId}/entries`, data),
-  deleteEntry: (entryId) => api.delete(`/goals/entries/${entryId}`),
-};
+// ============ Shared / Server-side Data ============
+// These endpoints are for shared/public data that lives on the server.
+// Private user data (transactions, goals, profiles, settings) lives in IndexedDB.
 
 // ============ CMS Items ============
 export const cmsApi = {
@@ -87,34 +45,12 @@ export const cmsApi = {
 
 // ============ Currencies ============
 export const currencyApi = {
-  list: (profileId = "") => api.get("/currencies/", { params: { profile_id: profileId } }),
+  list: (profileId = "") =>
+    api.get("/currencies/", { params: { profile_id: profileId } }),
   create: (data) => api.post("/currencies/", data),
   get: (code) => api.get(`/currencies/${code}`),
   update: (code, data) => api.put(`/currencies/${code}`, data),
   delete: (code) => api.delete(`/currencies/${code}`),
-};
-
-// ============ Settings ============
-export const settingApi = {
-  list: (profileId = "") => api.get("/settings/", { params: { profile_id: profileId } }),
-  get: (key, profileId = "") => api.get(`/settings/${key}`, { params: { profile_id: profileId } }),
-  create: (data) => api.post("/settings/", data),
-  update: (key, value, profileId = "") =>
-    api.put(`/settings/${key}`, null, { params: { value, profile_id: profileId } }),
-  delete: (key, profileId = "") =>
-    api.delete(`/settings/${key}`, { params: { profile_id: profileId } }),
-};
-
-// ============ Feedback ============
-export const feedbackApi = {
-  create: (data) => api.post("/feedback/", data),
-  lookup: (token) => api.get("/feedback/lookup", { params: { token } }),
-  respond: (ticketId, response, adminToken) =>
-    api.post(
-      `/feedback/${ticketId}`,
-      { response },
-      { headers: { admin_token: adminToken } }
-    ),
 };
 
 // ============ Health ============
@@ -122,7 +58,7 @@ export const healthApi = {
   check: () => api.get("/health"),
 };
 
-// ============ Backup ============
+// ============ Backup (optional cloud backup) ============
 export const backupApi = {
   export: (profileId = "", password = null) =>
     api.post("/backup/export", { profile_id: profileId, password }),
@@ -140,4 +76,16 @@ export const backupApi = {
     api.post("/backup/import/text", payload, {
       params: { password, profile_id: profileId, merge },
     }),
+};
+
+// ============ Feedback ============
+export const feedbackApi = {
+  create: (data) => api.post("/feedback/", data),
+  lookup: (token) => api.get("/feedback/lookup", { params: { token } }),
+  respond: (ticketId, response, adminToken) =>
+    api.post(
+      `/feedback/${ticketId}`,
+      { response },
+      { headers: { admin_token: adminToken } }
+    ),
 };
