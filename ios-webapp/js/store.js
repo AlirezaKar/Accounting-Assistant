@@ -102,6 +102,7 @@ window.AppStore = (() => {
 
     return samples.map((s) => {
       const dates = makeRelativeDates(s.days_ago);
+      const now = new Date().toISOString();
       return {
         id: generateId("tx"),
         tx_type: s.tx_type,
@@ -110,12 +111,18 @@ window.AppStore = (() => {
         category: s.category,
         account: s.account,
         merchant: s.merchant,
+        // transaction_date / transaction_jalali_date = the actual payment date
+        // the user sets (used for display & sorting in the transaction page)
+        transaction_date: dates.iso_date,
+        transaction_jalali_date: dates.jalali_date,
+        // iso_date / jalali_date kept for backward compatibility
         iso_date: dates.iso_date,
         jalali_date: dates.jalali_date,
         necessity: s.necessity,
         tags: s.tags,
         notes: s.notes,
-        created_at: new Date().toISOString()
+        created_at: now,
+        updated_at: now
       };
     });
   }
@@ -958,6 +965,14 @@ window.AppStore = (() => {
         if (tx.account === item.code) tx.account = "unknown_card";
       });
     }
+    if (item && item.group_type && item.group_type.endsWith("_category")) {
+      // When a category is deleted, reassign its transactions to "unknown" instead
+      // of cascade-deleting them. The unknown category renders with a question-mark
+      // icon so the history is preserved but clearly flagged.
+      state.transactions.forEach((tx) => {
+        if (tx.category === item.code) tx.category = "unknown";
+      });
+    }
     state.cms_items = state.cms_items.filter((x) => x.id !== itemId);
     window.AppI18n.syncCmsLists(state.cms_items);
     saveState();
@@ -1109,11 +1124,21 @@ window.AppStore = (() => {
   // backup, say) is converted instead of being compared as an empty string -
   // which used to float those rows to the top of the list whatever their date.
   function transactionDayKey(tx) {
-    const iso = String((tx && tx.iso_date) || "").trim();
+    // transaction_date / transaction_jalali_date = the actual payment date
+    // the user sets (used for display & sorting in the transaction page)
+    const iso = String((tx && tx.transaction_date) || "").trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
-    const jalali = String((tx && tx.jalali_date) || "").trim();
+    const jalali = String((tx && tx.transaction_jalali_date) || "").trim();
     if (/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(jalali)) {
       const parsed = window.AppI18n.parseDateInput(jalali, "");
+      if (/^\d{4}-\d{2}-\d{2}$/.test(parsed.iso_date)) return parsed.iso_date;
+    }
+    // Fall back to iso_date / jalali_date for older records
+    const isoFallback = String((tx && tx.iso_date) || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(isoFallback)) return isoFallback;
+    const jalaliFallback = String((tx && tx.jalali_date) || "").trim();
+    if (/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(jalaliFallback)) {
+      const parsed = window.AppI18n.parseDateInput(jalaliFallback, "");
       if (/^\d{4}-\d{2}-\d{2}$/.test(parsed.iso_date)) return parsed.iso_date;
     }
     const created = String((tx && tx.created_at) || "").trim().slice(0, 10);
@@ -1165,14 +1190,20 @@ window.AppStore = (() => {
     // Editing keeps the date it already had unless the caller passes a new one:
     // a missing/blank date must never silently move an old transaction to today.
     const previous = data.id ? state.transactions.find((item) => item.id === data.id) : null;
-    const incomingDate = data.date || data.jalali_date || data.iso_date || "";
-    const previousDate = previous ? previous.jalali_date || previous.iso_date || "" : "";
+    const incomingDate =
+      data.transaction_date ||
+      data.date ||
+      data.jalali_date ||
+      data.iso_date ||
+      "";
+    const previousDate = previous ? previous.jalali_date || previous.iso_date : "";
     const parsedDates = window.AppI18n.parseDateInput(incomingDate, previousDate);
     const txType = window.AppI18n.normalizeTxType(data.tx_type);
     // A caller that explicitly passes "" means "leave this blank" (an SMS
     // import that only knows the amount, account and date, for example);
     // omitting the key still gets the usual default.
     const provided = (key) => Object.prototype.hasOwnProperty.call(data, key) && data[key] !== undefined && data[key] !== null;
+    const now = new Date().toISOString();
     const tx = {
       id: data.id || generateId("tx"),
       tx_type: txType,
@@ -1181,12 +1212,18 @@ window.AppStore = (() => {
       category: provided("category") ? String(data.category || "") : txType === "micro" ? "other_micro" : "other_expense",
       account: data.account || "main_card",
       merchant: String(data.merchant || "").trim(),
+      // transaction_date / transaction_jalali_date = the actual payment date
+      // the user sets (used for display & sorting in the transaction page)
+      transaction_date: parsedDates.iso_date,
+      transaction_jalali_date: parsedDates.jalali_date,
+      // iso_date / jalali_date kept for backward compatibility
       iso_date: parsedDates.iso_date,
       jalali_date: parsedDates.jalali_date,
       necessity: provided("necessity") ? String(data.necessity || "") : "essential",
       tags: String(data.tags || "").trim(),
       notes: String(data.notes || "").trim(),
-      created_at: data.created_at || new Date().toISOString()
+      created_at: data.created_at || now,
+      updated_at: now
     };
 
     const idx = state.transactions.findIndex((item) => item.id === tx.id);
@@ -1216,6 +1253,34 @@ window.AppStore = (() => {
     state.transactions = [];
     state.goals = [];
     saveState();
+  }
+
+  // Delete all transactions whose transaction_date falls within the given
+  // range. Range can be "week", "month" or "year". Only transaction instances
+  // are removed — goals, categories, accounts and other data stay untouched.
+  function deleteTransactionsInRange(range) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    let start;
+    if (range === "week") {
+      start = new Date(today);
+      start.setDate(today.getDate() - 6); // 7 days including today
+    } else if (range === "month") {
+      start = new Date(today.getFullYear(), today.getMonth(), 1);
+    } else if (range === "year") {
+      start = new Date(today.getFullYear(), 0, 1);
+    } else {
+      return 0;
+    }
+    const startISO = start.toISOString().split("T")[0];
+    const endISO = today.toISOString().split("T")[0];
+    const before = state.transactions.length;
+    state.transactions = state.transactions.filter((t) => {
+      const d = t.transaction_date || t.iso_date || "";
+      return !(d >= startISO && d <= endISO);
+    });
+    if (state.transactions.length !== before) saveState();
+    return before - state.transactions.length;
   }
 
   // Last-resort wipe: deletes the encrypted vault from this device. Used from
@@ -1479,6 +1544,7 @@ window.AppStore = (() => {
     loadSampleData,
     resetDemoData: loadSampleData,
     clearAllData,
+    deleteTransactionsInRange,
     eraseEverything,
     getSummary,
     exportJsonBackup,

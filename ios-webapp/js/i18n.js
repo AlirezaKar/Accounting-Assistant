@@ -30,7 +30,8 @@ window.AppI18n = (() => {
     { id: "micro_transit", type: "micro", icon: "⇠", color: "#8B5CF6", fa: "بلیط و کرایه", en: "Tickets & Fares" },
     { id: "micro_parking", type: "micro", icon: "◐", color: "#14B8A6", fa: "پارکینگ و عوارض", en: "Parking & Tolls" },
     { id: "micro_daily", type: "micro", icon: "▤", color: "#EC4899", fa: "خریدهای خرد روزانه", en: "Small Daily Purchases" },
-    { id: "other_micro", type: "micro", icon: "◍", color: "#64748B", fa: "سایر هزینه‌های خرد", en: "Other Micro" }
+    { id: "other_micro", type: "micro", icon: "◍", color: "#64748B", fa: "سایر هزینه‌های خرد", en: "Other Micro" },
+    { id: "unknown", type: "expense", icon: "❔", color: "#94A3B8", fa: "ناشناس", en: "Unknown" }
   ];
 
   // Supported transaction types: expense (خرید), income (درآمد) and micro (میکروتراکنش).
@@ -908,6 +909,13 @@ window.AppI18n = (() => {
       btn_reset_demo: "بارگذاری داده نمونه (اختیاری)",
       btn_clear_all: "پاک کردن همه داده‌ها",
       confirm_sample_data: "داده‌های نمونه جای تراکنش‌ها و هدف‌های فعلی را می‌گیرد. ادامه می‌دهی؟",
+      reset_title: "بازنشانی تراکنش‌ها بر اساس تاریخ",
+      reset_desc: "تراکنش‌های ثبت‌شده در بازه زمانی مشخص را پاک می‌کند (فقط تراکنش‌ها)",
+      reset_week: "یک هفته",
+      reset_month: "یک ماه",
+      reset_year: "یک سال",
+      reset_confirm: "آیا از حذف تراکنش‌های این بازه زمانی اطمینان دارید؟ این عملیات غیرقابل بازگشت است.",
+      reset_toast: "تراکنش‌های بازه زمانی انتخاب شده حذف شدند",
       ios_install_tip_title: "📲 نصب روی صفحه اصلی آیفون (iOS):",
       ios_install_tip_desc: "در Safari: دکمه Share → Add to Home Screen.",
       toast_saved: "با موفقیت ذخیره شد ✓",
@@ -1757,6 +1765,13 @@ window.AppI18n = (() => {
       btn_reset_demo: "Load sample data (optional)",
       btn_clear_all: "Clear All Data",
       confirm_sample_data: "Sample data replaces your current transactions and goals. Continue?",
+      reset_title: "Reset transactions by date range",
+      reset_desc: "Deletes transactions in the selected time frame (transactions only)",
+      reset_week: "One week",
+      reset_month: "One month",
+      reset_year: "One year",
+      reset_confirm: "Are you sure you want to delete transactions in this time frame? This cannot be undone.",
+      reset_toast: "Transactions in the selected time frame have been deleted",
       ios_install_tip_title: "📲 Install on iPhone Home Screen (iOS):",
       ios_install_tip_desc: "In Safari: Share → Add to Home Screen.",
       toast_saved: "Saved successfully ✓",

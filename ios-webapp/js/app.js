@@ -1573,7 +1573,11 @@
     const cat = getCategoryMeta(tx.category);
     const acc = getAccountMeta(tx.account);
     const nec = getNecessityMeta(tx.necessity);
-    const dateStr = formatDateDisplay(tx.iso_date, tx.jalali_date, lang);
+    const dateStr = formatDateDisplay(
+      tx.transaction_date || tx.iso_date,
+      tx.transaction_jalali_date || tx.jalali_date,
+      lang
+    );
     const sign = isInc ? "+ " : "- ";
     const isExpanded = expandedTxIds.has(tx.id);
     const firstTag = String(tx.tags || "").split(",").map((s) => s.trim()).filter(Boolean)[0] || "";
@@ -3037,7 +3041,12 @@ function sortFilteredTx(items, by, lang) {
   const arr = [...items];
   const fa = (a, b) => String(a || "").localeCompare(String(b || ""), "fa");
   if (by === "date") {
-    arr.sort((a, b) => String(b.iso_date || "").localeCompare(String(a.iso_date || "")));
+    arr.sort(
+      (a, b) =>
+        String(b.transaction_date || b.iso_date || "").localeCompare(
+          String(a.transaction_date || a.iso_date || "")
+        )
+    );
   } else if (by === "category") {
     arr.sort((a, b) => fa(getCategoryMeta(a.category).fa, getCategoryMeta(b.category).fa));
   } else if (by === "tag") {
@@ -3070,7 +3079,11 @@ function buildTxDayGroups(items, lang) {
     .map(([key, group]) => {
       const first = group[0];
       const label = key === "0000-00-00"
-        ? formatDateDisplay(first.iso_date, first.jalali_date, lang)
+        ? formatDateDisplay(
+            first.transaction_date || first.iso_date,
+            first.transaction_jalali_date || first.jalali_date,
+            lang
+          )
         : formatDateDisplay(key, "", lang);
       return { key, label, items: group };
     });
@@ -3108,7 +3121,7 @@ function txShownTotals(items) {
 // --- Calendar state (Jalali display, Gregorian cursor) ---
 let txCalRange = "month"; // month | week | year
 let txCalMode = "detailed"; // compact | list | detailed
-let txCalView = "single"; // multi | list | single (weekly view only)
+let txCalView = "list"; // multi | list | single (weekly view only)
 let txCalCursor = new Date();
 const TX_CAL_WEEKDAYS = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
 
@@ -3142,7 +3155,11 @@ function renderTxYear(shell, lang, allTx) {
     const end = new Date(next[0], next[1] - 1, next[2] - 1);
     const startISO = `${String(gsy).padStart(4, "0")}-${String(gsm).padStart(2, "0")}-${String(gsd).padStart(2, "0")}`;
     const endISO = `${String(end.getFullYear()).padStart(4, "0")}-${String(end.getMonth() + 1).padStart(2, "0")}-${String(end.getDate()).padStart(2, "0")}`;
-    const count = allTx.filter((t) => t.iso_date >= startISO && t.iso_date <= endISO).length;
+    const count = allTx.filter(
+      (t) =>
+        (t.transaction_date || t.iso_date) >= startISO &&
+        (t.transaction_date || t.iso_date) <= endISO
+    ).length;
     out += `<button type="button" class="tx-mini-month" data-month="${jm - 1}">
       <div class="tx-mini-title">${JALALI_MONTHS_FA[jm]}</div>
       <div class="tx-mini-dots">${Array.from({ length: Math.min(count, 12) }, () => '<i></i>').join("")}</div>
@@ -3225,7 +3242,7 @@ function renderTxCalendar() {
       const iso = d.toISOString().slice(0, 10);
       const [, , jd] = txCalJalaliParts(d);
       const weekday = TX_CAL_WEEKDAYS[(d.getDay() + 1) % 7];
-      const items = allTx.filter((t) => t.iso_date === iso);
+      const items = allTx.filter((t) => (t.transaction_date || t.iso_date) === iso);
       const today = iso === todayISO;
       out += `<div class="tx-day-list ${today ? "today" : ""}">
         <div class="tx-day-list-head">
@@ -3251,7 +3268,7 @@ function renderTxCalendar() {
       d.setDate(start.getDate() + i);
       const iso = d.toISOString().slice(0, 10);
       const [, , jd] = txCalJalaliParts(d);
-      const items = allTx.filter((t) => t.iso_date === iso);
+      const items = allTx.filter((t) => (t.transaction_date || t.iso_date) === iso);
       const today = iso === todayISO;
       const outside = txCalRange === "month" && d.getMonth() !== m;
       out += `<div class="tx-day ${outside ? "outside" : ""} ${today ? "today" : ""}">
@@ -4474,6 +4491,21 @@ function renderTransactions(container) {
           <button class="btn-secondary" id="btnResetDemo">${tr("btn_reset_demo", lang)}</button>
           <button class="btn-danger-soft" id="btnClearAll">${tr("btn_clear_all", lang)}</button>
         </div>
+      </div>
+
+      <div class="ios-card">
+        <div class="card-header">
+          <h3 class="card-title">${tr("reset_title", lang)}</h3>
+        </div>
+        <p class="card-desc">${tr("reset_desc", lang)}</p>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <label class="form-label">${tr("reset_week", lang)} / ${tr("reset_month", lang)} / ${tr("reset_year", lang)}</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-secondary btn-compact" id="btnResetWeek" data-range="week">${tr("reset_week", lang)}</button>
+            <button type="button" class="btn-secondary btn-compact" id="btnResetMonth" data-range="month">${tr("reset_month", lang)}</button>
+            <button type="button" class="btn-secondary btn-compact" id="btnResetYear" data-range="year">${tr("reset_year", lang)}</button>
+          </div>
+        </div>
       </div>`;
 
     container.innerHTML = `
@@ -4576,6 +4608,22 @@ function renderTransactions(container) {
         }
       });
     }
+
+    // Reset transactions by time frame (week / month / year)
+    const addResetListener = (id, range) => {
+      const btn = document.getElementById(id);
+      if (btn) {
+        btn.addEventListener("click", () => {
+          if (!window.confirm(tr("reset_confirm", lang))) return;
+          const deleted = Store.deleteTransactionsInRange(range);
+          showToast(tr("reset_toast", lang));
+          renderBackup(container);
+        });
+      }
+    };
+    addResetListener("btnResetWeek", "week");
+    addResetListener("btnResetMonth", "month");
+    addResetListener("btnResetYear", "year");
   }
 
   function syncAppearanceControls(container) {
@@ -9131,7 +9179,9 @@ function renderTransactions(container) {
       ? prefillAmount
       : "";
     const existingDate = existing
-      ? existing.jalali_date || parseDateInput(existing.iso_date || "").jalali_date
+      ? existing.transaction_jalali_date ||
+        existing.jalali_date ||
+        parseDateInput(existing.iso_date || "").jalali_date
       : "";
     const initDate = formData?.date || (existing ? existingDate : todayJalaliStr());
     const initNotes = formData ? formData.notes || "" : existing ? existing.notes : prefillNotes || "";
