@@ -42,6 +42,8 @@ def create_setting(
     db: Session = Depends(get_db),
 ):
     """Create a new setting."""
+    if not profile_id:
+        profile_id = setting_in.profile_id
     existing = crud_settings.get_setting(db, setting_in.key, profile_id)
     if existing:
         raise HTTPException(status_code=400, detail="Setting already exists")
@@ -66,6 +68,10 @@ def delete_setting(
     db: Session = Depends(get_db),
 ):
     """Delete a setting."""
+    if not profile_id:
+        setting = crud_settings.get_setting(db, key, "")
+        if setting:
+            profile_id = setting.profile_id
     success = crud_settings.delete_setting(db, key, profile_id)
     if not success:
         raise HTTPException(status_code=404, detail="Setting not found")

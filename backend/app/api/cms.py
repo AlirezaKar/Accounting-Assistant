@@ -30,6 +30,8 @@ def create_cms_item(
     db: Session = Depends(get_db),
 ):
     """Create a new CMS item."""
+    if not profile_id:
+        profile_id = item_in.profile_id
     return crud_cms.create_cms_item(db, item_in, profile_id)
 
 
@@ -54,6 +56,8 @@ def update_cms_item(
     db: Session = Depends(get_db),
 ):
     """Update a CMS item."""
+    if not profile_id:
+        profile_id = item_in.profile_id
     item = crud_cms.update_cms_item(db, item_id, item_in, profile_id)
     if not item:
         raise HTTPException(status_code=404, detail="CMS item not found")
@@ -67,6 +71,10 @@ def delete_cms_item(
     db: Session = Depends(get_db),
 ):
     """Delete a CMS item."""
+    if not profile_id:
+        item = crud_cms.get_cms_item(db, item_id, "")
+        if item:
+            profile_id = item.profile_id
     success = crud_cms.delete_cms_item(db, item_id, profile_id)
     if not success:
         raise HTTPException(status_code=404, detail="CMS item not found")

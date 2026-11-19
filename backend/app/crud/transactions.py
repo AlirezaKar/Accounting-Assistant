@@ -5,6 +5,7 @@ CRUD operations for transactions.
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, func
 from typing import List, Optional
+from datetime import date, timedelta
 
 from app.models import Transaction
 from app.schemas import TransactionCreate, TransactionUpdate
@@ -67,8 +68,10 @@ def get_transactions(
 
 def create_transaction(db: Session, tx_in: TransactionCreate, profile_id: str = "") -> Transaction:
     """Create a new transaction."""
+    data = tx_in.model_dump()
+    data.pop("profile_id", None)
     db_tx = Transaction(
-        **tx_in.model_dump(),
+        **data,
         profile_id=profile_id,
     )
     db.add(db_tx)
@@ -86,6 +89,7 @@ def update_transaction(
         return None
 
     update_data = tx_in.model_dump(exclude_unset=True)
+    update_data.pop("profile_id", None)
     for field, value in update_data.items():
         setattr(db_tx, field, value)
 
@@ -134,8 +138,6 @@ def get_available_periods(
     period_type: str,
 ) -> List[dict]:
     """Get available weeks/months/years that have transactions."""
-    from sqlalchemy import distinct, func as sql_func
-
     query = db.query(Transaction.iso_date).filter(Transaction.profile_id == profile_id)
     rows = query.all()
 
@@ -152,8 +154,6 @@ def get_available_periods(
             continue
 
         if period_type == "week":
-            # Simple week number: ISO week
-            from datetime import date
             d = date(year, month, day)
             week_num = d.isocalendar()[1]
             key = f"w_{year}_{week_num}"
@@ -174,6 +174,5 @@ def get_available_periods(
         if key not in periods:
             periods[key] = {"value": key, "label": label, "year": year}
 
-    # Sort newest first
     sorted_periods = sorted(periods.values(), key=lambda x: x["year"], reverse=True)
     return sorted_periods

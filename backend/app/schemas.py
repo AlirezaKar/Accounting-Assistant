@@ -23,11 +23,11 @@ class TransactionBase(BaseModel):
 
 
 class TransactionCreate(TransactionBase):
-    pass
+    profile_id: str = Field(default="")
 
 
 class TransactionUpdate(TransactionBase):
-    pass
+    profile_id: str = Field(default="")
 
 
 class TransactionOut(TransactionBase):
@@ -50,11 +50,11 @@ class GoalBase(BaseModel):
 
 
 class GoalCreate(GoalBase):
-    pass
+    profile_id: str = Field(default="")
 
 
 class GoalUpdate(GoalBase):
-    pass
+    profile_id: str = Field(default="")
 
 
 class GoalEntryBase(BaseModel):
@@ -103,11 +103,11 @@ class CmsItemBase(BaseModel):
 
 
 class CmsItemCreate(CmsItemBase):
-    pass
+    profile_id: str = Field(default="")
 
 
 class CmsItemUpdate(CmsItemBase):
-    pass
+    profile_id: str = Field(default="")
 
 
 class CmsItemOut(CmsItemBase):
@@ -129,7 +129,7 @@ class CurrencyBase(BaseModel):
 
 
 class CurrencyCreate(CurrencyBase):
-    pass
+    profile_id: str = Field(default="")
 
 
 class CurrencyUpdate(BaseModel):
@@ -153,7 +153,7 @@ class SettingBase(BaseModel):
 
 
 class SettingCreate(SettingBase):
-    pass
+    profile_id: str = Field(default="")
 
 
 class SettingOut(SettingBase):

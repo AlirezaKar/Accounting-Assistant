@@ -30,7 +30,9 @@ def get_cms_items(
 
 
 def create_cms_item(db: Session, item_in: CmsItemCreate, profile_id: str = "") -> CmsItem:
-    db_item = CmsItem(**item_in.model_dump(), profile_id=profile_id)
+    data = item_in.model_dump()
+    data.pop("profile_id", None)
+    db_item = CmsItem(**data, profile_id=profile_id)
     db.add(db_item)
     db.commit()
     db.refresh(db_item)
@@ -45,6 +47,7 @@ def update_cms_item(
         return None
 
     update_data = item_in.model_dump(exclude_unset=True)
+    update_data.pop("profile_id", None)
     for field, value in update_data.items():
         setattr(db_item, field, value)
 

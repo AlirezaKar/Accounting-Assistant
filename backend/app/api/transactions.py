@@ -25,7 +25,7 @@ def list_transactions(
     search: Optional[str] = Query(None),
     limit: Optional[int] = Query(None, ge=1),
     skip: int = Query(0, ge=0),
-    profile_id: str = Query("", description="Profile ID (empty for default)"),
+    profile_id: str = Query("", description="Profile ID"),
     db: Session = Depends(get_db),
 ):
     """List transactions with optional filters."""
@@ -48,6 +48,8 @@ def create_transaction(
     db: Session = Depends(get_db),
 ):
     """Create a new transaction."""
+    if not profile_id:
+        profile_id = tx_in.profile_id
     return crud_tx.create_transaction(db=db, tx_in=tx_in, profile_id=profile_id)
 
 
@@ -72,6 +74,8 @@ def update_transaction(
     db: Session = Depends(get_db),
 ):
     """Update an existing transaction."""
+    if not profile_id:
+        profile_id = tx_in.profile_id
     tx = crud_tx.update_transaction(db, tx_id, tx_in, profile_id)
     if not tx:
         raise HTTPException(status_code=404, detail="Transaction not found")
@@ -85,6 +89,11 @@ def delete_transaction(
     db: Session = Depends(get_db),
 ):
     """Delete a transaction."""
+    if not profile_id:
+        # Need to find the profile_id from the transaction
+        tx = crud_tx.get_transaction(db, tx_id, "")
+        if tx:
+            profile_id = tx.profile_id
     success = crud_tx.delete_transaction(db, tx_id, profile_id)
     if not success:
         raise HTTPException(status_code=404, detail="Transaction not found")
@@ -111,12 +120,11 @@ def delete_transactions_in_period(
     db: Session = Depends(get_db),
 ):
     """Delete all transactions in a specific period (week/month/year key)."""
-    from datetime import date
+    from datetime import date, timedelta
 
     if period_type not in ("week", "month", "year"):
         raise HTTPException(status_code=400, detail="period_type must be week, month, or year")
 
-    # Parse period_key like "w_2024_20", "m_2024_5", "y_2024"
     parts = period_key.split("_")
     if len(parts) < 2:
         raise HTTPException(status_code=400, detail="Invalid period key format")
@@ -125,10 +133,8 @@ def delete_transactions_in_period(
 
     if period_type == "week":
         week_num = int(parts[2])
-        # Compute Monday of that week (ISO week)
         jan1 = date(year, 1, 1)
-        # Find first Monday of the year
-        days_to_monday = (7 - jan1.weekday()) % 7  # weekday(): Mon=0, Sun=6
+        days_to_monday = (7 - jan1.weekday()) % 7
         first_monday = date.fromordinal(jan1.toordinal() + days_to_monday)
         week_start = date.fromordinal(first_monday.toordinal() + (week_num - 1) * 7)
         week_end = date.fromordinal(week_start.toordinal() + 6)
@@ -137,14 +143,11 @@ def delete_transactions_in_period(
     elif period_type == "month":
         month = int(parts[2])
         start_iso = date(year, month, 1).isoformat()
-        # Last day of month
         if month == 12:
             end_iso = date(year, 12, 31).isoformat()
         else:
-            end_iso = date(year, month + 1, 1).isoformat()
-            from datetime import timedelta
-            end_iso = (date.fromisoformat(end_iso) - timedelta(days=1)).isoformat()
-    else:  # year
+            end_iso = (date(year, month + 1, 1) - timedelta(days=1)).isoformat()
+    else:
         start_iso = date(year, 1, 1).isoformat()
         end_iso = date(year, 12, 31).isoformat()
 

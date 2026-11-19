@@ -29,6 +29,8 @@ def create_currency(
     db: Session = Depends(get_db),
 ):
     """Create or update a currency rate."""
+    if not profile_id:
+        profile_id = currency_in.profile_id
     existing = crud_curr.get_currency(db, currency_in.code, profile_id)
     if existing:
         raise HTTPException(status_code=400, detail="Currency already exists")
@@ -56,6 +58,10 @@ def update_currency(
     db: Session = Depends(get_db),
 ):
     """Update a currency rate."""
+    if not profile_id:
+        currency = crud_curr.get_currency(db, code, "")
+        if currency:
+            profile_id = currency.profile_id
     currency = crud_curr.update_currency(db, code, currency_in, profile_id)
     if not currency:
         raise HTTPException(status_code=404, detail="Currency not found")
@@ -69,6 +75,10 @@ def delete_currency(
     db: Session = Depends(get_db),
 ):
     """Delete a currency."""
+    if not profile_id:
+        currency = crud_curr.get_currency(db, code, "")
+        if currency:
+            profile_id = currency.profile_id
     success = crud_curr.delete_currency(db, code, profile_id)
     if not success:
         raise HTTPException(status_code=404, detail="Currency not found")

@@ -35,6 +35,8 @@ def create_goal(
     db: Session = Depends(get_db),
 ):
     """Create a new goal."""
+    if not profile_id:
+        profile_id = goal_in.profile_id
     return crud_goals.create_goal(db, goal_in, profile_id)
 
 
@@ -59,6 +61,8 @@ def update_goal(
     db: Session = Depends(get_db),
 ):
     """Update a goal."""
+    if not profile_id:
+        profile_id = goal_in.profile_id
     goal = crud_goals.update_goal(db, goal_id, goal_in, profile_id)
     if not goal:
         raise HTTPException(status_code=404, detail="Goal not found")
@@ -72,6 +76,10 @@ def delete_goal(
     db: Session = Depends(get_db),
 ):
     """Delete a goal and its entries."""
+    if not profile_id:
+        goal = crud_goals.get_goal(db, goal_id, "")
+        if goal:
+            profile_id = goal.profile_id
     success = crud_goals.delete_goal(db, goal_id, profile_id)
     if not success:
         raise HTTPException(status_code=404, detail="Goal not found")

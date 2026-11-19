@@ -24,7 +24,9 @@ def get_currencies(db: Session, profile_id: str = "") -> List[Currency]:
 
 
 def create_currency(db: Session, currency_in: CurrencyCreate, profile_id: str = "") -> Currency:
-    db_currency = Currency(**currency_in.model_dump(), profile_id=profile_id)
+    data = currency_in.model_dump()
+    data.pop("profile_id", None)
+    db_currency = Currency(**data, profile_id=profile_id)
     db.add(db_currency)
     db.commit()
     db.refresh(db_currency)

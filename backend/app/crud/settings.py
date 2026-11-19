@@ -26,7 +26,9 @@ def get_settings(db: Session, profile_id: str = "") -> List[Setting]:
 
 
 def create_setting(db: Session, setting_in: SettingCreate, profile_id: str = "") -> Setting:
-    db_setting = Setting(**setting_in.model_dump(), profile_id=profile_id)
+    data = setting_in.model_dump()
+    data.pop("profile_id", None)
+    db_setting = Setting(**data, profile_id=profile_id)
     db.add(db_setting)
     db.commit()
     db.refresh(db_setting)

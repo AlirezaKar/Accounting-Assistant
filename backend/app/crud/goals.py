@@ -26,7 +26,9 @@ def get_goals(db: Session, profile_id: str = "") -> List[Goal]:
 
 
 def create_goal(db: Session, goal_in: GoalCreate, profile_id: str = "") -> Goal:
-    db_goal = Goal(**goal_in.model_dump(), profile_id=profile_id)
+    data = goal_in.model_dump()
+    data.pop("profile_id", None)
+    db_goal = Goal(**data, profile_id=profile_id)
     db.add(db_goal)
     db.commit()
     db.refresh(db_goal)
@@ -41,6 +43,7 @@ def update_goal(
         return None
 
     update_data = goal_in.model_dump(exclude_unset=True)
+    update_data.pop("profile_id", None)
     for field, value in update_data.items():
         setattr(db_goal, field, value)
 
