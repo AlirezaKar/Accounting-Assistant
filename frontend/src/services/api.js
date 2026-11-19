@@ -115,3 +115,23 @@ export const feedbackApi = {
 export const healthApi = {
   check: () => api.get("/health"),
 };
+
+// ============ Backup ============
+export const backupApi = {
+  export: (profileId = "", password = null) =>
+    api.post("/backup/export", { profile_id: profileId, password }),
+  import: (file, password = null, profileId = "", merge = true) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("password", password || "");
+    formData.append("profile_id", profileId);
+    formData.append("merge", String(merge));
+    return api.post("/backup/import", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
+  importText: (payload, password = null, profileId = "", merge = true) =>
+    api.post("/backup/import/text", payload, {
+      params: { password, profile_id: profileId, merge },
+    }),
+};

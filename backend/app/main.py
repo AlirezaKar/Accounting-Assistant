@@ -8,7 +8,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
 from app.core.config import settings
 from app.database import init_db
-from app.api import health, transactions, goals, cms, currencies, profiles, feedback
+from app.api import health, transactions, goals, cms, currencies, profiles, feedback, backup
 from app.api import settings as settings_api
 
 app = FastAPI(
@@ -42,6 +42,7 @@ app.include_router(currencies.router)
 app.include_router(settings_api.router)
 app.include_router(profiles.router)
 app.include_router(feedback.router)
+app.include_router(backup.router)
 
 
 # Initialize database tables on import
