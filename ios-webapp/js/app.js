@@ -3180,6 +3180,55 @@ function renderTxYear(shell, lang, allTx) {
   });
 }
 
+// Monthly grid view: all days of the month as cards in a 3-4 column grid,
+// similar to the yearly view but with days instead of months.
+function renderTxMonthGrid(shell, lang, allTx) {
+  const y = txCalCursor.getFullYear();
+  const m = txCalCursor.getMonth();
+  const firstDay = new Date(y, m, 1);
+  const lastDay = new Date(y, m + 1, 0);
+  const daysInMonth = lastDay.getDate();
+  const todayISO = new Date().toISOString().slice(0, 10);
+
+  const [jy, jm] = txCalJalaliParts(new Date(y, m, 1));
+  const labelEl = document.getElementById("txCalLabel");
+  if (labelEl) {
+    labelEl.textContent = `${JALALI_MONTHS_FA[jm]} ${toPersianDigits(String(jy))}`;
+  }
+
+  shell.className = "tx-shell";
+  let out = `<div class="tx-month-grid">`;
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const date = new Date(y, m, d);
+    const iso = date.toISOString().slice(0, 10);
+    const [, , jd] = txCalJalaliParts(date);
+    const items = allTx.filter((t) => (t.transaction_date || t.iso_date) === iso);
+    const today = iso === todayISO;
+
+    out += `<button type="button" class="tx-mini-day ${today ? "today" : ""}" data-day="${d}" data-iso="${iso}">
+      <div class="tx-mini-day-num">${toPersianDigits(String(jd))}</div>
+      <div class="tx-mini-day-dots">${Array.from({ length: Math.min(items.length, 8) }, () => '<i></i>').join("")}</div>
+      <div class="tx-mini-day-caption">${items.length > 0 ? toPersianDigits(String(items.length)) : ""}</div>
+    </button>`;
+  }
+
+  out += "</div>";
+  shell.innerHTML = out;
+
+  shell.querySelectorAll(".tx-mini-day").forEach((b) => {
+    b.addEventListener("click", () => {
+      const iso = b.dataset.iso;
+      const [gy, gm, gd] = iso.split("-").map(Number);
+      txCalCursor = new Date(gy, gm - 1, gd);
+      txCalRange = "week";
+      txCalView = "single";
+      syncTxCalTabs();
+      renderTxCalendar();
+    });
+  });
+}
+
 function renderTxCalendar() {
   const shell = document.getElementById("txCalShell");
   if (!shell) return;
@@ -3189,6 +3238,11 @@ function renderTxCalendar() {
 
   if (txCalRange === "year") {
     renderTxYear(shell, lang, allTx);
+    return;
+  }
+
+  if (txCalRange === "month" && txCalMode === "grid") {
+    renderTxMonthGrid(shell, lang, allTx);
     return;
   }
 
@@ -3466,6 +3520,7 @@ function renderTransactions(container) {
               <button type="button" data-mode="compact" class="${txCalMode === "compact" ? "active" : ""}">${lang === "fa" ? "فشرده" : "Compact"}</button>
               <button type="button" data-mode="list" class="${txCalMode === "list" ? "active" : ""}">${lang === "fa" ? "خطی" : "List"}</button>
               <button type="button" data-mode="detailed" class="${txCalMode === "detailed" ? "active" : ""}">${lang === "fa" ? "جزئیات" : "Detailed"}</button>
+              <button type="button" data-mode="grid" class="${txCalMode === "grid" ? "active" : ""}">${lang === "fa" ? "شبکه" : "Grid"}</button>
             </div>
           </div>
 
