@@ -2207,6 +2207,7 @@ window.AppI18n = (() => {
     tomanToWords,
     getCategoryMeta,
     getAccountMeta,
-    getNecessityMeta
+    getNecessityMeta,
+    JALALI_MONTHS_FA
   };
 })();
