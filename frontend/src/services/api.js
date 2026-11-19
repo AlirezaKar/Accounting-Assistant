@@ -57,6 +57,12 @@ export const transactionApi = {
       `/transactions/period/${periodType}/${periodKey}`,
       { params: { profile_id: profileId } }
     ),
+  reorder: (transactionIds, profileId = "") =>
+    api.post(
+      "/transactions/reorder",
+      { transaction_ids: transactionIds },
+      { params: { profile_id: profileId } }
+    ),
 };
 
 // ============ Goals ============

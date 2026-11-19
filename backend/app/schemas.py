@@ -20,6 +20,7 @@ class TransactionBase(BaseModel):
     necessity: str = Field(default="essential", max_length=50)
     tags: str = Field(default="", max_length=255)
     notes: str = Field(default="")
+    sort_order: int = Field(default=0)
 
 
 class TransactionCreate(TransactionBase):
@@ -37,6 +38,12 @@ class TransactionOut(TransactionBase):
     profile_id: str = ""
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# --- Reorder schema ---
+class TransactionReorder(BaseModel):
+    """Batch update sort_order for multiple transactions."""
+    transaction_ids: List[str] = Field(..., min_length=1)
 
 
 # --- Goal schemas ---

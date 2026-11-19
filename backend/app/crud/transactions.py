@@ -28,6 +28,7 @@ def get_transactions(
     search: Optional[str] = None,
     limit: Optional[int] = None,
     skip: int = 0,
+    order_by_sort: bool = False,
 ) -> List[Transaction]:
     """List transactions with optional filters."""
     query = db.query(Transaction)
@@ -56,7 +57,10 @@ def get_transactions(
             )
         )
 
-    query = query.order_by(Transaction.iso_date.desc(), Transaction.created_at.desc())
+    if order_by_sort:
+        query = query.order_by(Transaction.sort_order.asc(), Transaction.created_at.desc())
+    else:
+        query = query.order_by(Transaction.iso_date.desc(), Transaction.created_at.desc())
 
     if skip:
         query = query.offset(skip)
@@ -176,3 +180,26 @@ def get_available_periods(
 
     sorted_periods = sorted(periods.values(), key=lambda x: x["year"], reverse=True)
     return sorted_periods
+
+
+def reorder_transactions(
+    db: Session,
+    profile_id: str,
+    transaction_ids: List[str],
+) -> List[Transaction]:
+    """Reorder transactions by setting sort_order based on the provided list order."""
+    for index, tx_id in enumerate(transaction_ids):
+        db.query(Transaction).filter(
+            Transaction.id == tx_id,
+            Transaction.profile_id == profile_id,
+        ).update({"sort_order": index}, synchronize_session=False)
+    db.commit()
+
+    # Return transactions sorted by new order
+    return (
+        db.query(Transaction)
+        .filter(Transaction.profile_id == profile_id)
+        .filter(Transaction.id.in_(transaction_ids))
+        .order_by(Transaction.sort_order.asc())
+        .all()
+    )

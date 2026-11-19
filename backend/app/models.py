@@ -55,6 +55,7 @@ class Transaction(Base):
     necessity: Mapped[str] = mapped_column(String(50), default="essential")
     tags: Mapped[str] = mapped_column(String(255), default="")
     notes: Mapped[str] = mapped_column(Text, default="")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime, default=None, onupdate=datetime.utcnow)
 
@@ -64,6 +65,7 @@ class Transaction(Base):
     __table_args__ = (
         Index("ix_transactions_profile_date", "profile_id", "iso_date"),
         Index("ix_transactions_profile_type", "profile_id", "tx_type"),
+        Index("ix_transactions_profile_sort", "profile_id", "sort_order"),
         CheckConstraint("tx_type IN ('income', 'expense', 'micro')", name="ck_tx_type"),
     )
 

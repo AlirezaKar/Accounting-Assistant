@@ -12,6 +12,7 @@ from app.schemas import (
     TransactionCreate,
     TransactionUpdate,
     TransactionOut,
+    TransactionReorder,
 )
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
@@ -26,6 +27,7 @@ def list_transactions(
     limit: Optional[int] = Query(None, ge=1),
     skip: int = Query(0, ge=0),
     profile_id: str = Query("", description="Profile ID"),
+    order_by_sort: bool = Query(False, description="Order by sort_order (for manual sort mode)"),
     db: Session = Depends(get_db),
 ):
     """List transactions with optional filters."""
@@ -38,6 +40,7 @@ def list_transactions(
         search=search,
         limit=limit,
         skip=skip,
+        order_by_sort=order_by_sort,
     )
 
 
@@ -90,7 +93,6 @@ def delete_transaction(
 ):
     """Delete a transaction."""
     if not profile_id:
-        # Need to find the profile_id from the transaction
         tx = crud_tx.get_transaction(db, tx_id, "")
         if tx:
             profile_id = tx.profile_id
@@ -98,6 +100,18 @@ def delete_transaction(
     if not success:
         raise HTTPException(status_code=404, detail="Transaction not found")
     return None
+
+
+@router.post("/reorder", response_model=List[TransactionOut])
+def reorder_transactions(
+    reorder_data: TransactionReorder,
+    profile_id: str = Query("", description="Profile ID"),
+    db: Session = Depends(get_db),
+):
+    """Reorder transactions (drag and drop). Returns transactions in new order."""
+    if not profile_id:
+        raise HTTPException(status_code=400, detail="profile_id is required")
+    return crud_tx.reorder_transactions(db, profile_id, reorder_data.transaction_ids)
 
 
 @router.get("/periods/available")

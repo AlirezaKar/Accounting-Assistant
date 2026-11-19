@@ -1,8 +1,18 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore } from "../store/useAppStore";
-import { transactionApi, cmsApi } from "../services/api";
-import { Plus, Search, Filter, PlusCircle, Trash2, Edit3 } from "lucide-react";
+import { transactionApi } from "../services/api";
+import {
+  Plus,
+  Search,
+  Filter,
+  PlusCircle,
+  Trash2,
+  Edit3,
+  Move,
+  RefreshCw,
+  Calendar,
+} from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -36,6 +46,9 @@ export default function Transactions() {
   const [editing, setEditing] = useState(null);
   const [txType, setTxType] = useState("all");
   const [search, setSearch] = useState("");
+  const [sortMode, setSortMode] = useState("date"); // "date" | "manual"
+  const [draggedId, setDraggedId] = useState(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   const {
     register,
@@ -61,7 +74,7 @@ export default function Transactions() {
 
   useEffect(() => {
     loadTransactions();
-  }, [txType, search, activeProfileId]);
+  }, [txType, search, activeProfileId, sortMode]);
 
   const loadTransactions = async () => {
     try {
@@ -70,6 +83,7 @@ export default function Transactions() {
         tx_type: txType === "all" ? undefined : txType,
         search: search || undefined,
         profile_id: activeProfileId,
+        order_by_sort: sortMode === "manual",
       });
       setTransactions(res.data);
     } catch (err) {
@@ -108,6 +122,11 @@ export default function Transactions() {
     }
   };
 
+  const handleResetOrder = async () => {
+    setSortMode("date");
+    await loadTransactions();
+  };
+
   const filtered = transactions.filter((tx) => {
     const matchSearch =
       tx.title.toLowerCase().includes(search.toLowerCase()) ||
@@ -125,6 +144,84 @@ export default function Transactions() {
   const totalExpense = filtered
     .filter((t) => t.tx_type !== "income")
     .reduce((s, t) => s + t.amount_toman, 0);
+
+  // Drag and drop handlers
+  const handleDragStart = (e, id) => {
+    e.dataTransfer.setData("text/plain", id);
+    e.dataTransfer.effectAllowed = "move";
+    setDraggedId(id);
+    setIsDragging(true);
+    // Prevent page scroll during drag
+    document.body.style.overflow = "hidden";
+    // Create custom drag image: shadow copy with tilt + lower opacity
+    const card = e.currentTarget.closest("[data-tx-id]");
+    if (card) {
+      const rect = card.getBoundingClientRect();
+      const ghost = card.cloneNode(true);
+      ghost.style.opacity = "0.55";
+      ghost.style.transform = "rotate(3deg) scale(0.96)";
+      ghost.style.position = "fixed";
+      ghost.style.top = rect.top + "px";
+      ghost.style.left = rect.left + "px";
+      ghost.style.width = rect.width + "px";
+      ghost.style.pointerEvents = "none";
+      ghost.style.zIndex = "9999";
+      ghost.style.boxShadow = "0 20px 40px -10px rgba(0, 0, 0, 0.4)";
+      document.body.appendChild(ghost);
+      e.dataTransfer.setDragImage(ghost, rect.width / 2, rect.height / 2);
+      // Browser captures the drag image immediately; remove the DOM node
+      setTimeout(() => {
+        if (document.body.contains(ghost)) {
+          document.body.removeChild(ghost);
+        }
+      }, 0);
+    }
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  };
+
+  const handleDragEnter = (e, targetId) => {
+    e.preventDefault();
+    if (!draggedId || draggedId === targetId) return;
+    // Move dragged item to target position in local state
+    setTransactions((prev) => {
+      const draggedIdx = prev.findIndex((t) => t.id === draggedId);
+      const targetIdx = prev.findIndex((t) => t.id === targetId);
+      if (draggedIdx === -1 || targetIdx === -1) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(draggedIdx, 1);
+      next.splice(targetIdx, 0, moved);
+      return next;
+    });
+  };
+
+  const handleDrop = async (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    document.body.style.overflow = "";
+    const id = e.dataTransfer.getData("text/plain");
+    setDraggedId(null);
+
+    if (!id) return;
+
+    // Persist new order to backend
+    const orderedIds = filtered.map((tx) => tx.id);
+    try {
+      await transactionApi.reorder(orderedIds, activeProfileId || "");
+    } catch (err) {
+      console.error("Reorder error:", err);
+      await loadTransactions();
+    }
+  };
+
+  const handleDragEnd = () => {
+    setDraggedId(null);
+    setIsDragging(false);
+    document.body.style.overflow = "";
+  };
 
   return (
     <div className="space-y-6">
@@ -175,77 +272,173 @@ export default function Transactions() {
         </div>
       </div>
 
-      {/* Transaction List */}
-      <div className="bg-bg-card border border-border-color rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-white/5 border-b border-border-color">
-                <th className="px-4 py-3 text-xs font-medium text-text-muted">{t("tx_date")}</th>
-                <th className="px-4 py-3 text-xs font-medium text-text-muted">{t("tx_title")}</th>
-                <th className="px-4 py-3 text-xs font-medium text-text-muted">{t("tx_category")}</th>
-                <th className="px-4 py-3 text-xs font-medium text-text-muted">{t("tx_account")}</th>
-                <th className="px-4 py-3 text-xs font-medium text-text-muted">{t("tx_merchant")}</th>
-                <th className="px-4 py-3 text-xs font-medium text-text-muted text-right">{t("tx_amount")}</th>
-                <th className="px-4 py-3 text-xs font-medium text-text-muted text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-color/50">
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan="7" className="py-12 text-center text-text-muted">
-                    {t("tx_list_empty")}
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-white/5 transition-colors">
-                    <td className="px-4 py-3 text-text-secondary text-sm">{tx.iso_date}</td>
-                    <td className="px-4 py-3 text-text-primary text-sm">{tx.title}</td>
-                    <td className="px-4 py-3 text-text-secondary text-sm">{tx.category}</td>
-                    <td className="px-4 py-3 text-text-secondary text-sm">{tx.account}</td>
-                    <td className="px-4 py-3 text-text-secondary text-sm">{tx.merchant || "-"}</td>
-                    <td className="px-4 py-3 text-right text-sm font-medium">
-                      {tx.tx_type === "income" ? "+" : "-"}
-                      {new Intl.NumberFormat("fa-IR").format(tx.amount_toman)}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        onClick={() => {
-                          reset({
-                            tx_type: tx.tx_type,
-                            title: tx.title,
-                            amount_toman: tx.amount_toman,
-                            category: tx.category,
-                            account: tx.account,
-                            merchant: tx.merchant,
-                            iso_date: tx.iso_date,
-                            jalali_date: tx.jalali_date,
-                            necessity: tx.necessity,
-                            tags: tx.tags,
-                            notes: tx.notes,
-                          });
-                          setEditing(tx);
-                          setOpen(true);
-                        }}
-                        className="p-1.5 hover:bg-white/10 rounded text-text-secondary"
-                        title={t("btn_edit")}
-                      >
-                        <Edit3 size={16} />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(tx.id)}
-                        className="p-1.5 hover:bg-white/10 rounded text-text-secondary"
-                        title={t("btn_delete")}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+      {/* Sort buttons (below filter buttons) */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          onClick={() => setSortMode("date")}
+          className={`px-4 py-2 rounded-lg text-sm transition-colors ${
+            sortMode === "date"
+              ? "bg-accent text-white"
+              : "btn-ghost"
+          }`}
+        >
+          <Calendar size={16} className="mr-1.5" /> {t("tx_sort_date")}
+        </button>
+        <button
+          onClick={() => setSortMode("manual")}
+          className={`px-4 py-2 rounded-lg text-sm transition-colors ${
+            sortMode === "manual"
+              ? "bg-accent text-white"
+              : "btn-ghost"
+          }`}
+        >
+          <Move size={16} className="mr-1.5" /> {t("tx_sort_manual")}
+        </button>
+        {sortMode === "manual" && (
+          <button
+            onClick={handleResetOrder}
+            className="btn-ghost px-4 py-2 rounded-lg text-sm"
+          >
+            <RefreshCw size={16} className="mr-1.5" /> {t("btn_reset_order")}
+          </button>
+        )}
+      </div>
+
+      {/* Transaction List (Cards) */}
+      <div
+        className="bg-bg-card border border-border-color rounded-xl overflow-hidden"
+        onDrop={handleDrop}
+        onDragOver={handleDragOver}
+        onDragEnd={handleDragEnd}
+      >
+        <div className="space-y-3 p-4">
+          {filtered.length === 0 ? (
+            <div className="py-12 text-center text-text-muted">
+              {t("tx_list_empty")}
+            </div>
+          ) : (
+            filtered.map((tx) => (
+              <div
+                key={tx.id}
+                data-tx-id={tx.id}
+                onDragStart={(e) => handleDragStart(e, tx.id)}
+                onDragEnter={(e) => handleDragEnter(e, tx.id)}
+                className={`tx-card flex items-center gap-4 p-4 rounded-lg border transition-all duration-200 cursor-default ${
+                  draggedId === tx.id
+                    ? "opacity-50 border-transparent shadow-lg"
+                    : "border-border-color bg-white/5 hover:bg-white/10"
+                }`}
+              >
+                {/* 6-dot drag handle (only drag source) */}
+                <div
+                  draggable="true"
+                  onDragStart={(e) => handleDragStart(e, tx.id)}
+                  className="drag-handle flex items-center gap-1 text-text-muted cursor-grab active:cursor-grabbing shrink-0"
+                  title={t("tx_drag_handle") || "Drag to reorder"}
+                >
+                  <div className="w-1 h-1 bg-current rounded-full" />
+                  <div className="w-1 h-1 bg-current rounded-full" />
+                  <div className="w-1 h-1 bg-current rounded-full" />
+                  <div className="w-1 h-1 bg-current rounded-full" />
+                  <div className="w-1 h-1 bg-current rounded-full" />
+                  <div className="w-1 h-1 bg-current rounded-full" />
+                </div>
+
+                {/* Card body - clickable for edit, scrolls page */}
+                <div
+                  className="flex flex-1 min-w-0 gap-4"
+                  onClick={() => {
+                    reset({
+                      tx_type: tx.tx_type,
+                      title: tx.title,
+                      amount_toman: tx.amount_toman,
+                      category: tx.category,
+                      account: tx.account,
+                      merchant: tx.merchant,
+                      iso_date: tx.iso_date,
+                      jalali_date: tx.jalali_date,
+                      necessity: tx.necessity,
+                      tags: tx.tags,
+                      notes: tx.notes,
+                    });
+                    setEditing(tx);
+                    setOpen(true);
+                  }}
+                >
+                  <div className="text-text-muted text-xs text-right">
+                    {tx.iso_date}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-text-primary text-sm font-medium truncate">
+                        {tx.title}
+                      </h3>
+                      {tx.tx_type === "income" ? (
+                        <span className="px-2 py-0.5 rounded text-xs bg-green-500/10 text-green-400">
+                          {t("tx_type_income")}
+                        </span>
+                      ) : tx.tx_type === "micro" ? (
+                        <span className="px-2 py-0.5 rounded text-xs bg-orange-500/10 text-orange-400">
+                          {t("tx_type_micro")}
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded text-xs bg-red-500/10 text-red-400">
+                          {t("tx_type_expense")}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 text-text-secondary text-xs mt-1">
+                      {tx.category && <span className="truncate">{tx.category}</span>}
+                      {tx.account && <span className="truncate">• {tx.account}</span>}
+                      {tx.merchant && <span className="truncate">• {tx.merchant}</span>}
+                    </div>
+                  </div>
+                  <div className="text-right text-sm font-medium">
+                    {tx.tx_type === "income" ? "+" : "-"}
+                    {new Intl.NumberFormat("fa-IR").format(tx.amount_toman)}
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div className="flex gap-2 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      reset({
+                        tx_type: tx.tx_type,
+                        title: tx.title,
+                        amount_toman: tx.amount_toman,
+                        category: tx.category,
+                        account: tx.account,
+                        merchant: tx.merchant,
+                        iso_date: tx.iso_date,
+                        jalali_date: tx.jalali_date,
+                        necessity: tx.necessity,
+                        tags: tx.tags,
+                        notes: tx.notes,
+                      });
+                      setEditing(tx);
+                      setOpen(true);
+                    }}
+                    className="p-2 hover:bg-white/10 rounded text-text-secondary"
+                    title={t("btn_edit")}
+                  >
+                    <Edit3 size={16} />
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDelete(tx.id);
+                    }}
+                    className="p-2 hover:bg-white/10 rounded text-text-secondary"
+                    title={t("btn_delete")}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
 
