@@ -37,9 +37,14 @@ function App() {
   return (
     <BrowserRouter>
       <div className="min-h-screen bg-bg-app text-text-primary transition-colors duration-300">
-        <Sidebar />
+        {/* Top header: fixed on all screen sizes */}
         <Header />
-        <main className="pt-16 pb-20 px-4 md:pl-64 md:pr-4">
+
+        {/* Sidebar: overlay on mobile, persistent on desktop */}
+        <Sidebar />
+
+        {/* Main content area */}
+        <main className="pt-16 pb-20 px-4 md:pl-64 md:pr-6 md:pt-20">
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/dashboard" element={<Dashboard />} />
@@ -50,6 +55,7 @@ function App() {
             <Route path="/backup" element={<Backup />} />
           </Routes>
         </main>
+
         <GoToTop />
       </div>
     </BrowserRouter>

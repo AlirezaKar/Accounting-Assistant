@@ -46,7 +46,7 @@ export default function Sidebar() {
       <aside
         className={`fixed inset-y-0 left-0 z-50 w-64 bg-bg-card border-r border-border-color transition-transform duration-300 transform ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        } md:relative md:translate-x-0 md:w-64`}
+        } md:relative md:top-16 md:h-auto md:inset-y-auto md:translate-x-0 md:w-64`}
       >
         <div className="flex items-center justify-between p-4 border-b border-border-color">
           <div className="flex items-center gap-2">
