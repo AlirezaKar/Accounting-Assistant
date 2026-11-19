@@ -84,5 +84,21 @@
   "error_server": "خطای سرور",
   "success_saved": "با موفقیت ذخیره شد",
   "success_deleted": "با موفقیت حذف شد",
-  "loading": "در حال بارگذاری..."
+  "loading": "در حال بارگذاری...",
+  "nav_sms": "پیامک",
+  "sms_input": "ورودی پیامک",
+  "sms_placeholder": "پیامک بانک را اینجا chسبانید...",
+  "btn_parse": "تجزیه",
+  "sms_parsed": "پیامک با موفقیت تجزیه شد",
+  "sms_create_tx": "ایجاد تراکنش",
+  "sms_formats": "فرمت‌های پیامک",
+  "sms_add_format": "افزودن فرمت",
+  "sms_edit_format": "ویرایش فرمت",
+  "sms_default_formats": "فرمت‌های پیش‌فرض",
+  "sms_custom_formats": "فرمت‌های سفارشی",
+  "sms_no_custom_formats": "فرمت سفارشی‌ای وجود ندارد. یکی اضافه کنید تا بتوانید پیامک‌های بانک خود را تجزیه کنید.",
+  "sms_format_name": "نام فرمت",
+  "sms_format_pattern": "الگوی الگو (رgex)",
+  "sms_format_desc": "توضیحات",
+  "sms_pattern_hint": "از الگو regex برای تطابق فرمت پیامک بانک خود استفاده کنید"
 }

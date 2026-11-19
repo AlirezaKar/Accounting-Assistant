@@ -12,6 +12,7 @@ import Calendar from "./pages/Calendar";
 import Goals from "./pages/Goals";
 import Settings from "./pages/Settings";
 import Backup from "./pages/Backup";
+import SMS from "./pages/SMS";
 
 function App() {
   const { t } = useTranslation();
@@ -37,19 +38,26 @@ function App() {
   return (
     <BrowserRouter>
       <div className="min-h-screen bg-bg-app text-text-primary transition-colors duration-300">
-        <Sidebar />
+        {/* Top header: fixed on all screen sizes */}
         <Header />
-        <main className="pt-16 pb-20 px-4 md:pl-64 md:pr-4">
+
+        {/* Sidebar: overlay on mobile, persistent on desktop */}
+        <Sidebar />
+
+        {/* Main content area */}
+        <main className="pt-16 pb-20 px-4 md:pl-64 md:pr-6 md:pt-20">
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/transactions" element={<Transactions />} />
             <Route path="/calendar" element={<Calendar />} />
+            <Route path="/sms" element={<SMS />} />
             <Route path="/goals" element={<Goals />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/backup" element={<Backup />} />
           </Routes>
         </main>
+
         <GoToTop />
       </div>
     </BrowserRouter>

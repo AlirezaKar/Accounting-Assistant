@@ -84,5 +84,21 @@
   "error_server": "Server error",
   "success_saved": "Saved successfully",
   "success_deleted": "Deleted successfully",
-  "loading": "Loading..."
+  "loading": "Loading...",
+  "nav_sms": "SMS",
+  "sms_input": "SMS Input",
+  "sms_placeholder": "Paste bank SMS message here...",
+  "btn_parse": "Parse",
+  "sms_parsed": "SMS parsed successfully",
+  "sms_create_tx": "Create Transaction",
+  "sms_formats": "SMS Formats",
+  "sms_add_format": "Add Format",
+  "sms_edit_format": "Edit Format",
+  "sms_default_formats": "Default Formats",
+  "sms_custom_formats": "Custom Formats",
+  "sms_no_custom_formats": "No custom formats yet. Add one to parse your bank's SMS messages.",
+  "sms_format_name": "Format Name",
+  "sms_format_pattern": "Pattern (Regex)",
+  "sms_format_desc": "Description",
+  "sms_pattern_hint": "Use regex pattern to match your bank's SMS format"
 }
