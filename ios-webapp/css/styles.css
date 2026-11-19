@@ -314,9 +314,9 @@ textarea:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  width: 430px;
+  width: 100%;
   max-width: 980px;
-  margin-bottom: 10px;
+  margin: 0 auto 10px;
   padding: 6px 14px;
   border-radius: 14px;
   background: var(--bg-glass);
@@ -325,10 +325,10 @@ textarea:disabled {
   font-size: 12.5px;
 }
 
-body:not(.iphone-frame-mode) .desktop-preview-bar {
-  width: 100%;
-  max-width: 980px;
-  margin: 12px auto 6px;
+body.iphone-frame-mode .desktop-preview-bar {
+  width: 430px;
+  max-width: 100%;
+  margin-bottom: 10px;
 }
 
 .preview-badge {
@@ -3564,6 +3564,13 @@ html[dir="ltr"] .switch.on::after {
     border-bottom-left-radius: 36px;
     border-bottom-right-radius: 36px;
     padding-bottom: var(--space-2);
+  }
+
+  body:not(.iphone-frame-mode) .ios-tabbar {
+    position: sticky;
+    top: auto;
+    bottom: 0;
+    z-index: 50;
   }
 }
 
@@ -7356,6 +7363,9 @@ html[dir="rtl"] .conv-swap-btn svg {
 .tx-item {
   touch-action: auto;
 }
+.tx-drag-handle {
+  touch-action: none;
+}
 .tx-item.dragging {
   opacity: 0.4;
   border: 1px dashed var(--accent);
@@ -7761,10 +7771,10 @@ html[dir="rtl"] .conv-swap-btn svg {
   padding: 12px;
 }
 .view-single .tx-day-num {
-  font-size: 40px;
+  font-size: 28px;
   font-weight: 700;
   color: var(--text-primary);
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   font-family: var(--font-numbers);
 }
 
@@ -7837,4 +7847,41 @@ html[dir="rtl"] .conv-swap-btn svg {
   .tx-grid { grid-template-columns: 1fr; }
   .tx-day { min-height: 78px; padding: 5px 4px; }
   .tx-day-event { font-size: 8px; }
+}
+
+/* --- Go to top button --- */
+.go-to-top {
+  position: fixed;
+  bottom: 100px;
+  right: 16px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  cursor: pointer;
+  z-index: 100;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+  opacity: 0;
+  transition: opacity 0.3s, transform 0.3s;
+  transform: translateY(20px);
+}
+.go-to-top.visible {
+  display: flex;
+  opacity: 1;
+  transform: translateY(0);
+}
+.go-to-top:active {
+  transform: scale(0.95);
+}
+
+@media (min-width: 600px) {
+  body:not(.iphone-frame-mode) .go-to-top {
+    bottom: 130px;
+  }
 }
