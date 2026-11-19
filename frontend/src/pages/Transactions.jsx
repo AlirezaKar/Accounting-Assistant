@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore } from "../store/useAppStore";
-import { transactionApi } from "../services/api";
 import {
   Plus,
   Search,
-  Filter,
   PlusCircle,
   Trash2,
   Edit3,
@@ -41,6 +39,7 @@ export default function Transactions() {
     removeTransaction,
     activeProfileId,
     setLoading,
+    dbReady,
   } = useAppStore();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -72,40 +71,25 @@ export default function Transactions() {
     },
   });
 
+  // Transactions are loaded from IndexedDB via the store (initDB in main.jsx)
+  // We just filter locally — no API calls needed for private data
   useEffect(() => {
-    loadTransactions();
-  }, [txType, search, activeProfileId, sortMode]);
-
-  const loadTransactions = async () => {
-    try {
-      setLoading(true);
-      const res = await transactionApi.list({
-        tx_type: txType === "all" ? undefined : txType,
-        search: search || undefined,
-        profile_id: activeProfileId,
-        order_by_sort: sortMode === "manual",
-      });
-      setTransactions(res.data);
-    } catch (err) {
-      console.error("Load transactions error:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    setLoading(false);
+  }, [dbReady, setLoading]);
 
   const handleSubmitTx = async (data) => {
     try {
       const profileId = activeProfileId || "";
+      const txData = { ...data, profile_id: profileId };
+
       if (editing) {
-        await transactionApi.update(editing.id, { ...data, profile_id: profileId });
+        await updateTransaction(editing.id, txData);
         setEditing(null);
       } else {
-        const res = await transactionApi.create({ ...data, profile_id: profileId });
-        addTransaction(res.data);
+        await addTransaction(txData);
       }
       reset();
       setOpen(false);
-      await loadTransactions();
     } catch (err) {
       console.error("Save transaction error:", err);
     }
@@ -114,9 +98,7 @@ export default function Transactions() {
   const handleDelete = async (id) => {
     if (!window.confirm(t("tx_reset_confirm"))) return;
     try {
-      await transactionApi.delete(id);
-      removeTransaction(id);
-      await loadTransactions();
+      await removeTransaction(id);
     } catch (err) {
       console.error("Delete error:", err);
     }
@@ -124,10 +106,10 @@ export default function Transactions() {
 
   const handleResetOrder = async () => {
     setSortMode("date");
-    await loadTransactions();
   };
 
-  const filtered = transactions.filter((tx) => {
+  // Filter and sort transactions locally from IndexedDB state
+  let filtered = transactions.filter((tx) => {
     const matchSearch =
       tx.title.toLowerCase().includes(search.toLowerCase()) ||
       tx.merchant.toLowerCase().includes(search.toLowerCase());
@@ -137,6 +119,14 @@ export default function Transactions() {
       tx.tx_type === txType;
     return matchSearch && matchType;
   });
+
+  if (sortMode === "manual") {
+    filtered = [...filtered].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+  } else {
+    filtered = [...filtered].sort(
+      (a, b) => (b.iso_date || "").localeCompare(a.iso_date || "")
+    );
+  }
 
   const totalIncome = filtered
     .filter((t) => t.tx_type === "income")
@@ -151,9 +141,7 @@ export default function Transactions() {
     e.dataTransfer.effectAllowed = "move";
     setDraggedId(id);
     setIsDragging(true);
-    // Prevent page scroll during drag
     document.body.style.overflow = "hidden";
-    // Create custom drag image: shadow copy with tilt + lower opacity
     const card = e.currentTarget.closest("[data-tx-id]");
     if (card) {
       const rect = card.getBoundingClientRect();
@@ -169,7 +157,6 @@ export default function Transactions() {
       ghost.style.boxShadow = "0 20px 40px -10px rgba(0, 0, 0, 0.4)";
       document.body.appendChild(ghost);
       e.dataTransfer.setDragImage(ghost, rect.width / 2, rect.height / 2);
-      // Browser captures the drag image immediately; remove the DOM node
       setTimeout(() => {
         if (document.body.contains(ghost)) {
           document.body.removeChild(ghost);
@@ -186,7 +173,6 @@ export default function Transactions() {
   const handleDragEnter = (e, targetId) => {
     e.preventDefault();
     if (!draggedId || draggedId === targetId) return;
-    // Move dragged item to target position in local state
     setTransactions((prev) => {
       const draggedIdx = prev.findIndex((t) => t.id === draggedId);
       const targetIdx = prev.findIndex((t) => t.id === targetId);
@@ -207,13 +193,16 @@ export default function Transactions() {
 
     if (!id) return;
 
-    // Persist new order to backend
-    const orderedIds = filtered.map((tx) => tx.id);
+    // Persist new sort_order to IndexedDB
+    const orderedTransactions = filtered.map((tx, index) => ({
+      ...tx,
+      sort_order: index,
+    }));
+
     try {
-      await transactionApi.reorder(orderedIds, activeProfileId || "");
+      await setTransactions(orderedTransactions);
     } catch (err) {
       console.error("Reorder error:", err);
-      await loadTransactions();
     }
   };
 
@@ -222,6 +211,17 @@ export default function Transactions() {
     setIsDragging(false);
     document.body.style.overflow = "";
   };
+
+  if (!dbReady) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="flex flex-col items-center gap-2 animate-pulse">
+          <div className="w-12 h-12 bg-accent rounded-full" />
+          <p className="text-text-muted text-sm">Loading storage...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

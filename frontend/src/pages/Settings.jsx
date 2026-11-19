@@ -1,45 +1,45 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore } from "../store/useAppStore";
-import { settingApi } from "../services/api";
 import { Sun, Moon, Globe, Palette, Save } from "lucide-react";
 
 export default function Settings() {
   const { t } = useTranslation();
-  const { language, theme, setLanguage, setTheme, settings, setSettings, activeProfileId, setLoading } = useAppStore();
+  const {
+    language,
+    theme,
+    setLanguage,
+    setTheme,
+    settings,
+    setSettings,
+    activeProfileId,
+    setLoading,
+    dbReady,
+  } = useAppStore();
   const [saving, setSaving] = useState(false);
 
+  // Settings are loaded from IndexedDB via the store (initDB in main.jsx)
   useEffect(() => {
-    loadSettings();
-  }, [activeProfileId]);
-
-  const loadSettings = async () => {
-    try {
-      setLoading(true);
-      const res = await settingApi.list(activeProfileId);
-      const settingsMap = {};
-      res.data.forEach((s) => { settingsMap[s.key] = s.value; });
-      setSettings(settingsMap);
-      setLanguage(settingsMap.language || "fa");
-      setTheme(settingsMap.theme || "dark");
-    } catch (err) {
-      console.error("Load settings error:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    setLoading(false);
+  }, [dbReady, setLoading]);
 
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
     try {
-      // Save language and theme
-      await settingApi.update("language", language, activeProfileId);
-      await settingApi.update("theme", theme, activeProfileId);
+      // Save language and theme to IndexedDB via store
+      const newSettings = {
+        ...settings,
+        language,
+        theme,
+      };
+      await setSettings(newSettings);
+
       // Apply to document
       document.documentElement.dir = language === "fa" ? "rtl" : "ltr";
       document.documentElement.lang = language;
       document.body.className = theme === "dark" ? "dark" : "light";
+
       alert(t("success_saved"));
     } catch (err) {
       console.error("Save settings error:", err);
@@ -47,6 +47,17 @@ export default function Settings() {
       setSaving(false);
     }
   };
+
+  if (!dbReady) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="flex flex-col items-center gap-2 animate-pulse">
+          <div className="w-12 h-12 bg-accent rounded-full" />
+          <p className="text-text-muted text-sm">Loading storage...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

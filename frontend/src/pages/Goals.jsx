@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore } from "../store/useAppStore";
-import { goalApi } from "../services/api";
 import { Plus, Target, Trash2, Edit3 } from "lucide-react";
 
 export default function Goals() {
   const { t } = useTranslation();
-  const { goals, setGoals, activeProfileId, setLoading } = useAppStore();
+  const {
+    goals,
+    setGoals,
+    addGoal,
+    removeGoal,
+    setLoading,
+    dbReady,
+  } = useAppStore();
   const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
     title: "",
@@ -16,31 +22,25 @@ export default function Goals() {
     notes: "",
   });
 
+  // Goals are loaded from IndexedDB via the store (initDB in main.jsx)
   useEffect(() => {
-    loadGoals();
-  }, [activeProfileId]);
-
-  const loadGoals = async () => {
-    try {
-      setLoading(true);
-      const res = await goalApi.list(activeProfileId);
-      setGoals(res.data);
-    } catch (err) {
-      console.error("Load goals error:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    setLoading(false);
+  }, [dbReady, setLoading]);
 
   const handleSave = async (e) => {
     e.preventDefault();
     try {
-      const res = await goalApi.create({
-        ...formData,
+      const goal = {
+        id: crypto.randomUUID(),
+        title: formData.title,
         target_toman: parseFloat(formData.target_toman) || 0,
-        profile_id: activeProfileId,
-      });
-      setGoals([res.data, ...goals]);
+        icon: formData.icon,
+        deadline: formData.deadline,
+        notes: formData.notes,
+        entries: [],
+        profile_id: "",
+      };
+      await addGoal(goal);
       setOpen(false);
       setFormData({ title: "", target_toman: "", icon: "\uD83D\uDD10", deadline: "", notes: "" });
     } catch (err) {
@@ -51,12 +51,22 @@ export default function Goals() {
   const handleDelete = async (id) => {
     if (!window.confirm("Delete this goal?")) return;
     try {
-      await goalApi.delete(id);
-      setGoals(goals.filter((g) => g.id !== id));
+      await removeGoal(id);
     } catch (err) {
       console.error("Delete goal error:", err);
     }
   };
+
+  if (!dbReady) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="flex flex-col items-center gap-2 animate-pulse">
+          <div className="w-12 h-12 bg-accent rounded-full" />
+          <p className="text-text-muted text-sm">Loading storage...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

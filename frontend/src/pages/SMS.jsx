@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore } from "../store/useAppStore";
-import { transactionApi } from "../services/api";
+
 import {
   Plus,
   Search,
@@ -163,12 +163,13 @@ export default function SMS() {
   const handleSubmitTx = async (data) => {
     try {
       const profileId = activeProfileId || "";
+      const txData = { ...data, profile_id: profileId };
+
       if (editing) {
-        await transactionApi.update(editing.id, { ...data, profile_id: profileId });
+        await updateTransaction(editing.id, txData);
         setEditing(null);
       } else {
-        const res = await transactionApi.create({ ...data, profile_id: profileId });
-        addTransaction(res.data);
+        await addTransaction(txData);
       }
       reset();
       setOpen(false);
@@ -181,8 +182,7 @@ export default function SMS() {
   const handleDeleteTx = async (id) => {
     if (!window.confirm(t("tx_reset_confirm"))) return;
     try {
-      await transactionApi.delete(id);
-      await loadTransactions();
+      await removeTransaction(id);
     } catch (err) {
       console.error("Delete error:", err);
     }
