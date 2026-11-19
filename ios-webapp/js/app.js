@@ -3291,12 +3291,14 @@ function renderTxCalendar() {
 // Pointer drag reorder for the transaction grid (manual sort mode only).
 // Only the 6-dot drag handle (⠿) initiates a drag; touching the card body scrolls normally.
 let txDragBound = false;
+let txIsDragging = false;
 function bindTxDrag() {
   if (txDragBound) return;
   txDragBound = true;
   let dragId = null;
   let dragCardEl = null;
   const startDrag = (e) => {
+    if (txIsDragging) return;
     if (document.getElementById("txSortSelect")?.value !== "manual") return;
     const handle = e.target.closest(".tx-drag-handle");
     if (!handle) return;
@@ -3304,12 +3306,14 @@ function bindTxDrag() {
     if (!card) return;
     dragId = Number(card.dataset.txCard);
     dragCardEl = card;
+    txIsDragging = true;
     card.classList.add("dragging");
+    document.body.style.touchAction = "none";
     handle.setPointerCapture?.(e.pointerId);
     e.preventDefault();
   };
   const moveDrag = (e) => {
-    if (dragId === null || !dragCardEl) return;
+    if (dragId === null || !dragCardEl || !txIsDragging) return;
     // Temporarily hide the dragged card so elementFromPoint finds the card underneath
     dragCardEl.style.display = "none";
     const target = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-tx-card]");
@@ -3325,7 +3329,9 @@ function bindTxDrag() {
     else grid.insertBefore(dragged, target.nextSibling);
   };
   const endDrag = () => {
-    if (dragId === null) return;
+    if (!txIsDragging) return;
+    txIsDragging = false;
+    document.body.style.touchAction = "";
     document.querySelectorAll("[data-tx-card]").forEach((x) => x.classList.remove("dragging", "drop-target"));
     const grid = document.getElementById("txListContainer");
     if (grid) txManualOrder = [...grid.querySelectorAll("[data-tx-card]")].map((x) => Number(x.dataset.txCard));
@@ -4499,11 +4505,19 @@ function renderTransactions(container) {
         </div>
         <p class="card-desc">${tr("reset_desc", lang)}</p>
         <div style="display:flex;flex-direction:column;gap:8px;">
-          <label class="form-label">${tr("reset_week", lang)} / ${tr("reset_month", lang)} / ${tr("reset_year", lang)}</label>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn-secondary btn-compact" id="btnResetWeek" data-range="week">${tr("reset_week", lang)}</button>
-            <button type="button" class="btn-secondary btn-compact" id="btnResetMonth" data-range="month">${tr("reset_month", lang)}</button>
-            <button type="button" class="btn-secondary btn-compact" id="btnResetYear" data-range="year">${tr("reset_year", lang)}</button>
+          <label class="form-label">${tr("reset_pick_title", lang)}</label>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <label class="form-label">${tr("reset_pick_desc", lang)}</label>
+            <select class="ios-select" id="txResetRange">
+              <option value="week">${tr("reset_pick_week", lang)}</option>
+              <option value="month">${tr("reset_pick_month", lang)}</option>
+              <option value="year">${tr("reset_pick_year", lang)}</option>
+            </select>
+            <select class="ios-select" id="txResetPeriod"></select>
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+              <button type="button" class="btn-secondary btn-compact" id="txResetCancel">${tr("reset_pick_cancel", lang)}</button>
+              <button type="button" class="btn-danger-soft btn-compact" id="txResetConfirm">${tr("reset_pick_choose", lang)}</button>
+            </div>
           </div>
         </div>
       </div>`;
@@ -4609,21 +4623,42 @@ function renderTransactions(container) {
       });
     }
 
-    // Reset transactions by time frame (week / month / year)
-    const addResetListener = (id, range) => {
-      const btn = document.getElementById(id);
-      if (btn) {
-        btn.addEventListener("click", () => {
-          if (!window.confirm(tr("reset_confirm", lang))) return;
-          const deleted = Store.deleteTransactionsInRange(range);
-          showToast(tr("reset_toast", lang));
-          renderBackup(container);
-        });
-      }
+    // Reset transactions by selected time period
+    const resetRangeSelect = document.getElementById("txResetRange");
+    const resetPeriodSelect = document.getElementById("txResetPeriod");
+
+    // Populate period options based on available transaction dates
+    const populateResetPeriods = () => {
+      if (!resetRangeSelect || !resetPeriodSelect) return;
+      const range = resetRangeSelect.value;
+      const periods = Store.getAvailablePeriods(range);
+      resetPeriodSelect.innerHTML = periods.map((p) => `<option value="${p.value}">${p.label}</option>`).join("");
     };
-    addResetListener("btnResetWeek", "week");
-    addResetListener("btnResetMonth", "month");
-    addResetListener("btnResetYear", "year");
+
+    if (resetRangeSelect) {
+      resetRangeSelect.addEventListener("change", populateResetPeriods);
+    }
+    populateResetPeriods();
+
+    const txResetCancel = document.getElementById("txResetCancel");
+    if (txResetCancel) {
+      txResetCancel.addEventListener("click", () => {
+        resetPeriodSelect.selectedIndex = 0;
+      });
+    }
+
+    const txResetConfirm = document.getElementById("txResetConfirm");
+    if (txResetConfirm) {
+      txResetConfirm.addEventListener("click", () => {
+        const periodValue = resetPeriodSelect?.value;
+        if (!periodValue) return;
+        if (!window.confirm(tr("reset_confirm", lang))) return;
+        const range = resetRangeSelect.value;
+        const deleted = Store.deleteTransactionsInPeriod(range, periodValue);
+        showToast(deleted > 0 ? `${tr("reset_toast", lang)} (${deleted})` : tr("reset_toast", lang));
+        renderBackup(container);
+      });
+    }
   }
 
   function syncAppearanceControls(container) {
@@ -10455,6 +10490,19 @@ function renderTransactions(container) {
   }
 
   function boot() {
+    const btnTop = document.getElementById("btnGoToTop");
+    if (btnTop) {
+      const updateGoToTop = () => {
+        const y = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+        if (y > 100) btnTop.classList.add("visible");
+        else btnTop.classList.remove("visible");
+      };
+      btnTop.addEventListener("click", () => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+      window.addEventListener("scroll", updateGoToTop, { passive: true });
+      updateGoToTop();
+    }
     Store.ready.then(initApp).catch((error) => {
       const message = document.createElement("p");
       message.className = "app-error";

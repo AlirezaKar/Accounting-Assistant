@@ -1283,6 +1283,101 @@ window.AppStore = (() => {
     return before - state.transactions.length;
   }
 
+  // Get available time periods (weeks/months/years) that have transactions,
+  // so the user can choose which specific period to reset.
+  function getAvailablePeriods(type) {
+    const periods = new Map();
+    const now = new Date();
+    const lang = state.settings?.language || "fa";
+
+    for (const t of state.transactions) {
+      const d = t.transaction_date || t.iso_date || "";
+      if (!d) continue;
+      const date = new Date(d + "T00:00:00");
+      if (isNaN(date.getTime())) continue;
+
+      let key, label;
+      if (type === "week") {
+        const year = date.getFullYear();
+        const weekNum = Math.ceil((((date - new Date(year, 0, 1)) / 86400000) + new Date(year, 0, 1).getDay() + 1) / 7);
+        key = `w_${year}_${weekNum}`;
+        const faWeek = lang === "fa" ? `هفته ${weekNum} سال ${year}` : `Week ${weekNum}, ${year}`;
+        label = faWeek;
+      } else if (type === "month") {
+        const year = date.getFullYear();
+        const month = date.getMonth();
+        key = `m_${year}_${month}`;
+        const monthNames = lang === "fa"
+          ? ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"]
+          : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        label = lang === "fa" ? `${monthNames[month]} ${year}` : `${monthNames[month]} ${year}`;
+      } else if (type === "year") {
+        const year = date.getFullYear();
+        key = `y_${year}`;
+        label = lang === "fa" ? `سال ${year}` : `${year}`;
+      } else {
+        continue;
+      }
+
+      if (!periods.has(key)) {
+        periods.set(key, { value: key, label });
+      }
+    }
+
+    // Sort newest first
+    return [...periods.values()].sort((a, b) => b.label.localeCompare(a.label));
+  }
+
+  // Delete all transactions whose transaction_date falls within a specific
+  // period identified by the period key (e.g. "m_1403_5" for month, "w_1403_20" for week, "y_1403" for year).
+  function deleteTransactionsInPeriod(type, periodKey) {
+    const now = new Date();
+    let startISO, endISO;
+
+    if (type === "week") {
+      const parts = periodKey.split("_");
+      const year = parseInt(parts[1], 10);
+      const weekNum = parseInt(parts[2], 10);
+      const jan1 = new Date(year, 0, 1);
+      const dayOffset = (jan1.getDay() + 6) % 7; // days from Jan 1 to first Monday (ISO)
+      const weekStart = new Date(jan1);
+      weekStart.setDate(jan1.getDate() - dayOffset + (weekNum - 1) * 7);
+      weekStart.setHours(0, 0, 0, 0);
+      const weekEnd = new Date(weekStart);
+      weekEnd.setDate(weekStart.getDate() + 6);
+      startISO = weekStart.toISOString().split("T")[0];
+      endISO = weekEnd.toISOString().split("T")[0];
+    } else if (type === "month") {
+      const parts = periodKey.split("_");
+      const year = parseInt(parts[1], 10);
+      const month = parseInt(parts[2], 10);
+      const first = new Date(year, month, 1);
+      const last = new Date(year, month + 1, 0);
+      first.setHours(0, 0, 0, 0);
+      last.setHours(23, 59, 59, 999);
+      startISO = first.toISOString().split("T")[0];
+      endISO = last.toISOString().split("T")[0];
+    } else if (type === "year") {
+      const year = parseInt(periodKey.split("_")[1], 10);
+      const first = new Date(year, 0, 1);
+      const last = new Date(year, 11, 31);
+      first.setHours(0, 0, 0, 0);
+      last.setHours(23, 59, 59, 999);
+      startISO = first.toISOString().split("T")[0];
+      endISO = last.toISOString().split("T")[0];
+    } else {
+      return 0;
+    }
+
+    const before = state.transactions.length;
+    state.transactions = state.transactions.filter((t) => {
+      const d = t.transaction_date || t.iso_date || "";
+      return !(d >= startISO && d <= endISO);
+    });
+    if (state.transactions.length !== before) saveState();
+    return before - state.transactions.length;
+  }
+
   // Last-resort wipe: deletes the encrypted vault from this device. Used from
   // the lock screen when both the passcode and the recovery code are lost.
   function eraseEverything() {
@@ -1545,6 +1640,8 @@ window.AppStore = (() => {
     resetDemoData: loadSampleData,
     clearAllData,
     deleteTransactionsInRange,
+    getAvailablePeriods,
+    deleteTransactionsInPeriod,
     eraseEverything,
     getSummary,
     exportJsonBackup,
