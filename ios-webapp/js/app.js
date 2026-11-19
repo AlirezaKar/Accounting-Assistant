@@ -3272,11 +3272,13 @@ function renderTxCalendar() {
 }
 
 // Pointer drag reorder for the transaction grid (manual sort mode only).
+// Only the 6-dot drag handle (⠿) initiates a drag; touching the card body scrolls normally.
 let txDragBound = false;
 function bindTxDrag() {
   if (txDragBound) return;
   txDragBound = true;
   let dragId = null;
+  let dragCardEl = null;
   const startDrag = (e) => {
     if (document.getElementById("txSortSelect")?.value !== "manual") return;
     const handle = e.target.closest(".tx-drag-handle");
@@ -3284,13 +3286,17 @@ function bindTxDrag() {
     const card = handle.closest("[data-tx-card]");
     if (!card) return;
     dragId = Number(card.dataset.txCard);
+    dragCardEl = card;
     card.classList.add("dragging");
     handle.setPointerCapture?.(e.pointerId);
     e.preventDefault();
   };
   const moveDrag = (e) => {
-    if (dragId === null) return;
+    if (dragId === null || !dragCardEl) return;
+    // Temporarily hide the dragged card so elementFromPoint finds the card underneath
+    dragCardEl.style.display = "none";
     const target = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-tx-card]");
+    dragCardEl.style.display = "";
     document.querySelectorAll(".drop-target").forEach((x) => x.classList.remove("drop-target"));
     if (!target || Number(target.dataset.txCard) === dragId) return;
     target.classList.add("drop-target");
@@ -3307,6 +3313,7 @@ function bindTxDrag() {
     const grid = document.getElementById("txListContainer");
     if (grid) txManualOrder = [...grid.querySelectorAll("[data-tx-card]")].map((x) => Number(x.dataset.txCard));
     dragId = null;
+    dragCardEl = null;
     renderCurrentTab();
   };
   document.addEventListener("pointerdown", startDrag, { passive: false });
@@ -3414,7 +3421,7 @@ function renderTransactions(container) {
             <select class="ios-select" id="txSortSelect">${sortOptions}</select>
           </div>
           <span class="tx-view-note" id="txSortHint">${sortHint}</span>
-          <button type="button" class="icon-btn" id="txResetOrder">${lang === "fa" ? "بازنشانی ترتیب" : "Reset order"}</button>
+          <button type="button" class="btn-ghost" id="txResetOrder">${lang === "fa" ? "بازنشانی ترتیب" : "Reset order"}</button>
         </div>
 
         <div class="tx-grid" id="txListContainer">
@@ -3453,7 +3460,7 @@ function renderTransactions(container) {
             <div class="tx-cal-controls">
               <button type="button" class="tx-nav-btn" id="txCalPrev" aria-label="${lang === "fa" ? "قبلی" : "Previous"}">‹</button>
               <button type="button" class="tx-nav-btn" id="txCalNext" aria-label="${lang === "fa" ? "بعدی" : "Next"}">›</button>
-              <button type="button" class="icon-btn" id="txCalToday">${lang === "fa" ? "امروز" : "Today"}</button>
+              <button type="button" class="btn-ghost" id="txCalToday">${lang === "fa" ? "امروز" : "Today"}</button>
             </div>
             <div class="tx-cal-label" id="txCalLabel">${JALALI_MONTHS_FA[jm]}${toPersianDigits(String(jy))}</div>
           </div>

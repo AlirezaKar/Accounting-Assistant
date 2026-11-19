@@ -33,138 +33,71 @@ window.AppStore = (() => {
   // Sample transactions: only used by the opt-in "load sample data" action.
   function getDemoTransactions() {
     const samples = [
-      {
-        tx_type: "income",
-        title: "حقوق و دستمزد ماهانه",
-        amount_toman: 38000000,
-        category: "salary",
-        account: "main_card",
-        merchant: "شرکت فناوری پارس",
-        days_ago: 12,
-        necessity: "essential",
-        tags: "حقوق, ماهانه",
-        notes: "واریز حقوق پایه و مزایای ماه جاری"
-      },
-      {
-        tx_type: "income",
-        title: "پروژه طراحی رابط کاربری و توسعه وب",
-        amount_toman: 14500000,
-        category: "freelance",
-        account: "savings_card",
-        merchant: "کارفرمای خصوصی",
-        days_ago: 7,
-        necessity: "savings",
-        tags: "فریلنسری, پروژه",
-        notes: "تسویه مرحله دوم پروژه نرم‌افزاری"
-      },
-      {
-        tx_type: "expense",
-        title: "خرید هفتگی سوپرمارکت و پروتئین",
-        amount_toman: 2850000,
-        category: "groceries",
-        account: "main_card",
-        merchant: "هایپراستار / کوروش",
-        days_ago: 6,
-        necessity: "essential",
-        tags: "خوراک, خانه",
-        notes: "لبنیات، مرغ، میوه، برنج و اقلام مصرفی منزل"
-      },
-      {
-        tx_type: "expense",
-        title: "اجاره خانه و شارژ ساختمان",
-        amount_toman: 9500000,
-        category: "housing_bills",
-        account: "main_card",
-        merchant: "صاحب‌خانه و مدیریت ساختمان",
-        days_ago: 10,
-        necessity: "essential",
-        tags: "اجاره, قبوض",
-        notes: "پرداخت اجاره ماهانه + شارژ و قبض برق و گاز"
-      },
-      {
-        tx_type: "expense",
-        title: "کافه و شام با دوستان",
-        amount_toman: 980000,
-        category: "restaurant",
-        account: "main_card",
-        merchant: "کافه رستوران لمیز",
-        days_ago: 4,
-        necessity: "optional",
-        tags: "کافه, دورهمی",
-        notes: "پیتزا، قهوه و دسر"
-      },
-      {
-        tx_type: "expense",
-        title: "خرید هدفون بی‌سیم و جانبی موبایل",
-        amount_toman: 3400000,
-        category: "shopping",
-        account: "main_card",
-        merchant: "دیجی‌کالا",
-        days_ago: 3,
-        necessity: "optional",
-        tags: "گجت, دیجیتال",
-        notes: "همراه با گارانتی ۱۸ ماهه شرکتی"
-      },
-      {
-        tx_type: "expense",
-        title: "سفرهای درون‌شهری اسنپ و بنزین",
-        amount_toman: 720000,
-        category: "transport",
-        account: "cash_wallet",
-        merchant: "اسنپ / پمپ بنزین",
-        days_ago: 2,
-        necessity: "essential",
-        tags: "رفت‌وآمد, خودرو",
-        notes: "هزینه تردد هفتگی و سوخت"
-      },
-      {
-        tx_type: "micro",
-        title: "رفت‌وآمد روزانه (مترو و اتوبوس)",
-        amount_toman: 18000,
-        category: "micro_commute",
-        account: "cash_wallet",
-        merchant: "مترو و اتوبوسرانی",
-        days_ago: 1,
-        necessity: "essential",
-        tags: "رفت‌وآمد, روزانه",
-        notes: "کرایه رفت و برگشت محل کار"
-      },
-      {
-        tx_type: "micro",
-        title: "قهوه و میان‌وعده روزانه",
-        amount_toman: 45000,
-        category: "micro_coffee",
-        account: "cash_wallet",
-        merchant: "کافه محل",
-        days_ago: 0,
-        necessity: "optional",
-        tags: "قهوه, روزانه",
-        notes: "قهوه صبحگاهی و میان‌وعده"
-      },
-      {
-        tx_type: "expense",
-        title: "تمدید اینترنت فیبر نوری و اشتراک‌ها",
-        amount_toman: 640000,
-        category: "entertainment",
-        account: "main_card",
-        merchant: "مخابرات / فیلیمو",
-        days_ago: 1,
-        necessity: "essential",
-        tags: "اینترنت, اشتراک",
-        notes: "بسته سه ماهه اینترنت پرسرعت"
-      },
-      {
-        tx_type: "income",
-        title: "سود ماهانه صندوق درآمد ثابت",
-        amount_toman: 2150000,
-        category: "investment",
-        account: "savings_card",
-        merchant: "کارگزاری مفید",
-        days_ago: 0,
-        necessity: "savings",
-        tags: "سود, بورس",
-        notes: "واریز سود ماهانه صندوق سرمایه‌گذاری"
-      }
+      // --- Income ---
+      { tx_type: "income", title: "حقوق و دستمزد ماهانه", amount_toman: 38000000, category: "salary", account: "main_card", merchant: "شرکت فناوری پارس", days_ago: 15, necessity: "essential", tags: "حقوق, ماهانه", notes: "واریز حقوق پایه و مزایای ماه جاری" },
+      { tx_type: "income", title: "پروژه طراحی رابط کاربری و توسعه وب", amount_toman: 14500000, category: "freelance", account: "savings_card", merchant: "کارفرمای خصوصی", days_ago: 10, necessity: "savings", tags: "فریلنسری, پروژه", notes: "تسویه مرحله دوم پروژه نرم‌افزاری" },
+      { tx_type: "income", title: "سود ماهانه صندوق درآمد ثابت", amount_toman: 2150000, category: "investment", account: "savings_card", merchant: "کارگزاری مفید", days_ago: 5, necessity: "savings", tags: "سود, بورس", notes: "واریز سود ماهانه صندوق سرمایه‌گذاری" },
+      { tx_type: "income", title: "فروش산Pour لپ‌تاپ قدیمی", amount_toman: 12000000, category: "sales", account: "secondary_card", merchant: "خریدار شخصی", days_ago: 20, necessity: "optional", tags: "فروش, دوم‌دست", notes: "فروش لپ‌تاپ قبلی برای ارتقای سیستم" },
+      { tx_type: "income", title: "هدیه عید семейانه", amount_toman: 5000000, category: "gift", account: "cash_wallet", merchant: "خانواده", days_ago: 18, necessity: "optional", tags: "هدیه, عید", notes: "پداش عید فطر از والدین" },
+      { tx_type: "income", title: "دریافت وجه از一来ی مشتری", amount_toman: 8750000, category: "other_income", account: "main_card", merchant: "مشتری dauer", days_ago: 14, necessity: "essential", tags: "دیگذار, مشتری", notes: "تسویه فاکتور 프로젝ت قبلی" },
+
+      // --- Expense: groceries ---
+      { tx_type: "expense", title: "خرید هفتگی سوپرمارکت و پروتئین", amount_toman: 2850000, category: "groceries", account: "main_card", merchant: "هایپراستار / کوروش", days_ago: 6, necessity: "essential", tags: "خوراک, خانه", notes: "لبنیات، مرغ، میوه، برنج و اقلام مصرفی منزل" },
+      { tx_type: "expense", title: "خرید میوه و سبزیجات تازه", amount_toman: 680000, category: "groceries", account: "cash_wallet", merchant: "بازار منطقه‌ای", days_ago: 2, necessity: "essential", tags: "میوه, سبزی", notes: "میوه‌های فصلی و سبزیجات تازه" },
+
+      // --- Expense: restaurant ---
+      { tx_type: "expense", title: "کافه و شام با دوستان", amount_toman: 980000, category: "restaurant", account: "main_card", merchant: "کافه رستوران لمیز", days_ago: 4, necessity: "optional", tags: "کافه, دورهمی", notes: "پیتزا، قهوه و دسر" },
+      { tx_type: "expense", title: "نهار کار با همکاران", amount_toman: 420000, category: "restaurant", account: "cash_wallet", merchant: "رستورانFast Food", days_ago: 1, necessity: "optional", tags: "نهار, کار", notes: "نهار گروهی در روز کار" },
+
+      // --- Expense: transport ---
+      { tx_type: "expense", title: "سفرهای درون‌شهری اسنپ و بنزین", amount_toman: 720000, category: "transport", account: "cash_wallet", merchant: "اسنپ / پمپ بنزین", days_ago: 2, necessity: "essential", tags: "رفت‌وآمد, خودرو", notes: "هزینه تردد هفتگی و سوخت" },
+      { tx_type: "expense", title: "بلیت}carter قطار به شمال", amount_toman: 1550000, category: "transport", account: "secondary_card", merchant: "رجایی راه آهن", days_ago: 11, necessity: "optional", tags: "سفر, قطار", notes: "بلیت RowTrip برای تعطیلات" },
+
+      // --- Expense: housing_bills ---
+      { tx_type: "expense", title: "اجاره خانه و شارژ ساختمان", amount_toman: 9500000, category: "housing_bills", account: "main_card", merchant: "صاحب‌خانه و مدیریت ساختمان", days_ago: 10, necessity: "essential", tags: "اجاره, قبوض", notes: "پرداخت اجاره ماهانه + شارژ و قبض برق و گاز" },
+      { tx_type: "expense", title: " Шарژ و invoice تلفن همراه", amount_toman: 350000, category: "housing_bills", account: "main_card", merchant: "همراه‌اول / ایرانسل", days_ago: 3, necessity: "essential", tags: "تلفن, شارژ", notes: "شарژ ماهانه خط همراه" },
+
+      // --- Expense: shopping ---
+      { tx_type: "expense", title: "خرید هدفون بی‌سیم و جانبی موبایل", amount_toman: 3400000, category: "shopping", account: "main_card", merchant: "دیجی‌کالا", days_ago: 3, necessity: "optional", tags: "گجت, دیجیتال", notes: "همراه با گارانتی ۱۸ ماهه شرکتی" },
+      { tx_type: "expense", title: "پوشاک فصل بهار", amount_toman: 2200000, category: "shopping", account: "savings_card", merchant: "فروشگاه پوشاک", days_ago: 9, necessity: "optional", tags: "پوشاک, فصل", notes: "بدن‌ 충분 و جین pant" },
+
+      // --- Expense: health ---
+      { tx_type: "expense", title: "ب visite دکتر و داروها", amount_toman: 850000, category: "health", account: "cash_wallet", merchant: "defense کلینیک", days_ago: 8, necessity: "essential", tags: "پزشک, دارو", notes: "معاینه تخصصی و نسخه دارویی" },
+      { tx_type: "expense", title: "آرایشگاه و مراقبت پوست", amount_toman: 600000, category: "health", account: "main_card", merchant: "آرایشگاه زیبا", days_ago: 13, necessity: "optional", tags: "آرایش, زیبایی", notes: "مراقبت從ی پوست و مو" },
+
+      // --- Expense: entertainment ---
+      { tx_type: "expense", title: "تمدید اینترنت فیبر نوری و اشتراک‌ها", amount_toman: 640000, category: "entertainment", account: "main_card", merchant: "مخابرات / فیلیمو", days_ago: 1, necessity: "essential", tags: "اینترنت, اشتراک", notes: "بسته سه ماهه اینترنت پرسرعت" },
+      { tx_type: "expense", title: "بلیت سینما و تفریحات", amount_toman: 450000, category: "entertainment", account: "cash_wallet", merchant: "سینمات city", days_ago: 7, necessity: "optional", tags: "سینما, تفریح", notes: "بلیت دو نفره برای فیلم جدید" },
+
+      // --- Expense: installments ---
+      { tx_type: "expense", title: "قسط ماشین و اموال", amount_toman: 4500000, category: "installments", account: "main_card", merchant: "بانک و엑주차", days_ago: 5, necessity: "essential", tags: "قسط, اموال", notes: "قسط ماهانه خودرو و املاك" },
+      { tx_type: "expense", title: "بدهی کارت اعتباری", amount_toman: 3200000, category: "installments", account: "secondary_card", merchant: "بانک قرضالحسنه", days_ago: 16, necessity: "essential", tags: "بدهی, کارت", notes: "پرداخت缺西亚 فatur krt ehtebar" },
+
+      // --- Expense: education ---
+      { tx_type: "expense", title: "دوره آموزش برنامه‌نویسی", amount_toman: 5500000, category: "education", account: "savings_card", merchant: "آموزشگاه کوشیار", days_ago: 14, necessity: "optional", tags: "آموزش, کدنویسی", notes: "دوره پیشرفته React و جاوااسکریپت" },
+      { tx_type: "expense", title: "خرید کتاب و کتابچه", amount_toman: 320000, category: "education", account: "cash_wallet", merchant: "فروشگاه کتاب", days_ago: 11, necessity: "optional", tags: "کتاب, مطالع", notes: "کتاب‌های تخصصی کاربری" },
+
+      // --- Expense: other_expense ---
+      { tx_type: "expense", title: "سایر هزینه‌های المنزل", amount_toman: 950000, category: "other_expense", account: "main_card", merchant: "فروشگاه لوازم خانگی", days_ago: 4, necessity: "optional", tags: "منزل, گونها", notes: "خرید لوازم nieu 가정" },
+
+      // --- Micro: micro_commute ---
+      { tx_type: "micro", title: "رفت‌وآمد روزانه (مترو و اتوبوس)", amount_toman: 18000, category: "micro_commute", account: "cash_wallet", merchant: "مترو و اتوبوسرانی", days_ago: 1, necessity: "essential", tags: "رفت‌وآمد, روزانه", notes: "کرایه رفت و برگشت محل کار" },
+      { tx_type: "micro", title: "آژانس Snapp دو طرفه", amount_toman: 85000, category: "micro_commute", account: "cash_wallet", merchant: "اسنپ", days_ago: 0, necessity: "essential", tags: "آژانس, تردد", notes: "روانلی Snapp به محل کار و بازگشت" },
+
+      // --- Micro: micro_coffee ---
+      { tx_type: "micro", title: "قهوه و میان‌وعده روزانه", amount_toman: 45000, category: "micro_coffee", account: "cash_wallet", merchant: "کافه محل", days_ago: 0, necessity: "optional", tags: "قهوه, روزانه", notes: "قهوه صبحگاهی و میان‌وعده" },
+      { tx_type: "micro", title: "چای و Ngô 바질 در کافه", amount_toman: 35000, category: "micro_coffee", account: "cash_wallet", merchant: "کافه tradicional", days_ago: 2, necessity: "optional", tags: "چای, منتصف", notes: "چای Послеобеден در کافه محل" },
+
+      // --- Micro: micro_transit ---
+      { tx_type: "micro", title: "بلیت مترو و اتوبوس", amount_toman: 12000, category: "micro_transit", account: "cash_wallet", merchant: "تمپلیس حمل‌ونقل", days_ago: 1, necessity: "essential", tags: "بلیت, کرایه", notes: "کارت بلیت شهر" },
+      { tx_type: "micro", title: "پارکینگ مرکز تجاری", amount_toman: 25000, category: "micro_parking", account: "cash_wallet", merchant: "پارکینگ음악", days_ago: 3, necessity: "optional", tags: "پارکینگ, عوارض", notes: "پار克留 ۲ ساعته در مرکز" },
+
+      // --- Micro: micro_daily ---
+      { tx_type: "micro", title: "خریدهای خرد روزانه", amount_toman: 65000, category: "micro_daily", account: "cash_wallet", merchant: "مغازه محل", days_ago: 0, necessity: "optional", tags: "خرید, خرد", notes: "نöse و اقتام مصرفی روزانه" },
+      { tx_type: "micro", title: "ناشتہ و snacks صبح", amount_toman: 28000, category: "micro_daily", account: "cash_wallet", merchant: "بف.scroll", days_ago: 1, necessity: "optional", tags: "ناشتہ, سنک", notes: "غذای صبحگاهی سریع" },
+
+      // --- Micro: other_micro ---
+      { tx_type: "micro", title: "سایر هزینه‌های خرد", amount_toman: 42000, category: "other_micro", account: "cash_wallet", merchant: "فروشگاه راحت", days_ago: 2, necessity: "optional", tags: "خرد, sundry", notes: "هزینه‌های经济 sundry" }
     ];
 
     return samples.map((s) => {

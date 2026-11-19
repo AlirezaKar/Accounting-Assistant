@@ -7354,13 +7354,13 @@ html[dir="rtl"] .conv-swap-btn svg {
   opacity: 0.9;
 }
 .tx-item {
-  touch-action: none;
+  touch-action: auto;
 }
 .tx-item.dragging {
-  opacity: 0.35;
+  opacity: 0.4;
   border: 1px dashed var(--accent);
-  transform: scale(0.95) rotate(2deg);
-  box-shadow: 0 12px 24px rgba(0,0,0,0.25);
+  transform: scale(0.95) rotate(3deg);
+  box-shadow: 0 16px 32px rgba(0,0,0,0.3);
   z-index: 50;
 }
 .tx-item.dragging::after {
@@ -7368,9 +7368,12 @@ html[dir="rtl"] .conv-swap-btn svg {
   position: absolute;
   inset: 0;
   border-radius: var(--radius-md);
-  box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+  box-shadow: 0 12px 24px rgba(0,0,0,0.25);
   pointer-events: none;
-  opacity: 0.6;
+  opacity: 0.7;
+}
+.tx-drag-handle {
+  touch-action: none;
 }
 .tx-item.drop-target {
   border-color: var(--accent);
