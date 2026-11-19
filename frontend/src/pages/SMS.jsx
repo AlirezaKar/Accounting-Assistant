@@ -46,6 +46,8 @@ export default function SMS() {
     transactions,
     setTransactions,
     addTransaction,
+    updateTransaction,
+    removeTransaction,
     activeProfileId,
     setLoading,
     smsFormats,

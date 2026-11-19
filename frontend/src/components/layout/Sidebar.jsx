@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useAppStore } from "../../store/useAppStore";
 import {
   LayoutDashboard,
+  FileText,
   List,
   Calendar,
   Target,
