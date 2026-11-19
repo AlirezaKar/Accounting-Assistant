@@ -1,0 +1,118 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-bg-app text-text-primary;
+    font-family: "Vazirmatn", sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply px-4 py-2 rounded-lg font-medium transition-colors flex items-center gap-2;
+  }
+
+  .btn-primary {
+    @apply btn bg-accent text-white hover:bg-blue-600 disabled:opacity-50;
+  }
+
+  .btn-ghost {
+    @apply btn bg-transparent border border-border-color hover:bg-white/5;
+  }
+
+  .btn-danger {
+    @apply btn bg-red-600 text-white hover:bg-red-700;
+  }
+
+  .input {
+    @apply w-full px-3 py-2 bg-bg-card border border-border-color rounded-lg text-text-primary focus:outline-none focus:border-accent transition-colors;
+  }
+
+  .label {
+    @apply block text-sm font-medium text-text-secondary mb-1;
+  }
+
+  .card {
+    @apply bg-bg-card border border-border-color rounded-xl p-4;
+  }
+
+  .table-container {
+    @apply overflow-x-auto;
+  }
+
+  .table {
+    @apply w-full text-left border-collapse;
+  }
+
+  .table th {
+    @apply px-4 py-3 text-xs font-medium text-text-muted border-b border-border-color uppercase tracking-wider;
+  }
+
+  .table td {
+    @apply px-4 py-3 border-b border-border-color text-sm;
+  }
+
+  .segment-control {
+    @apply flex items-center gap-1 bg-bg-card border border-border-color rounded-lg p-1;
+  }
+
+  .segment-btn {
+    @apply px-4 py-1.5 rounded-md text-sm font-medium transition-colors;
+  }
+
+  .segment-btn-active {
+    @apply bg-accent text-white;
+  }
+
+  .tx-day {
+    @apply min-h-[96px] border border-border-color rounded-lg p-3 relative flex flex-col gap-1;
+  }
+
+  .tx-day-today {
+    @apply border-accent bg-accent/10;
+  }
+
+  .tx-day-num {
+    @apply text-text-muted text-xs font-nazanin mb-1;
+  }
+
+  .tx-day-event {
+    @apply flex items-center gap-2 text-[10px] text-text-secondary truncate;
+  }
+
+  .tx-day-mark {
+    @apply w-2 h-2 rounded-full;
+  }
+
+  .go-to-top {
+    @apply fixed bottom-24 right-4 w-10 h-10 rounded-full bg-accent text-white flex items-center justify-center shadow-lg z-50 opacity-0 translate-y-4 transition-all duration-300 pointer-events-none;
+  }
+
+  .go-to-top.visible {
+    @apply opacity-100 translate-y-0 pointer-events-auto;
+  }
+}
+
+@layer utilities {
+  .rtl {
+    direction: rtl;
+  }
+
+  .ltr {
+    direction: ltr;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+}
