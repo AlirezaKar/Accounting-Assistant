@@ -12,6 +12,7 @@ import Calendar from "./pages/Calendar";
 import Goals from "./pages/Goals";
 import Settings from "./pages/Settings";
 import Backup from "./pages/Backup";
+import SMS from "./pages/SMS";
 
 function App() {
   const { t } = useTranslation();
@@ -50,6 +51,7 @@ function App() {
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/transactions" element={<Transactions />} />
             <Route path="/calendar" element={<Calendar />} />
+            <Route path="/sms" element={<SMS />} />
             <Route path="/goals" element={<Goals />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/backup" element={<Backup />} />

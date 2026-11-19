@@ -20,6 +20,7 @@ const navItems = [
   { path: "/dashboard", icon: LayoutDashboard, label: "nav_dashboard" },
   { path: "/transactions", icon: List, label: "nav_transactions" },
   { path: "/calendar", icon: Calendar, label: "nav_calendar" },
+  { path: "/sms", icon: FileText, label: "nav_sms" },
   { path: "/goals", icon: Target, label: "nav_goals" },
   { path: "/settings", icon: Settings, label: "nav_settings" },
   { path: "/backup", icon: Save, label: "nav_backup" },

@@ -19,6 +19,15 @@ export const useAppStore = create(
       settings: {},
       profiles: [],
       activeProfileId: "",
+      smsFormats: [
+        {
+          id: "default-1",
+          name: "Default Format",
+          pattern: "{amount} {currency} {date}",
+          description: "Parses amount, currency and date from SMS",
+          isCustom: false,
+        },
+      ],
 
       // Loading states
       loading: false,
@@ -57,6 +66,21 @@ export const useAppStore = create(
       setCmsItems: (items) => set({ cmsItems: items }),
       setCurrencies: (currencies) => set({ currencies }),
       setSettings: (settings) => set({ settings }),
+
+      // SMS Formats (client-side database)
+      setSmsFormats: (formats) => set({ smsFormats: formats }),
+      addSmsFormat: (format) =>
+        set((state) => ({ smsFormats: [...state.smsFormats, format] })),
+      updateSmsFormat: (id, updated) =>
+        set((state) => ({
+          smsFormats: state.smsFormats.map((f) =>
+            f.id === id ? { ...f, ...updated } : f
+          ),
+        })),
+      deleteSmsFormat: (id) =>
+        set((state) => ({
+          smsFormats: state.smsFormats.filter((f) => f.id !== id),
+        })),
       setProfiles: (profiles) => set({ profiles }),
       setActiveProfileId: (id) => set({ activeProfileId: id }),
 
@@ -98,6 +122,7 @@ export const useAppStore = create(
         language: state.language,
         theme: state.theme,
         currentView: state.currentView,
+        smsFormats: state.smsFormats,
       }),
     }
   )
