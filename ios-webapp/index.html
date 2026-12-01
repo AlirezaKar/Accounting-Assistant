@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./assets/icon.svg" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=6.3" />
+  <link rel="stylesheet" href="./css/styles.css?v=6.4" />
 </head>
 <body class="iphone-frame-mode">
   <!-- Desktop Preview Toolbar (automatically hidden on iPhone screens) -->
@@ -37,8 +37,8 @@
       </div>
       <div class="header-actions">
         <button class="icon-btn" id="btnMaskToggle" title="Hide amounts" aria-pressed="false">◉</button>
-        <button class="icon-btn" id="btnLockNow" title="Lock App" style="display:none;" aria-label="Lock App"><svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3H9zm3 3a1.8 1.8 0 0 1 1 3.3V19h-2v-2.7A1.8 1.8 0 0 1 12 13z"/></svg></button>
-        <button class="icon-btn" id="btnThemeToggle" title="Dark / Light Mode">☾</button>
+        <button class="icon-btn" id="btnLockNow" title="Lock App" style="display:none;" aria-label="Lock App">🔒</button>
+        <button class="icon-btn" id="btnThemeToggle" title="Dark / Light Mode">🌙</button>
         <button class="icon-btn lang-btn" id="btnLangToggle" title="Language">EN</button>
       </div>
     </header>
@@ -49,23 +49,23 @@
     <!-- Bottom Dock: Home | Transactions | + Add | Goals | More -->
     <nav class="ios-tabbar" aria-label="Main navigation">
       <button class="tab-item active" data-tab="dashboard">
-        <span class="tab-icon">⌂</span>
+        <span class="tab-icon">🏠</span>
         <span id="lblTabDashboard">خانه</span>
       </button>
       <button class="tab-item" data-tab="transactions">
-        <span class="tab-icon">▤</span>
+        <span class="tab-icon">🧾</span>
         <span id="lblTabTransactions">تراکنش‌ها</span>
       </button>
       <button class="tab-fab" id="btnFabAdd" aria-label="Add Transaction">
-        <span class="fab-icon">＋</span>
+        <span class="fab-icon">➕</span>
         <span id="lblTabAdd">ثبت جدید</span>
       </button>
       <button class="tab-item" data-tab="goals">
-        <span class="tab-icon">◎</span>
+        <span class="tab-icon">🎯</span>
         <span id="lblTabGoals">اهداف</span>
       </button>
       <button class="tab-item" data-tab="more">
-        <span class="tab-icon">☰</span>
+        <span class="tab-icon">🧭</span>
         <span id="lblTabMore">بیشتر</span>
       </button>
     </nav>
@@ -219,7 +219,7 @@
     </div>
   </div>
 
-  <!-- New profile: a name and a colour. No picture, by request. -->
+  <!-- New profile: name, emoji and colour. -->
   <div class="recovery-backdrop" id="profileSheet" hidden>
     <div class="recovery-card" role="dialog" aria-modal="true" aria-labelledby="profileSheetTitle">
       <h2 id="profileSheetTitle">پروفایل تازه</h2>
@@ -227,6 +227,11 @@
       <div class="form-group">
         <label class="form-label" for="profileSheetName">نام پروفایل</label>
         <input type="text" class="ios-input" id="profileSheetName" maxlength="40" placeholder="مثلاً کار، دانشگاه، شخصی" autocomplete="off" />
+      </div>
+      <div class="form-group">
+        <span class="form-label" id="profileSheetIconLabel">نماد پروفایل</span>
+        <div class="profile-icon-row" id="profileSheetIcons" role="group" aria-labelledby="profileSheetIconLabel"></div>
+        <input type="text" class="ios-input profile-icon-input" id="profileSheetIcon" maxlength="16" aria-label="نماد پروفایل" value="👤" />
       </div>
       <div class="form-group">
         <span class="form-label">رنگ پروفایل</span>
@@ -367,6 +372,6 @@
   <script src="./js/biometric.js?v=1.0"></script>
   <script src="./js/motivation.js?v=1.1"></script>
   <script src="./js/bank-cards.js?v=1.0"></script>
-  <script src="./js/app.js?v=6.3"></script>
+  <script src="./js/app.js?v=6.4"></script>
 </body>
 </html>

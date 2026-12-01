@@ -36,7 +36,9 @@ test('profiles: separate books, shared install settings, and a safe migration', 
   assert.equal(store.getActiveProfile().name, '');
 
   // --- Each profile keeps its own ledger -------------------------------------
-  const work = store.createProfile('Work', { color: 'ocean' });
+  const work = store.createProfile('Work', { color: 'ocean', icon: '💻' });
+  assert.equal(store.getActiveProfile().icon, '💻', 'profile emoji is stored and returned');
+  assert.equal(store.listProfiles().find((profile) => profile.id === work.id).icon, '💻');
   store.saveTransaction({ title: 'Work salary', amount_toman: 5000, account: 'main_card', tx_type: 'income' });
   assert.equal(store.listTransactions().length, 1);
 
@@ -83,14 +85,16 @@ test('profiles: separate books, shared install settings, and a safe migration', 
 
   // --- A profile can be renamed, recoloured, copied and deleted --------------
   store.renameProfile(work.id, 'Day job');
-  store.updateProfileAppearance(work.id, { color: 'amber' });
+  store.updateProfileAppearance(work.id, { color: 'amber', icon: '👩🏽‍💻' });
   const named = store.listProfiles().find((profile) => profile.id === work.id);
   assert.equal(named.name, 'Day job');
   assert.equal(named.color, 'amber');
+  assert.equal(named.icon, '👩🏽‍💻', 'emoji sequences with skin tones stay intact');
 
   const copy = store.duplicateProfile(work.id, 'Day job copy');
   const copied = store.listProfiles().find((profile) => profile.id === copy.id);
   assert.equal(copied.transactions, 1, 'a copy carries the books');
+  assert.equal(copied.icon, '👩🏽‍💻', 'a copy carries the profile emoji');
 
   // Deleting the open profile moves to a surviving one rather than to nothing.
   store.setActiveProfile(copy.id);
@@ -137,7 +141,10 @@ test('profiles: a pre-profile document becomes profile one, unchanged', async ()
       device_identity: { id: 'DV-LEGACY', secret: 'z'.repeat(30) },
       onboarding_done: true
     },
-    cms_items: [{ id: 'account:legacy', code: 'legacy', group_type: 'account', name_fa: 'کارت قدیمی', name_en: 'Old Card' }],
+    cms_items: [
+      { id: 'account:legacy', code: 'legacy', group_type: 'account', name_fa: 'کارت قدیمی', name_en: 'Old Card' },
+      { id: 'expense_category:groceries', code: 'groceries', group_type: 'expense_category', name_fa: 'خوراک', name_en: 'Groceries', icon: '▤' }
+    ],
     currencies: [{ code: 'USD', rate_toman: 90000 }],
     transactions: [{ id: 't1', title: 'تراکنش قدیمی', amount_toman: 12345, tx_type: 'expense', date: '1403/01/01' }],
     goals: [{ id: 'g1', title: 'هدف قدیمی', target_toman: 500, saved_toman: 100 }]
@@ -153,6 +160,7 @@ test('profiles: a pre-profile document becomes profile one, unchanged', async ()
   assert.equal(store.listTransactions()[0].title, 'تراکنش قدیمی');
   assert.equal(store.listGoals().length, 1);
   assert.ok(store.listCmsItems('account').some((item) => item.id === 'account:legacy'));
+  assert.equal(store.listCmsItems('expense_category').find((item) => item.id === 'expense_category:groceries').icon, '🛒', 'legacy default glyphs upgrade to emoji');
   assert.equal(store.getSettings().theme, 'dark');
   assert.equal(store.getSettings().ui_palette, 'violet');
   assert.equal(store.getSettings().monthly_budget_toman, 42000000);
