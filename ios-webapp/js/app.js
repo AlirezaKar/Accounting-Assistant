@@ -41,7 +41,7 @@
   // Build identity of this bundle: bump the version with every shipped change.
   // Settings → About shows it, so "am I running the new version?" is one glance,
   // and the updater compares what is running with what the server now serves.
-  const APP_BUILD = Object.freeze({ version: "1.38", label: "v1.38", date: "2026-11-01" });
+  const APP_BUILD = Object.freeze({ version: "1.39", label: "v1.39", date: "2026-12-01" });
 
   // The document title the shell ships with. A page that names itself in the
   // heading (the converter names its pair) also retitles the browser tab, so
@@ -449,7 +449,7 @@
   };
 
   function lockIconSvg() {
-    return '<svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3H9zm3 3a1.8 1.8 0 0 1 1 3.3V19h-2v-2.7A1.8 1.8 0 0 1 12 13z"/></svg>';
+    return "🔒";
   }
 
   function pageHeadHtml({ title, sub = "", backTo = null, actionHtml = "", lang, titleId = "" }) {
@@ -459,7 +459,7 @@
           <h2 class="page-title"${titleId ? ` id="${titleId}"` : ""}>${title}</h2>
           ${sub ? `<div class="page-sub">${sub}</div>` : ""}
         </div>
-        ${backTo ? `<button type="button" class="icon-btn" data-go-tab="${backTo}" aria-label="${tr("btn_back", lang)}">${lang === "fa" ? "›" : "‹"}</button>` : ""}
+        ${backTo ? `<button type="button" class="icon-btn" data-go-tab="${backTo}" aria-label="${tr("btn_back", lang)}">${lang === "fa" ? "↩️" : "↩️"}</button>` : ""}
         ${actionHtml}
       </div>`;
   }
@@ -617,11 +617,11 @@
   }
 
   function editIconSvg() {
-    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.5V20h3.5L19.8 7.7l-3.5-3.5L4 16.5zM21 6.5a1 1 0 0 0 0-1.4l-2.1-2.1a1 1 0 0 0-1.4 0l-1.7 1.7 3.5 3.5L21 6.5z"/></svg>';
+    return "✏️";
   }
 
   function deleteIconSvg() {
-    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l1 2h4v2H3V5h4l1-2zm-2 6h12l-1 12H7L6 9zm3 2v8h2v-8H9zm4 0v8h2v-8h-2z"/></svg>';
+    return "🗑️";
   }
 
   function showSmsSuccess() {
@@ -1268,12 +1268,12 @@
     const brandMark = document.getElementById("brandMark");
     if (brandMark) brandMark.textContent = lang === "fa" ? "ح" : "A";
     document.getElementById("btnLangToggle").textContent = lang === "fa" ? "EN" : "فارسی";
-    document.getElementById("btnThemeToggle").textContent = theme === "dark" ? "☀" : "☾";
+    document.getElementById("btnThemeToggle").textContent = theme === "dark" ? "☀️" : "🌙";
 
     const btnMask = document.getElementById("btnMaskToggle");
     if (btnMask) {
       const masked = settings.mask_amounts === true;
-      btnMask.textContent = masked ? "⊙" : "◉";
+      btnMask.textContent = masked ? "🙈" : "👁️";
       btnMask.setAttribute("aria-pressed", String(masked));
       btnMask.title = tr("mask_amounts", lang);
     }
@@ -1534,7 +1534,7 @@
           <div class="legend-item">
             <span class="legend-name">
               <span class="legend-dot" style="background:${entry.color}"></span>
-              <span>${entry.icon} ${escapeHtml(entry.label)}</span>
+              <span>${escapeHtml(entry.icon)} ${escapeHtml(entry.label)}</span>
             </span>
             <strong class="nazanin-num">${formatNumber(pct, lang, 1)}%</strong>
             ${
@@ -1592,7 +1592,7 @@
         <div class="tx-main-row">
           <div class="tx-head-row">
             <div class="tx-cat-icon" style="background:${cat.color}22;color:${cat.color}" aria-hidden="true">
-              ${cat.icon}
+              ${escapeHtml(cat.icon)}
             </div>
             <button type="button" class="tx-title-btn" data-toggle-tx="${tx.id}" title="${tr("click_title_hint", lang)}">
               <span class="tx-title-text">${escapeHtml(tx.title)}</span>
@@ -1633,11 +1633,11 @@
           <div class="tx-detail-grid">
             <div class="tx-detail-row">
               <span class="tx-detail-lbl">${tr("lbl_category", lang)}</span>
-              <span class="tx-detail-val">${cat.icon} ${cat[lang]}</span>
+              <span class="tx-detail-val">${escapeHtml(cat.icon)} ${escapeHtml(cat[lang])}</span>
             </div>
             <div class="tx-detail-row">
               <span class="tx-detail-lbl">${tr("lbl_account", lang)}</span>
-              <span class="tx-detail-val">${acc.icon} ${escapeHtml(acc[lang])}</span>
+              <span class="tx-detail-val">${escapeHtml(acc.icon)} ${escapeHtml(acc[lang])}</span>
             </div>
             <div class="tx-detail-row">
               <span class="tx-detail-lbl">${tr("lbl_merchant", lang)}</span>
@@ -1738,7 +1738,7 @@
     const showMotivation = settings.dash_show_motivation !== false;
 
     const activeGoalTitle = selectedGoal
-      ? `${selectedGoal.icon || "◎"} ${escapeHtml(selectedGoal.title)}`
+      ? `${escapeHtml(selectedGoal.icon || "🎯")} ${escapeHtml(selectedGoal.title)}`
       : tr("budget_title", lang);
 
     container.innerHTML = `
@@ -1785,11 +1785,11 @@
           ? `
       <div class="home-quick-row">
         <button type="button" class="quick-action" id="btnQuickIncome">
-          <span class="qicon">＋</span>
+          <span class="qicon">➕</span>
           <span><strong>${tr("quick_income", lang)}</strong><small>${tr("quick_income_sub", lang)}</small></span>
         </button>
         <button type="button" class="quick-action exp" id="btnQuickExpense">
-          <span class="qicon">−</span>
+          <span class="qicon">➖</span>
           <span><strong>${tr("quick_expense", lang)}</strong><small>${tr("quick_expense_sub", lang)}</small></span>
         </button>
       </div>`
@@ -1809,7 +1809,7 @@
         showWeek
           ? `
       <button type="button" class="week-entry-btn" id="btnOpenWeeklyOverview">
-        <span class="week-entry-icon" aria-hidden="true">▤</span>
+        <span class="week-entry-icon" aria-hidden="true">🧾</span>
         <span class="week-entry-text">
           <strong>${tr("week_cta", lang)}</strong>
           <small class="nazanin-num">${weekRangeLabel(weekEntryStats, lang)} · ${formatNumber(weekEntryStats.count, lang)} ${tr("donut_tx_unit", lang)}</small>
@@ -1951,7 +1951,7 @@
           ${goals
             .map(
               (g) =>
-                `<option value="${g.id}" ${curGoalId === g.id ? "selected" : ""}>${g.icon || "🎯"} ${escapeHtml(g.title)}</option>`
+                `<option value="${g.id}" ${curGoalId === g.id ? "selected" : ""}>${escapeHtml(g.icon || "🎯")} ${escapeHtml(g.title)}</option>`
             )
             .join("")}
         </select>
@@ -2132,7 +2132,7 @@
         return `
           <div class="chart-cat-row" data-chart-row="${index}" style="--cat-color:${meta.color}">
             <div class="chart-cat-top">
-              <span class="chart-cat-icon" aria-hidden="true">${meta.icon || "•"}</span>
+              <span class="chart-cat-icon" aria-hidden="true">${escapeHtml(meta.icon || "📦")}</span>
               <span class="chart-cat-name">${escapeHtml(meta[lang] || meta.fa)}</span>
               <span class="chart-cat-count nazanin-num">${formatNumber(row.count, lang)} ${tr("donut_tx_unit", lang)}</span>
               <span class="chart-cat-share nazanin-num">${pctText(row.total)}</span>
@@ -2166,7 +2166,7 @@
       data.count ? [tr("chart_range", lang), `${formatIsoShort(data.minIso, lang)} — ${formatIsoShort(data.maxIso, lang)}`] : null,
       data.monthCount ? [tr("chart_months", lang), `${formatNumber(data.monthCount, lang)} ${tr("chart_month_unit", lang)}`] : null,
       data.monthCount ? [tr("chart_monthly_avg", lang), money(data.total / data.monthCount, lang)] : null,
-      data.topAccount ? [tr("chart_top_account", lang), `${getAccountMeta(data.topAccount.value).icon || ""} ${escapeHtml(getAccountMeta(data.topAccount.value)[lang] || getAccountMeta(data.topAccount.value).fa || data.topAccount.value)}`] : null,
+      data.topAccount ? [tr("chart_top_account", lang), `${escapeHtml(getAccountMeta(data.topAccount.value).icon || "")} ${escapeHtml(getAccountMeta(data.topAccount.value)[lang] || getAccountMeta(data.topAccount.value).fa || data.topAccount.value)}`] : null,
       data.topMerchant ? [tr("chart_top_merchant", lang), escapeHtml(data.topMerchant.value)] : null,
       data.biggest ? [tr("chart_biggest_tx", lang), `${escapeHtml(data.biggest.title)} · ${money(data.biggest.amount_toman, lang)}`] : null,
       data.busiest ? [tr("chart_busiest", lang), `${getCategoryMeta(data.busiest.id)[lang] || getCategoryMeta(data.busiest.id).fa} · ${formatNumber(data.busiest.count, lang)} ${tr("donut_tx_unit", lang)}`] : null
@@ -2185,7 +2185,7 @@
 
       ${
         data.count === 0
-          ? `<div class="ios-card empty-state"><div class="empty-icon" aria-hidden="true">◍</div><h3>${tr("chart_empty_title", lang)}</h3><p>${tr("chart_empty_body", lang)}</p></div>`
+          ? `<div class="ios-card empty-state"><div class="empty-icon" aria-hidden="true">📊</div><h3>${tr("chart_empty_title", lang)}</h3><p>${tr("chart_empty_body", lang)}</p></div>`
           : `
       <div class="ios-card chart-ring-card">
         <div class="chart-ring-head">
@@ -2202,7 +2202,7 @@
           <div class="chart-ring-center">
             <small>${tr("chart_ring_center_label", lang)}</small>
             <strong class="nazanin-num">${topCat ? pctText(topCat.total) : "—"}</strong>
-            <span>${topCatMeta ? `${topCatMeta.icon || ""} ${escapeHtml(topCatMeta[lang] || topCatMeta.fa)}` : tr("empty_tx", lang)}</span>
+            <span>${topCatMeta ? `${escapeHtml(topCatMeta.icon || "")} ${escapeHtml(topCatMeta[lang] || topCatMeta.fa)}` : tr("empty_tx", lang)}</span>
           </div>
         </div>
         <p class="chart-ring-hint">${tr("chart_ring_hint", lang)}</p>
@@ -2576,7 +2576,7 @@
     const catLegend = catEntries
       .map((entry) => `
         <div class="week-cat-row">
-          <span class="week-cat-name"><span class="legend-dot" style="background:${entry.color}"></span>${entry.icon || ""} ${escapeHtml(entry.label)}</span>
+          <span class="week-cat-name"><span class="legend-dot" style="background:${entry.color}"></span>${escapeHtml(entry.icon || "")} ${escapeHtml(entry.label)}</span>
           <span class="week-cat-amount nazanin-num">${money(entry.value, lang)}<small>${formatNumber(shareOf(entry.value, stats.expense), lang, 0)}%</small></span>
         </div>`)
       .join("");
@@ -2586,7 +2586,7 @@
     const catBars = catEntries
       .map((entry) => `
         <div class="week-cat-row week-cat-row-bar">
-          <span class="week-cat-name"><span class="legend-dot" style="background:${entry.color}"></span>${entry.icon || ""} ${escapeHtml(entry.label)}</span>
+          <span class="week-cat-name"><span class="legend-dot" style="background:${entry.color}"></span>${escapeHtml(entry.icon || "")} ${escapeHtml(entry.label)}</span>
           <span class="week-cat-bar" aria-hidden="true"><small style="width:${Math.max(shareOf(entry.value, stats.expense), 2)}%;background:${entry.color}"></small></span>
           <span class="week-cat-amount nazanin-num">${money(entry.value, lang)}</span>
         </div>`)
@@ -2628,7 +2628,7 @@
         return `
           <div class="week-goal-row">
             <div class="week-goal-top">
-              <span class="week-goal-name"><span class="week-goal-icon" style="background:${row.color}22;color:${row.color}">${row.icon}</span>${escapeHtml(row.title)}</span>
+              <span class="week-goal-name"><span class="week-goal-icon" style="background:${row.color}22;color:${row.color}">${escapeHtml(row.icon)}</span>${escapeHtml(row.title)}</span>
               <strong class="nazanin-num" style="color:var(--income)">+${money(row.amount, lang)}</strong>
             </div>
             <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
@@ -2668,7 +2668,7 @@
       ${pageHeadHtml({ title: tr("week_page_title", lang), sub: rangeLabel, backTo: "dashboard", lang })}
 
       <div class="week-nav" role="group" aria-label="${tr("week_page_title", lang)}">
-        <button type="button" class="week-nav-btn" data-week-nav="-1" aria-label="${tr("week_nav_prev", lang)}">${lang === "fa" ? "›" : "‹"} ${tr("week_nav_prev", lang)}</button>
+        <button type="button" class="week-nav-btn" data-week-nav="-1" aria-label="${tr("week_nav_prev", lang)}">${lang === "fa" ? "↩️" : "↩️"} ${tr("week_nav_prev", lang)}</button>
         <span class="week-nav-label nazanin-num">${weekTitle}</span>
         <button type="button" class="week-nav-btn" data-week-nav="1" aria-label="${tr("week_nav_next", lang)}" ${isCurrentWeek ? "disabled" : ""}>${tr("week_nav_next", lang)} ${lang === "fa" ? "‹" : "›"}</button>
       </div>
@@ -2676,7 +2676,7 @@
       ${
         stats.count === 0
           ? `<div class="ios-card empty-state">
-              <div class="empty-icon" aria-hidden="true">▤</div>
+              <div class="empty-icon" aria-hidden="true">🧾</div>
               <h3>${tr("week_empty_title", lang)}</h3>
               <p>${tr("week_empty_body", lang)}</p>
               <div class="empty-actions"><button type="button" class="btn-primary btn-compact" id="btnWeekAddTx">${tr("week_empty_btn", lang)}</button></div>
@@ -2733,7 +2733,7 @@
                   <p class="week-donut-caption">
                     <small>${tr("week_biggest_slice", lang)}</small>
                     <strong class="nazanin-num">${formatNumber(shareOf(catEntries[0].value, stats.expense), lang, 0)}%</strong>
-                    <span>${catEntries[0].icon || ""} ${escapeHtml(catEntries[0].label)}</span>
+                    <span>${escapeHtml(catEntries[0].icon || "")} ${escapeHtml(catEntries[0].label)}</span>
                   </p>
                 </div>
                 <div class="week-cat-legend">${catLegend}</div>
@@ -2861,7 +2861,7 @@
       code: preset.id,
       name_fa: preset.label,
       name_en: preset.label,
-      icon: "▷",
+      icon: "☕",
       color: "#10B981",
       amount_toman: preset.amount_toman,
       category: preset.category || "",
@@ -2949,7 +2949,7 @@
                   return `
               <div class="fx-row-card">
                 <div class="fx-left">
-                  <span class="fx-flag" style="font-size:20px;">${item.icon || "—"}</span>
+                  <span class="fx-flag" style="font-size:20px;">${escapeHtml(item.icon || "—")}</span>
                   <div>
                     <div class="fx-name">${escapeHtml(item.name_fa)} ${
                       item.name_en && item.name_en !== item.name_fa
@@ -3413,7 +3413,7 @@ function renderTransactions(container) {
     `<option value="all">${tr("filter_all_cats", lang)}</option>`,
     ...CATEGORIES.map(
       (c) =>
-        `<option value="${c.id}" ${txFilters.category === c.id ? "selected" : ""}>${c.icon} ${c[lang]}</option>`
+        `<option value="${c.id}" ${txFilters.category === c.id ? "selected" : ""}>${escapeHtml(c.icon)} ${escapeHtml(c[lang])}</option>`
     )
   ].join("");
 
@@ -3421,7 +3421,7 @@ function renderTransactions(container) {
     `<option value="all">${tr("filter_all_accs", lang)}</option>`,
     ...ACCOUNTS.map(
       (a) =>
-        `<option value="${escapeHtml(a.id)}" ${txFilters.account === a.id ? "selected" : ""}>${a.icon} ${escapeHtml(a[lang])}</option>`
+        `<option value="${escapeHtml(a.id)}" ${txFilters.account === a.id ? "selected" : ""}>${escapeHtml(a.icon)} ${escapeHtml(a[lang])}</option>`
     )
   ].join("");
 
@@ -3458,7 +3458,7 @@ function renderTransactions(container) {
         </div>
 
         <div class="Search">
-          <span class="search-icon" aria-hidden="true">⌕</span>
+          <span class="search-icon" aria-hidden="true">🔎</span>
           <input
             type="text"
             class="ios-input"
@@ -3708,7 +3708,7 @@ function renderTransactions(container) {
 
           <div class="conv-swap-row">
             <button type="button" class="conv-swap-btn" id="btnSwapCurrencies" aria-label="${tr("conv_swap", lang)}" title="${tr("conv_swap", lang)}">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4"/><path d="M3 8h13a4 4 0 0 1 0 8h-1"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8a4 4 0 0 1 0-8h1"/></svg>
+              🔄
               <span>${tr("conv_swap", lang)}</span>
             </button>
           </div>
@@ -4303,7 +4303,7 @@ function renderTransactions(container) {
             <div class="goal-header-row">
               <div class="goal-title-group">
                 <div class="goal-icon-badge" style="background:${g.color || "#27765b"}22;color:${g.color || "#27765b"}">
-                  ${g.icon || "◎"}
+                  ${escapeHtml(g.icon || "🎯")}
                 </div>
                 <div>
                   <div style="font-weight:700;font-size:15px;">${escapeHtml(g.title)}</div>
@@ -4361,7 +4361,7 @@ function renderTransactions(container) {
       })}
       <p class="note-text" style="margin:0 2px;">${tr("goals_subtitle", lang)}</p>
       <div id="goalsListContainer" style="display:flex;flex-direction:column;gap:14px;">
-        ${goalsCardsHtml || `<div class="ios-card empty-state"><div class="empty-icon" aria-hidden="true">◎</div><h3>${tr("empty_goals_title", lang)}</h3><p>${tr("empty_goals_body", lang)}</p></div>`}
+        ${goalsCardsHtml || `<div class="ios-card empty-state"><div class="empty-icon" aria-hidden="true">🎯</div><h3>${tr("empty_goals_title", lang)}</h3><p>${tr("empty_goals_body", lang)}</p></div>`}
       </div>
       <button class="btn-primary" id="btnCreateNewGoal">${tr("btn_new_goal", lang)}</button>
     `;
@@ -4427,7 +4427,7 @@ function renderTransactions(container) {
         return `
           <div style="margin-bottom:13px;">
             <div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;margin-bottom:7px;">
-              <span>${meta.icon} <strong>${meta[lang]}</strong></span>
+              <span>${escapeHtml(meta.icon)} <strong>${escapeHtml(meta[lang])}</strong></span>
               <span class="nazanin-num" style="font-weight:650;">${money(amt, lang)} (${formatNumber(pct, lang)}%)</span>
             </div>
             <div class="progress-track" style="margin:0;">
@@ -4457,7 +4457,7 @@ function renderTransactions(container) {
         return `
           <div class="fx-row-card">
             <div>
-              <div class="fx-name">${meta.icon} ${escapeHtml(meta[lang])}</div>
+              <div class="fx-name">${escapeHtml(meta.icon)} ${escapeHtml(meta[lang])}</div>
               <div class="fx-rate-sub nazanin-num">
                 ${masked ? "••••••" : `+${formatNumber(st.income, lang)} | -${formatNumber(st.expense, lang)}`}
               </div>
@@ -5026,7 +5026,7 @@ function renderTransactions(container) {
       <section class="ios-card settings-card" aria-label="${tr("settings_group_behavior", lang)}">
         <div class="section-label">${tr("settings_group_behavior", lang)}</div>
         <div class="setting-row">
-          <span class="setting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg></span>
+          <span class="setting-icon" aria-hidden="true">👁️</span>
           <span class="setting-info"><strong>${tr("mask_amounts", lang)}</strong><small>${tr("mask_amounts_sub", lang)}</small></span>
           <button type="button" class="switch ${masked ? "on" : ""}" id="switchMask" role="switch" aria-checked="${masked}" aria-label="${tr("mask_amounts", lang)}"></button>
         </div>
@@ -5048,14 +5048,14 @@ function renderTransactions(container) {
       <section class="ios-card settings-card" aria-label="${tr("settings_group_about", lang)}">
         <div class="section-label">${tr("settings_group_about", lang)}</div>
         <div class="setting-row build-row">
-          <span class="setting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 20 7v5.2c0 4.4-3.2 7.3-8 8.6-4.8-1.3-8-4.2-8-8.6V7l8-3.8Z"/><path d="m8.6 12.3 2.3 2.3 4.5-4.6"/></svg></span>
+          <span class="setting-icon" aria-hidden="true">🛡️</span>
           <span class="setting-info">
             <strong id="appBuildLabel">${tr("build_version_label", lang)}: ${APP_BUILD.label}</strong>
             <small>${tr("build_released", lang)} ${APP_BUILD.date}</small>
           </span>
           <button type="button" class="btn-ghost btn-compact" id="btnCheckUpdate">${tr("update_check_btn", lang)}</button>
         </div>
-        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.38</strong><ul><li>${lang === "fa" ? "«پروفایل: بالای صفحه «بیشتر» یک کادر پروفایل آمد؛ با زدنش فهرست پروفایل‌ها باز می‌شود و آخر فهرست دکمه «پروفایل تازه» است. هر پروفایل دفتر جداگانه خودش را دارد: تراکنش‌ها، اهداف، دسته‌بندی‌ها، حساب‌ها، ارز و تنظیماتش مستقل است، پس کار و دانشگاه و شخصی با هم قاطی نمی‌شوند.»" : "Profiles: a profile box now sits at the top of More \u2014 tapping it opens the list of profiles, with New profile at the end. Each profile keeps its own books: transactions, goals, categories, accounts, currency and settings are separate, so work, college and personal never mix."}</li><li>${lang === "fa" ? "«هر پروفایل صفحه تنظیمات خودش را دارد: نام، رنگ (که پالت همان پروفایل هم می‌شود)، حالت نمایش، بودجه ماهانه و ارز پیش‌فرض — به‌علاوه ساختن نسخه و حذف. قفل برنامه و شناسه دستگاه بین پروفایل‌ها مشترک می‌مانند تا عوض‌کردن پروفایل هیچ‌وقت قفل را تغییر ندهد.»" : "Every profile has its own settings page: name, colour (which also becomes that profile\u2019s palette), theme, monthly budget and default currency \u2014 plus copy and delete. The app lock and the device identity stay shared, so switching profile can never change who can open the app."}</li></ul></div><div class="patch-version"><strong>v1.37</strong><ul><li>${lang === "fa" ? "«ارسال بازخورد دیگر به‌خاطر عقب‌بودن جدول‌های سرور شکست نمی‌خورد: پیام حتی وقتی سرور به یک مهاجرت نیاز دارد ذخیره می‌شود. اگر واقعاً ارسال ممکن نباشد، به‌جای «دوباره تلاش کن» می‌گوید سرور باید به‌روزرسانی شود.»" : "Sending feedback no longer fails because the server\u2019s tables are behind: the message is stored even when the deployment still needs a migration, and if sending truly cannot work the app says the server needs updating instead of telling you to retry."}</li></ul></div><div class="patch-version"><strong>v1.36</strong><ul><li>${lang === "fa" ? "«دکمه «ورود مدیر» از صفحه بازخورد برداشته شد؛ ورود فقط با همان پنج ضربه روی عنوان صفحه است، پس هیچ دکمه‌ای نگاه کنجکاو را به پنل مدیریت نمی‌برد.»" : "The Admin sign-in button is gone from the Feedback page \u2014 signing in is the five taps on the page title again, so nothing on the page points a curious eye at the admin panel."}</li><li>${lang === "fa" ? "«امکان تازه‌ای برای تلگرام: اسکریپت وب‌هوک حالا می‌تواند بدون هیچ رمزی وضعیت را بررسی کند (--check) و فقط منوی فرمان‌ها را دوباره ثبت کند (--commands)؛ فهرست فرمان‌ها برای گفت‌وگوی خصوصی هم به فارسی ثبت می‌شود.»" : "New Telegram controls: the webhook script can now report what Telegram actually has without any secret (--check) and re-register just the command menu (--commands), and the menu is registered in Persian for the private chat."}</li></ul></div><div class="patch-version"><strong>v1.35</strong><ul><li>${lang === "fa" ? "«ورود مدیر در صفحه بازخورد حالا حتی وقتی جدول‌های سرور به‌روز نشده‌اند کار می‌کند: رمز مدیریت همان چیزی است که ورود را باز می‌کند و کم‌بودن جدول‌ها فقط فهرست پیام‌ها را خالی می‌گذارد، نه ورود را.»" : "Admin sign-in works even when the server\u2019s tables are behind: the page password alone opens the panel, and a missing table only leaves the inbox empty instead of refusing the password."}</li><li>${lang === "fa" ? "«یک دکمه «ورود مدیر» زیر پیام حفظ حریم خصوصی آمد؛ پنج ضربه روی عنوان صفحه هم مثل قبل کار می‌کند. نشست ۱۲ ساعته بعد از بستن و باز کردن برنامه هم می‌ماند.»" : "An Admin sign-in button now sits under the privacy note (five taps on the page title still work), and the 12-hour session survives closing and reopening the app."}</li><li>${lang === "fa" ? "«مدیریت بازخورد در تلگرام کامل شد: پاسخ با ریپلای روی هر خطی که شماره پیام را دارد، و فرمان‌های /list و /show و /delete و /stats کنار /pending و /reply — و منوی فرمان‌ها هم در خود تلگرام ثبت می‌شود.»" : "Feedback management in Telegram is complete: reply to any line that carries a ticket id, plus /list, /show, /delete and /stats next to /pending and /reply \u2014 and the command menu is registered with the bot."}</li></ul></div><div class="patch-version"><strong>v1.34</strong><ul><li>${lang === "fa" ? "«کارت‌های بانکی دیگر یک ردیف متنی با دکمه «بیشتر» نیستند: هر کارت به شکل واقعی خودش کشیده می‌شود — نشان بانک، تراشه، شماره کارت در چهار گروه چهارتایی، موجودی، نام صاحب کارت و برچسب **/۰۰.»" : "Bank cards are no longer a text row with a More button: each card is drawn as the plastic itself \u2014 the bank mark, the chip, the number in four groups of four, the balance, the holder name and the **/00 label."}</li><li>${lang === "fa" ? "«هر بانک ظاهر خودش را دارد و لوگو از روی نام بانکی که انتخاب می‌کنی می‌آید: کارآفرین، ملی و بلو. بانک دیگری هم باشد کارت با ظاهر خنثی و حرف اول نامش ساخته می‌شود، و بانک تازه فقط یک ورودی در فهرست است.»" : "Each bank gets its own artwork, and the logo follows the bank you pick: Karafarin, Melli and Blu. Any other bank still gets a neutral card with its first letter, and adding a bank is a single catalogue entry."}</li><li>${lang === "fa" ? "«دکمه اشتراک‌گذاری یک پنجره باز می‌کند که فیلدهای همان کارت را نشان می‌دهد؛ هر کدام را که لازم داری تیک بزن و کپی کن — یا برای کپی سریع، روی خود مقدار بزن. شماره و شبا بدون فاصله کپی می‌شوند.»" : "Share opens a window listing that card\u2019s fields: tick the ones you need and copy them, or tap a value to copy just that one. Numbers and the Sheba are copied without spaces."}</li><li>${lang === "fa" ? "«با ستاره، یک کارت «کارت اصلی» می‌شود: بالای فهرست می‌آید و ستاره‌اش روشن می‌ماند؛ زدن دوباره ستاره آن را برمی‌دارد.»" : "Starring a card makes it your main card: it moves to the top of the list and its star stays lit; tap the star again to clear it."}</li></ul></div><div class="patch-version"><strong>v1.33</strong><ul><li>${lang === "fa" ? "«هر ردیف تراکنش حالا سه خط است: نماد و عنوان کامل در خط اول، مبلغ و دسته‌بندی در خط دوم، و تاریخ با دکمه‌های ویرایش و حذف در خط سوم. پیش‌تر عنوان با مبلغ و دو دکمه در یک خط شریک بود و روی گوشی فقط چند حرف از آن دیده می‌شد.»" : "Every transaction row is now three lines: icon and the full title on the first, amount and category on the second, and the date with the edit/delete buttons on the third. Before, the title shared one line with the amount and the two buttons, so only a few characters survived on a phone."}</li><li>${lang === "fa" ? "«در صفحه اصلی، دو دکمه ثبت سریع مستقیم زیر کارت موجودی می‌آیند و کارت انگیزه پایین‌تر می‌نشیند. هر بخش تازه‌ی خانه (دکمه‌های ثبت سریع، پیامک، مرور هفته و کارت انگیزه) هم به «سفارشی‌سازی خانه» اضافه شد.»" : "On Home the two quick-entry buttons now sit directly under the balance card, and the motivation card follows them. Every new Home block (quick buttons, SMS import, weekly review and the motivation card) is also in Customize Home."}</li><li>${lang === "fa" ? "«در تنظیمات ← شخصی‌سازی یک دکمه «بازنشانی انگیزه» هست که کل این ویژگی را خاموش می‌کند: پاسخ‌ها و یادآوری‌ها پاک و کارت خانه برداشته می‌شود، اما تراکنش‌ها و بقیه تنظیمات دست‌نخورده می‌مانند.»" : "Settings \u2192 Personalization now has a Reset motivation button that turns the whole feature off: the answers and reminders are cleared and the Home card disappears, while transactions and every other setting stay."}</li><li>${lang === "fa" ? "«کاشی‌های پس‌زمینه دیگر شبیه هم نیستند: هر کاشی یک صفحه کوچک را نشان می‌دهد (رنگ صفحه، سطح کارت رویش و نوار رنگ اصلی) و کد رنگ خودش را هم می‌نویسد.»" : "Background tiles no longer look alike: each one previews a small page (its page colour, the card surface on it and the accent bar) and prints its own colour code."}</li><li>${lang === "fa" ? "«دکمه بازگشت همه صفحه‌ها بررسی و درست شد؛ صفحه بازخورد دکمه بازگشتش کار نمی‌کرد و حالا حتی بعد از فرستادن پیام هم کار می‌کند.»" : "The back button on every page was checked and fixed; the Feedback page one did nothing, and now it works even after sending a message."}</li></ul></div><div class="patch-version"><strong>v1.32</strong><ul><li>${lang === "fa" ? "«تنظیمات ← شخصی‌سازی» حالا چهار پرسش کوتاه می‌پرسد: چه چیزی به تو انگیزه می‌دهد، پیشرفت را چطور ببینی، هر چند وقت یادآوری بگیری و چه چیزی پای کار نگهت می‌دارد. هر پرسش یک پاسخ دارد و یک گزینه خاکستری «به‌زودی» هم کنارش هست. آخرش خلاصه همه انتخاب‌ها را می‌بینی؛ هر مورد را جدا می‌توانی عوض کنی و با «نهایی کردن» ذخیره شود." : "Settings → Personalization now asks four short questions: what motivates you, how progress should look, how often to nudge you, and what keeps you on track. One answer per question, each with a greyed \u201ccoming soon\u201d option. It ends on a summary of every answer; any row can be changed on its own, and Finish saves it."}</li><li>${lang === "fa" ? "انتخاب‌های تو واقعاً برنامه را عوض می‌کنند: داشبورد یک کارت انگیزه با همان سبک نشان می‌دهد (مسیر نشانه‌ها، ثبت سریع، امتیاز روزهای فعال یا نشان‌ها) و یادآوری‌ها با همان لحن و همان فاصله‌ای می‌آیند که انتخاب کردی. اگر مرورگر اجازه پیام سیستمی ندهد، یادآوری به‌جای گم‌شدن، داخل برنامه به‌صورت نواری نشان داده می‌شود." : "The answers actually change the app: the dashboard shows a motivation card in that style (milestone rail, quick add, active-days score or badges), and reminders arrive in the tone and at the interval you chose. If the browser refuses system notifications, the reminder appears in the app as a banner instead of being dropped."}</li></ul></div><div class="patch-version"><strong>v1.31</strong><ul><li>${lang === "fa" ? "کیبورد دیگر چیزی را قایم نمی‌کند: وقتی تایپ می‌کنی، صفحه روی ناحیه‌ای که کیبورد باقی می‌گذارد تنظیم می‌شود، کادری که در آن می‌نویسی به وسط می‌آید و دکمه‌های ثبت/انصراف و انتهای صفحه بیرون از کیبورد می‌مانند (پیش‌تر تیتر فرم زیر کیبورد می‌رفت و ته صفحه هم دیگر اسکرول نمی‌شد)." : "The keyboard no longer hides anything: while typing, the page fits the area the keyboard leaves, the field you are in is scrolled into the middle of it, and Save/Cancel plus the end of the page stay above the keyboard (before, the form's fields sat underneath it and the bottom of the page could not be reached)."}</li><li>${lang === "fa" ? "نماد و رنگ در ساخت مورد تازه دیگر محدود به چند گزینه نیست: هر ایموجی را می‌توانی در کادر نماد بنویسی و رنگ دلخواهت را از چرخ رنگ یا با کد رنگ (#27765B) بگذاری." : "Icon and colour are no longer limited to a few presets: type any emoji in the icon box and pick any colour from the wheel or by hex code (#27765B)."}</li><li>${lang === "fa" ? 'هر پیام و هشدار حالا دکمه بستن (×) دارد: نوار پیام پایین صفحه و خطاهای داخل فرم با یک ضربه کنار می\u200cروند و روی محتوایی که می\u200cخواهی بخوانی نمی\u200cمانند.' : 'Every message and warning now has a close (×): the toast at the bottom and the inline form errors go away with one tap instead of sitting over the thing you are trying to read.'}</li></ul></div><div class="patch-version"><strong>v1.30</strong><ul><li>${lang === "fa" ? "مبدل ارز حالا دوطرفه است: یک ارز در برابر ارز دیگر (دلار به تومان، ین به یورو، هر جفت دیگری) با دو کادر مبلغ و انتخاب ارز، دکمه «جابه‌جایی ارزها» که مبلغ را هم با خودش می‌برد، و زیرش همان مبلغ در همه ارزهای دیگر که با یک ضربه مقصد می‌شود؛ تومان هم یک ارز معمولی در فهرست است." : "The converter is now two-way: any currency against any other (dollar to Toman, yen to euro, any pair), with an amount box and a picker on each side, a Swap button that carries the amount with it, and the same amount in every other currency underneath - tap a row to make it the target. Toman is just another currency in the list."}</li></ul></div><div class="patch-version"><strong>v1.29</strong><ul><li>${lang === "fa" ? "در صفحه بازخورد، رمز مدیر از کد ماشین جدا شد: رمزی که در برنامه وارد می‌کنی فقط یک نشست ۱۲ ساعته می‌سازد و کد ماشین دیگر در هیچ مرورگری وارد نمی‌شود. هر دستگاه هم هویت خودش را دارد؛ مثل یک حساب، سرور می‌داند پیام از کدام دستگاه است و همان دستگاه می‌تواند همه پیام‌هایش را ببیند — بدون ثبت‌نام. به پیام‌های بازخورد می‌توانی مستقیم در تلگرام جواب بدهی: روی همان پیام اعلان Reply کن یا بنویس «/reply FB-XXXXXX متن» و «/pending» فهرست منتظرها را می‌آورد. دیگر تیک «فرستادن نسخه و زبان» نیست؛ نسخه و زبان همیشه با پیام می‌روند. داده‌های موجود روی دستگاه دست‌نخورده می‌مانند." : "The admin password is now separate from the machine code: what you type in the app only buys a 12-hour session, and the machine code never enters a browser. Each device also carries its own identity, so - like an account, but without signing up - the server knows which device sent a message and that device can read all of its own messages. You can answer tickets straight from Telegram: reply to the notification, or send “/reply FB-XXXXXX your answer”; “/pending” lists what is waiting. The “send version and language” switch is gone - they always travel with the message. Existing data on the device is untouched."}</li></ul></div><div class="patch-version"><strong>v1.28</strong><ul><li>${lang === "fa" ? "در صفحه بازخورد، اگر کد مدیر را روی دستگاهت وارد کرده باشی یک دکمه «مدیریت» می‌بینی: همه پیام‌های رسیده، فیلتر در انتظار/پاسخ داده و پاسخ دادن همان‌جا، بدون باز کردن سایت جدا." : "The Feedback page now grows a Manage button on a device that holds the admin token: every ticket, pending/answered filters and replying right there, no separate site."}</li><li>${lang === "fa" ? "کسی که کد مدیر را ندارد نه دکمه‌ای می‌بیند و نه درخواستی می‌فرستد؛ خودِ کد از پنج ضربه پشت‌سرهم روی عنوان صفحه باز می‌شود و فقط در حافظه رمزنگاری‌شده همین دستگاه می‌ماند." : "Anyone without the token sees no button and triggers no request: the sign-in opens from five taps on the page title, and the token is kept only in this device\u2019s encrypted store."}</li></ul></div><div class="patch-version"><strong>v1.27</strong><ul><li>${lang === "fa" ? "صفحه «بازخورد» به انتهای «بیشتر» اضافه شد: ایده، انتقاد یا مشکل را می‌نویسی و می‌فرستی؛ پاسخ من زیر همان پیام، در همان صفحه می‌آید و برچسب «پاسخ داده شد» می‌خورد." : "A Feedback page now sits at the end of More: write an idea, a critic or a problem and send it; my reply appears under that same message on that page, marked as answered."}</li><li>${lang === "fa" ? "داده‌های مالی همچنان روی دستگاه می‌مانند: فقط همان متنی که می‌نویسی فرستاده می‌شود (به‌همراه نسخه و زبان برنامه، اگر تیکش را برداری نه) و هر پیام فقط از همین دستگاه خوانده می‌شود." : "Your ledger still never leaves the device: only the text you type is sent (plus the app version and language unless you untick that), and each message can only be read from the device that sent it."}</li><li>${lang === "fa" ? "هر پیام شماره خودش را دارد (مثل FB-7K3QX9) و با «حذف» از سرور هم پاک می‌شود." : "Every message gets its own number (like FB-7K3QX9) and Delete removes it from the server as well."}</li></ul></div><div class="patch-version"><strong>v1.26</strong><ul><li>${lang === "fa" ? "هر کادر متنی یک دکمه کوچک × دارد که همان کادر را پاک می‌کند؛ جای دکمه با راست‌به‌چپ یا چپ‌به‌راست بودن هر کادر تعیین می‌شود (در فارسی سمت چپ، در انگلیسی سمت راست) و برای مقادیری که همیشه انگلیسی‌اند مثل شماره کارت، شبا و کد رنگ هم سمت راست می‌نشیند." : "Every text box has a small × button that empties just that box. It follows each box\u2019s own direction (left in Persian, right in English) and sits on the right for values that are always LTR, such as the card number, Sheba and colour codes."}</li><li>${lang === "fa" ? "فرم اهداف و فرم افزودن مبلغ به هدف حالا همان میان‌بُرهای فرم تراکنش را دارند: + هزار، + میلیون، +100k، +500k، +1M و ضریب‌های × ۱٬۰۰۰ و × ۱٬۰۰۰٬۰۰۰؛ همه فرم‌ها از یک قطعه مشترک ساخته می‌شوند تا دیگر از هم عقب نمانند." : "The goal form and the add-to-goal form now use the transaction form\u2019s shortcuts: +1,000, +1M, +100k, +500k, +1M and the × 1,000 / × 1,000,000 multipliers. All three forms share one component, so they cannot drift apart again."}</li><li>${lang === "fa" ? "برنامه خودش را بروز می‌کند: با بازگشت به برنامه و هرچند دقیقه یک‌بار نسخه تازه بررسی می‌شود و بعد از گرفتن آن، برنامه یک‌بار خودش را دوباره باز می‌کند؛ از تنظیمات ← درباره برنامه هم دکمه «بررسی بروزرسانی» و نسخه در حال اجرا را می‌بینی." : "The app updates itself: it checks for a new build when you come back to it and every few minutes, and reopens once with the new version. Settings → About shows the running version and a \u201cCheck for updates\u201d button."}</li></ul></div><div class="patch-version"><strong>v1.25</strong><ul><li>${lang === "fa" ? "برچسبی که در فرم تراکنش تایپ می‌کنی همان لحظه به‌صورت چیپ نشان داده و هایلایت می‌شود (با خط‌چین، چون هنوز ذخیره نشده)؛ با ثبت تراکنش به فهرست برچسب‌ها می‌رود." : "A label typed in the transaction form now appears as a highlighted chip right away (dashed, because it is not saved yet), and joins the saved labels when the transaction is created."}</li><li>${lang === "fa" ? "پیام «پیش‌نویس بازیابی شد» فقط یک‌بار هنگام باز شدن فرم با پیش‌نویس می‌آید؛ با اولین لمس هر فیلد یا تغییر نوع تراکنش محو می‌شود و تا باز شدن بعدی برنمی‌گردد." : "The \u201cdraft restored\u201d notice appears once when the sheet opens with a draft, fades as soon as you touch a field or switch the transaction type, and stays away until the next open."}</li><li>${lang === "fa" ? "صفحه پشتیبان‌گیری دو تب شد: «انتقال داده» (خروجی و ورودی JSON/CSV) و «نگهداری» (بروزرسانی داده‌ها، بازنشانی و پاک‌سازی) تا اسکرول بلندش کوتاه شود." : "The Backup page now has two tabs \u2014 Transfer (JSON/CSV export and import) and Maintenance (refresh, reset, erase) \u2014 so its long scroll is gone."}</li></ul></div><div class="patch-version"><strong>v1.24</strong><ul><li>${lang === "fa" ? "فیلدها دیگر خودشان صفحه را جابه‌جا نمی‌کنند؛ با زدن روی هر کادر فقط همان کادر فعال می‌شود و دکمه‌های ثبت و انصراف همان‌جای همیشگی پایین می‌مانند." : "Focusing a field no longer moves the page: the field just takes the focus, and Save/Cancel stay pinned at the bottom."}</li><li>${lang === "fa" ? "زیر فیلد برچسب یک راهنمای کوتاه آمد: «برچسب‌ها را با ویرگول جدا کن»." : "A short line under the labels field: \u201cSeparate labels with commas\u201d."}</li><li>${lang === "fa" ? "متن‌های راهنمای برنامه کوتاه شدند؛ همه در یک جمله." : "In-app hints and descriptions are now one short sentence each."}</li><li>${lang === "fa" ? "در مرور هفته، عددهای نمودار دایره‌ای از داخل دایره بیرون آمدند و زیرش نشستند." : "In the weekly review the ring chart's numbers moved out of the circle and sit below it."}</li><li>${lang === "fa" ? "دو نمودار تازه به مرور هفته اضافه شد: میله‌ای روزانه (بالای خط مثبت، پایین منفی) و میله‌ای دسته‌های هزینه." : "The weekly review gained two charts: a daily bar chart (up above the line, down below) and category bars."}</li></ul></div><div class="patch-version"><strong>v1.23</strong><ul><li>${lang === "fa" ? "عنوان و مبلغ تراکنش دوباره اجباری شدند: اگر یکی‌شان خالی باشد تراکنش ثبت نمی‌شود، همان فیلد قرمز می‌شود و نشانگر داخلش می‌رود. مبلغ هم بالاتر از عنوان و بالای برچسب‌ها نشسته است." : "Title and amount are required again: with either one empty the transaction is not saved, the field is marked and the cursor lands in it. The amount field now also sits above the title, above the labels field."}</li><li>${lang === "fa" ? "برچسب تازه فقط وقتی ساخته می‌شود که تراکنشش ثبت شود؛ تایپ کردن در فیلد برچسب (یا بستن فرم) دیگر خودبه‌خود برچسب جدید نمی‌سازد." : "A new label is only created once its transaction is saved: typing in the label field (or closing the sheet) no longer registers labels on its own."}</li><li>${lang === "fa" ? "فهرست تراکنش‌ها دقیق‌تر مرتب می‌شود: روز هر تراکنش از تاریخ خودش خوانده می‌شود (با پشتیبان تاریخ شمسی برای رکوردهای قدیمی) و تاریخ‌هایی که روز‌اول یا با نقطه نوشته می‌شوند دیگر به‌جای امروز خوانده نمی‌شوند." : "The transaction list is ordered more reliably: each row's day comes from its own date (with a Jalali fallback for older records), and day-first or dotted dates are now read instead of silently becoming today."}</li><li>${lang === "fa" ? "وقتی داخل یک فیلد تایپ می‌کنی، صفحه خودش را جابه‌جا می‌کند تا فیلد وسط بخش دیده‌شده بالای کیبورد بیفتد و همان لحظه چیزی را که می‌نویسی ببینی." : "While you type, the page scrolls so the focused field sits in the middle of the area left above the keyboard, so what you type stays visible."}</li><li>${lang === "fa" ? "رمز عبور برنامه حداکثر ۶ رقم است: هم در فیلد و هم در ذخیره‌سازی محدود شده و پیام خطا هم ۴ تا ۶ رقم را می‌گوید." : "The app passcode is at most six digits now, enforced in the field and on save, and the error message asks for 4 to 6 digits."}</li></ul></div><div class="patch-version"><strong>v1.22</strong><ul><li>${lang === "fa" ? "دکمه دوم پنجره پیامک («ثبت و ویرایش جزئیات») تراکنش را فقط با همان چیزهایی که پیامک دارد می‌سازد و بلافاصله فرم ویرایش همان تراکنش را باز می‌کند؛ نشانگر داخل فیلد عنوان است تا بقیه را خودت پر کنی. با دکمه اول («تحلیل و ثبت تراکنش») مثل قبل همه‌چیز با مقدارهای پیش‌فرض ثبت می‌شود." : "The SMS sheet's second button (\u201cSave & edit details\u201d) creates the transaction with only what the message carries, then opens that transaction's edit form straight away with the cursor in the title field so the rest can be typed in. The first button (\u201cParse and save transaction\u201d) still saves with the usual defaults."}</li></ul></div><div class="patch-version"><strong>v1.21</strong><ul><li>${lang === "fa" ? "نام صفحه‌ها روشن‌تر شد: صفحه پشتیبان‌گیری حالا «پشتیبان‌گیری» نام دارد و «مدیریت داده» عنوان صفحه دسته‌بندی‌ها، برچسب‌ها و حساب‌ها شد." : "Clearer page names: the backup page is now called \u201cBackup\u201d, and \u201cData Management\u201d became the title of the categories, labels and accounts page."}</li><li>${lang === "fa" ? "در صفحه پشتیبان‌گیری، خروجی و ورودی فایل (JSON و CSV) داخل یک کارت جداگانه قرار گرفت؛ بروزرسانی داده‌ها و پاک‌سازی هم کارت‌های خودشان را دارند." : "On the backup page, file export and import (JSON and CSV) now sit in their own card, while \u201crefresh data\u201d and the reset actions keep cards of their own."}</li><li>${lang === "fa" ? "برچسب‌هایی که در فرم تراکنش انتخاب می‌شوند هایلایت می‌مانند؛ با زدن دوباره همان برچسب از تراکنش حذف می‌شود." : "Labels selected in the transaction form stay highlighted, and tapping a highlighted label again takes it off the transaction."}</li><li>${lang === "fa" ? "پیام «پیش‌نویس قبلی بازیابی شد» دیگر وسط پر کردن فرم ظاهر نمی‌شود؛ پیش‌نویس فقط وقتی ذخیره می‌شود که فرم را ببندی و پیام هم فقط هنگام باز شدن دوباره فرم نمایش داده می‌شود." : "The \u201cprevious draft restored\u201d notice no longer pops up while you are filling the form: the draft is stored when you close the sheet, and the notice appears only when you open it again."}</li></ul></div><div class="patch-version"><strong>v1.20</strong><ul><li>${lang === "fa" ? "از صفحه اصلی، دکمه «مرور هفته» یک صفحه کامل باز می‌کند: همه تراکنش‌های همان هفته گروه‌بندی‌شده، پولی که به اهداف رفته، نمودار درآمد و هزینه روزبه‌روز، حلقه دسته‌بندی هزینه‌ها و منبع درآمد. با «هفته قبل» می‌توانی هفته‌های گذشته را هم مرور کنی." : "A \u201cWeekly review\u201d button on Home opens a full page: every transaction of that week grouped by day, the money moved into goals, a day-by-day income vs. expense chart, and rings for spending categories and income sources. \u201cPrevious week\u201d walks back through older weeks."}</li><li>${lang === "fa" ? "انتهای صفحه یک مرور قدم‌به‌قدم (با همان ظاهر راهنمای اولیه) دارد و بعدش پیشنهادهایی برای هفته بعد؛ این پیشنهادها فقط از روی همین اعداد ساخته می‌شوند (بدون هوش مصنوعی): سقف هزینه، محدود کردن بزرگ‌ترین دسته، واریز به اهداف و صرفه‌جویی روی تراکنش‌های خرد." : "The page ends with a step-by-step review in the same style as the first-run walkthrough, then a plan for next week. The plan is pure arithmetic, no AI: a spending cap, a cap on your biggest category, a goal deposit and savings on micro transactions."}</li><li>${lang === "fa" ? "بخش «نگاهی به هفته قبل» دو هفته را مقایسه می‌کند و با یک برچسب ارزیابی (خوب / قابل قبول / نیازمند توجه) می‌گوید خرجت بهتر شده یا نه." : "A \u201cA look at last week\u201d card compares the two weeks and gives a verdict badge (good / fair / needs attention) on whether your spending improved."}</li></ul></div><div class="patch-version"><strong>v1.19</strong><ul><li>${lang === "fa" ? "در فرم تراکنش، اگر عنوان خالی بماند «بی نام» و اگر مبلغ خالی بماند «۰» ثبت می‌شود؛ دیگر پیام خطا جلوی ذخیره را نمی‌گیرد." : "Leaving the title blank now saves the transaction as \u201cUntitled\u201d, and leaving the amount blank saves 0 \u2014 the form no longer blocks the save with an error."}</li><li>${lang === "fa" ? "تشخیص تکراری: اگر تراکنشی با همان عنوان و همان مبلغ قبلاً ثبت شده باشد، پیش از ذخیره یک هشدار نشان داده می‌شود و فقط با تأیید «باز هم ثبت کن» تراکنش دوم ساخته می‌شود. عنوان‌ها با اغماض (فاصله، ا/آ، ی/ي، ک/ك و رقم فارسی) مقایسه می‌شوند." : "Duplicate detection: if a transaction with the same title and the same amount already exists, a warning appears before saving and the second one is only created after \u201cSave anyway\u201d. Titles are compared leniently (spacing, ا/آ, ی/ي, ک/ك and Persian digits)."}</li></ul></div><div class="patch-version"><strong>v1.18</strong><ul><li>${lang === "fa" ? "در پنجره ثبت از پیامک یک دکمه دوم اضافه شد: «ثبت و ویرایش جزئیات». با آن فقط همان چیزی که پیامک دارد (نوع، مبلغ، حساب و تاریخ) ثبت می‌شود و فرم ویرایش همان تراکنش باز می‌شود تا عنوان و بقیه را خودت پر کنی." : "The SMS sheet has a second button, \u201cSave & edit details\u201d: it stores only what the message actually contains (type, amount, account, date) and opens that transaction\u2019s edit form so you can fill in the title and the rest."}</li><li>${lang === "fa" ? "در این مسیر هیچ فیلدی خودکار پر نمی‌شود: عنوان، دسته‌بندی، اولویت، طرف حساب، برچسب‌ها و یادداشت خالی می‌مانند و در فهرست دسته‌بندی/اولویت گزینه «— بدون دسته‌بندی —» و «— تعیین‌نشده —» انتخاب‌شده است؛ اگر همان‌طور ذخیره کنی، خالی می‌مانند." : "Nothing is auto-filled on that path: title, category, priority, merchant, tags and notes stay blank, and the dropdowns start on \u201c\u2014 No category \u2014\u201d / \u201c\u2014 Not set \u2014\u201d; saving them untouched keeps them empty."}</li><li>${lang === "fa" ? "تراکنش‌های بدون دسته‌بندی یا اولویت در گزارش‌ها و نمودار زیر «بدون دسته‌بندی» و «تعیین‌نشده» شمرده می‌شوند، نه زیر یک دسته‌بندی حدسی." : "Transactions without a category or priority are grouped under \u201cUncategorized\u201d and \u201cNot set\u201d in reports and the chart instead of being counted under a guessed category."}</li></ul></div><div class="patch-version"><strong>v1.17</strong><ul><li>${lang === "fa" ? "ثبت از پیامک حالا چند قالب بانکی را می‌شناسد: «بلو» (نام حساب در جمله و تاریخ کامل شمسی)، پیامک‌های فقط-شماره-حساب (حساب/برداشت/مانده) و «بانک ملی ایران» (مبلغ با علامت منفی و تاریخ ماه‌روز با ساعت). الگوی قبلی هم به‌عنوان قالب عمومی می‌ماند." : "SMS import now understands several bank shapes: Bloom (holder name in the sentence, full Jalali date), account-number-only messages (account / withdrawal / balance) and Bank Melli (amount with a trailing minus, month+day date with the time). The old five-line shape stays as the generic template."}</li><li>${lang === "fa" ? "پنجره ثبت از پیامک بخش «قالب‌های پشتیبانی‌شده» را نشان می‌دهد و پیش‌نمایش قبل از ثبت، بانک، نام حساب، شماره حساب، مانده و تاریخ/ساعت را می‌نویسد تا مطمئن شوی قالب درست تشخیص داده شده." : "The import sheet lists the supported formats and its preview shows the bank, account name, account number, balance and date/time before saving, so you can see the right template was picked."}</li><li>${lang === "fa" ? "حساب تراکنش از روی شماره حساب، نام صاحب حساب یا نام بانک پیدا یا ساخته می‌شود و اطلاعاتی که کارت از قبل دارد (شماره کارت، شبا، موجودی) دست‌نخورده می‌ماند؛ در قالب‌هایی که نام بانک ندارند، نام بانک خالی می‌ماند." : "The account is matched by account number, holder name or bank name (or created), and details the card already has are kept; formats without a bank name leave the bank blank."}</li></ul></div><div class="patch-version"><strong>v1.16</strong><ul><li>${lang === "fa" ? "کارت نمودار دایره‌ای صفحه اصلی حالا باز می‌شود: با زدن آن صفحه «جزئیات دسته‌بندی‌ها» باز می‌شود که نمودار بزرگ، سهم هر دسته، مبلغ، تعداد تراکنش و میانگین همان دسته را نشان می‌دهد." : "The home donut chart now opens a Category breakdown page: a larger ring plus each category\u2019s share, amount, transaction count and average."}</li><li>${lang === "fa" ? "در آن صفحه بین «هزینه‌ها» و «درآمدها» جابه‌جا می‌شوی، جزئیات کلی (بازه تاریخ، میانگین ماهانه، فعال‌ترین حساب، بیشترین طرف حساب، بزرگ‌ترین تراکنش، پرتراکنش‌ترین دسته و تفکیک ضروری/غیرضروری) را می‌بینی و با دکمه هر دسته، فهرست تراکنش‌های همان دسته را باز می‌کنی." : "Switch between expenses and income there, see the general numbers (date range, monthly average, most active account, top merchant, largest transaction, busiest category, essential vs optional split), and jump from any category row to its filtered transaction list."}</li></ul></div><div class="patch-version"><strong>v1.15</strong><ul><li>${lang === "fa" ? "پیش‌فرض‌های تراکنش خرد حالا در صفحه «مدیریت داده‌ها» هم هستند: تب «پیش‌فرض‌های خرد» فهرست آن‌ها را نشان می‌دهد و با یک دکمه می‌سازی یا ویرایششان می‌کنی؛ فقط نام و مبلغ لازم است." : "Micro-transaction presets now live in Categories & Custom Data too: a \u201cMicro presets\u201d tab lists them, and one button creates or edits them (only a name and an amount are required)."}</li><li>${lang === "fa" ? "دکمه «مدیریت» کادر پیش‌فرض‌ها به «ویرایش» تبدیل شد: در این حالت با زدن هر پیش‌فرض، همان در فرم ویرایش باز می‌شود (نه اینکه مبلغ را پر کند) و می‌توانی مبلغ و فیلدهایش را عوض کنی یا حذفش کنی." : "The preset box\u2019s Manage button is now Edit: while it is on, tapping a preset opens it for editing instead of filling the form, so you can change or delete it."}</li><li>${lang === "fa" ? "برچسب‌ها دیگر تکراری ساخته نمی‌شوند: هنگام تایپ، املای نزدیک (آ/ا، ی/ي، ک/ك، نیم‌فاصله و فاصله) با برچسب‌های ذخیره‌شده مقایسه می‌شود و همان برچسب قبلی استفاده می‌شود؛ دکمه «افزودن برچسب» هم حذف شد." : "Tags no longer duplicate themselves: typed words are matched against saved labels ignoring آ/ا, ی/ي, ک/ك, ZWNJ and spacing, so the existing label is reused \u2014 and the manual \u201cadd tag\u201d button is gone."}</li></ul></div><div class="patch-version"><strong>v1.14</strong><ul><li>${lang === "fa" ? "پنجره ساخت مورد تازه حالا فیلدهای همان مدل را نشان می‌دهد: حساب علاوه بر نام، بانک، صاحب حساب، شماره کارت، شبا، شماره حساب و موجودی را هم می‌پرسد و ورودی‌ها را بررسی می‌کند." : "The create window now shows the fields of the model it creates: an account also asks for bank, holder, card number, Sheba, account number and balance, and validates them before saving."}</li><li>${lang === "fa" ? "در صفحه مدیریت داده‌ها به‌جای فرم همیشه‌باز، یک دکمه «مورد تازه» بالای فهرست موارد ساخته‌شده است و همان پنجره کامل را باز می‌کند؛ ویرایش هم از همان پنجره انجام می‌شود." : "The Categories & Custom Data page now keeps one \u201cNew item\u201d button above the list of saved items instead of a permanently open form, and edit re-opens the same full window."}</li><li>${lang === "fa" ? "بخش قفل، Face ID و کد بازیابی از پایین تنظیمات جدا شد و صفحه اختصاصی «تنظیمات ← امنیت» را دارد؛ همچنین «مدیریت داده‌ها» به گروه داده و تنظیمات صفحه «بیشتر» منتقل شد." : "The lock, Face ID and recovery code moved off the bottom of Settings onto their own Settings \u2192 Security page, and Categories & Custom Data now sits in the Data & settings group of More."}</li></ul></div><div class="patch-version"><strong>v1.13</strong><ul><li>${lang === "fa" ? "ویرایش یک تراکنش دیگر تاریخش را به امروز تغییر نمی‌دهد؛ تاریخ قبلی حفظ می‌شود." : "Editing a transaction no longer moves it to today \u2014 its own date is kept."}</li><li>${lang === "fa" ? "در فهرست دسته‌بندی و حساب، آخرین گزینه «افزودن جدید» است و پنجره‌ای برای ساختن همان‌جا باز می‌کند؛ فهرست خالی هم پیام «چیزی نیست» می‌دهد." : "The category and account lists end with an \u201cadd new\u201d row that opens a create window; empty lists say so instead of showing nothing."}</li><li>${lang === "fa" ? "برچسب‌هایی که در فرم می‌نویسی خودکار ذخیره می‌شوند و دفعه بعد به‌صورت چیپ می‌بینی؛ دکمه «افزودن برچسب» هم پنجره خودش را دارد." : "Tags typed in the form are saved automatically and show up as chips next time; the \u201cadd tag\u201d chip has its own window."}</li></ul></div><div class="patch-version"><strong>v1.12</strong><ul><li>${lang === "fa" ? "رفع آفست لمس روی گوشی: حالا هر جا را که می‌زنی همان‌جا کار می‌کند (بدون نیاز به چند میلی‌متر پایین‌تر). پیش‌فرض‌های خرد هم فشرده‌تر شدند و می‌توانند همه فیلدهای تراکنش را نگه دارند؛ فقط عنوان و مبلغ لازم است." : "Fixed the on-phone touch offset - taps now register exactly where you press. Micro presets are more compact and can store every transaction field; only title and amount are required."}</li></ul></div><div class="patch-version"><strong>v1.11</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، نوع «خرد» حالا پیش‌فرض‌های خودش را دارد: یک‌بار نام و مبلغ را بساز (مثلاً قهوه ۲۵٬۰۰۰) و بعد با یک ضربه مبلغ و عنوان را پر کن. پیش‌فرض‌ها فقط برای تراکنش خرد نمایش داده می‌شوند و از همان بخش قابل حذف‌اند." : "The micro transaction form now has its own presets: save a name and amount once (e.g. Coffee 25,000) and fill both with a single tap. They only appear for micro transactions and can be removed from the same panel."}</li></ul></div><div class="patch-version"><strong>v1.10</strong><ul><li>${lang === "fa" ? "کد بازیابی فقط همان یک بار تو را وارد برنامه می‌کند و چیزی را پاک نمی‌کند: رمز عبور، Face ID و خود کد بازیابی سر جایشان می‌مانند. اگر کد استفاده شود، تنظیمات → امنیت یادآوری می‌کند که کد تازه‌ای بسازی." : "A recovery code now only signs you in that once \u2014 it no longer clears anything, so the passcode, biometrics and the code itself all stay. When a code has been used, Settings \u2192 Security reminds you to create a fresh one."}</li></ul></div><div class="patch-version"><strong>v1.9</strong><ul><li>${lang === "fa" ? "پنجره «بازیابی دسترسی» حالا یک پنجره مستقل با فهرست روش‌هاست (کد بازیابی، پاک‌کردن داده‌ها) و روش‌های تازه را می‌توان به همین فهرست اضافه کرد. غیرفعال‌کردن قفل برنامه هم پیش از انجام، رمز عبور فعلی را می‌خواهد." : "Recovery now opens its own window listing the available methods (recovery code, erase data), so more can be added to the same list. Turning the app lock off now asks for the current passcode first."}</li></ul></div><div class="patch-version"><strong>v1.8</strong><ul><li>${lang === "fa" ? "کد بازیابی: از تنظیمات → امنیت یک کد بازیابی بساز؛ اگر رمز عبور را فراموش کردی، از صفحه قفل با «رمز عبورم را فراموش کرده‌ام» می‌توانی با همان کد وارد شوی یا در آخرین حالت همه داده‌ها را پاک کنی." : "Recovery code: create one in Settings → Security. If you forget your passcode, the lock screen\u2019s \u201cI forgot my passcode\u201d flow lets you get back in with it \u2014 or, as a last resort, erase the data."}</li></ul></div><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به پایین صفحه چسبیدند و هنگام اسکرول همیشه در دسترس می‌مانند و در پایان فرم سر جای خودشان می‌ایستند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form keeps Save and Cancel pinned to the bottom while you scroll; they settle into place at the end of the form, and fields are roomier so everything stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
+        <details class="patch-notes-card"><summary>${lang === "fa" ? "یادداشت‌های انتشار" : "Patch notes"}</summary><div class="patch-version"><strong>v1.39</strong><ul><li>${lang === "fa" ? "«رنگ‌های انتخاب پروفایل حالا در برگه ساخت هم دیده می‌شوند؛ برای هر پروفایل می‌توان ایموجی انتخاب یا وارد کرد و نمادهای دسته‌بندی و بخش‌های برنامه هم ایموجی شدند.»" : "Profile colours are visible in the create sheet; every profile can have its own emoji, and category plus navigation icons now use emoji with custom emoji input supported."}</li></ul></div><div class="patch-version"><strong>v1.38</strong><ul><li>${lang === "fa" ? "«پروفایل: بالای صفحه «بیشتر» یک کادر پروفایل آمد؛ با زدنش فهرست پروفایل‌ها باز می‌شود و آخر فهرست دکمه «پروفایل تازه» است. هر پروفایل دفتر جداگانه خودش را دارد: تراکنش‌ها، اهداف، دسته‌بندی‌ها، حساب‌ها، ارز و تنظیماتش مستقل است، پس کار و دانشگاه و شخصی با هم قاطی نمی‌شوند.»" : "Profiles: a profile box now sits at the top of More \u2014 tapping it opens the list of profiles, with New profile at the end. Each profile keeps its own books: transactions, goals, categories, accounts, currency and settings are separate, so work, college and personal never mix."}</li><li>${lang === "fa" ? "«هر پروفایل صفحه تنظیمات خودش را دارد: نام، رنگ (که پالت همان پروفایل هم می‌شود)، حالت نمایش، بودجه ماهانه و ارز پیش‌فرض — به‌علاوه ساختن نسخه و حذف. قفل برنامه و شناسه دستگاه بین پروفایل‌ها مشترک می‌مانند تا عوض‌کردن پروفایل هیچ‌وقت قفل را تغییر ندهد.»" : "Every profile has its own settings page: name, colour (which also becomes that profile\u2019s palette), theme, monthly budget and default currency \u2014 plus copy and delete. The app lock and the device identity stay shared, so switching profile can never change who can open the app."}</li></ul></div><div class="patch-version"><strong>v1.37</strong><ul><li>${lang === "fa" ? "«ارسال بازخورد دیگر به‌خاطر عقب‌بودن جدول‌های سرور شکست نمی‌خورد: پیام حتی وقتی سرور به یک مهاجرت نیاز دارد ذخیره می‌شود. اگر واقعاً ارسال ممکن نباشد، به‌جای «دوباره تلاش کن» می‌گوید سرور باید به‌روزرسانی شود.»" : "Sending feedback no longer fails because the server\u2019s tables are behind: the message is stored even when the deployment still needs a migration, and if sending truly cannot work the app says the server needs updating instead of telling you to retry."}</li></ul></div><div class="patch-version"><strong>v1.36</strong><ul><li>${lang === "fa" ? "«دکمه «ورود مدیر» از صفحه بازخورد برداشته شد؛ ورود فقط با همان پنج ضربه روی عنوان صفحه است، پس هیچ دکمه‌ای نگاه کنجکاو را به پنل مدیریت نمی‌برد.»" : "The Admin sign-in button is gone from the Feedback page \u2014 signing in is the five taps on the page title again, so nothing on the page points a curious eye at the admin panel."}</li><li>${lang === "fa" ? "«امکان تازه‌ای برای تلگرام: اسکریپت وب‌هوک حالا می‌تواند بدون هیچ رمزی وضعیت را بررسی کند (--check) و فقط منوی فرمان‌ها را دوباره ثبت کند (--commands)؛ فهرست فرمان‌ها برای گفت‌وگوی خصوصی هم به فارسی ثبت می‌شود.»" : "New Telegram controls: the webhook script can now report what Telegram actually has without any secret (--check) and re-register just the command menu (--commands), and the menu is registered in Persian for the private chat."}</li></ul></div><div class="patch-version"><strong>v1.35</strong><ul><li>${lang === "fa" ? "«ورود مدیر در صفحه بازخورد حالا حتی وقتی جدول‌های سرور به‌روز نشده‌اند کار می‌کند: رمز مدیریت همان چیزی است که ورود را باز می‌کند و کم‌بودن جدول‌ها فقط فهرست پیام‌ها را خالی می‌گذارد، نه ورود را.»" : "Admin sign-in works even when the server\u2019s tables are behind: the page password alone opens the panel, and a missing table only leaves the inbox empty instead of refusing the password."}</li><li>${lang === "fa" ? "«یک دکمه «ورود مدیر» زیر پیام حفظ حریم خصوصی آمد؛ پنج ضربه روی عنوان صفحه هم مثل قبل کار می‌کند. نشست ۱۲ ساعته بعد از بستن و باز کردن برنامه هم می‌ماند.»" : "An Admin sign-in button now sits under the privacy note (five taps on the page title still work), and the 12-hour session survives closing and reopening the app."}</li><li>${lang === "fa" ? "«مدیریت بازخورد در تلگرام کامل شد: پاسخ با ریپلای روی هر خطی که شماره پیام را دارد، و فرمان‌های /list و /show و /delete و /stats کنار /pending و /reply — و منوی فرمان‌ها هم در خود تلگرام ثبت می‌شود.»" : "Feedback management in Telegram is complete: reply to any line that carries a ticket id, plus /list, /show, /delete and /stats next to /pending and /reply \u2014 and the command menu is registered with the bot."}</li></ul></div><div class="patch-version"><strong>v1.34</strong><ul><li>${lang === "fa" ? "«کارت‌های بانکی دیگر یک ردیف متنی با دکمه «بیشتر» نیستند: هر کارت به شکل واقعی خودش کشیده می‌شود — نشان بانک، تراشه، شماره کارت در چهار گروه چهارتایی، موجودی، نام صاحب کارت و برچسب **/۰۰.»" : "Bank cards are no longer a text row with a More button: each card is drawn as the plastic itself \u2014 the bank mark, the chip, the number in four groups of four, the balance, the holder name and the **/00 label."}</li><li>${lang === "fa" ? "«هر بانک ظاهر خودش را دارد و لوگو از روی نام بانکی که انتخاب می‌کنی می‌آید: کارآفرین، ملی و بلو. بانک دیگری هم باشد کارت با ظاهر خنثی و حرف اول نامش ساخته می‌شود، و بانک تازه فقط یک ورودی در فهرست است.»" : "Each bank gets its own artwork, and the logo follows the bank you pick: Karafarin, Melli and Blu. Any other bank still gets a neutral card with its first letter, and adding a bank is a single catalogue entry."}</li><li>${lang === "fa" ? "«دکمه اشتراک‌گذاری یک پنجره باز می‌کند که فیلدهای همان کارت را نشان می‌دهد؛ هر کدام را که لازم داری تیک بزن و کپی کن — یا برای کپی سریع، روی خود مقدار بزن. شماره و شبا بدون فاصله کپی می‌شوند.»" : "Share opens a window listing that card\u2019s fields: tick the ones you need and copy them, or tap a value to copy just that one. Numbers and the Sheba are copied without spaces."}</li><li>${lang === "fa" ? "«با ستاره، یک کارت «کارت اصلی» می‌شود: بالای فهرست می‌آید و ستاره‌اش روشن می‌ماند؛ زدن دوباره ستاره آن را برمی‌دارد.»" : "Starring a card makes it your main card: it moves to the top of the list and its star stays lit; tap the star again to clear it."}</li></ul></div><div class="patch-version"><strong>v1.33</strong><ul><li>${lang === "fa" ? "«هر ردیف تراکنش حالا سه خط است: نماد و عنوان کامل در خط اول، مبلغ و دسته‌بندی در خط دوم، و تاریخ با دکمه‌های ویرایش و حذف در خط سوم. پیش‌تر عنوان با مبلغ و دو دکمه در یک خط شریک بود و روی گوشی فقط چند حرف از آن دیده می‌شد.»" : "Every transaction row is now three lines: icon and the full title on the first, amount and category on the second, and the date with the edit/delete buttons on the third. Before, the title shared one line with the amount and the two buttons, so only a few characters survived on a phone."}</li><li>${lang === "fa" ? "«در صفحه اصلی، دو دکمه ثبت سریع مستقیم زیر کارت موجودی می‌آیند و کارت انگیزه پایین‌تر می‌نشیند. هر بخش تازه‌ی خانه (دکمه‌های ثبت سریع، پیامک، مرور هفته و کارت انگیزه) هم به «سفارشی‌سازی خانه» اضافه شد.»" : "On Home the two quick-entry buttons now sit directly under the balance card, and the motivation card follows them. Every new Home block (quick buttons, SMS import, weekly review and the motivation card) is also in Customize Home."}</li><li>${lang === "fa" ? "«در تنظیمات ← شخصی‌سازی یک دکمه «بازنشانی انگیزه» هست که کل این ویژگی را خاموش می‌کند: پاسخ‌ها و یادآوری‌ها پاک و کارت خانه برداشته می‌شود، اما تراکنش‌ها و بقیه تنظیمات دست‌نخورده می‌مانند.»" : "Settings \u2192 Personalization now has a Reset motivation button that turns the whole feature off: the answers and reminders are cleared and the Home card disappears, while transactions and every other setting stay."}</li><li>${lang === "fa" ? "«کاشی‌های پس‌زمینه دیگر شبیه هم نیستند: هر کاشی یک صفحه کوچک را نشان می‌دهد (رنگ صفحه، سطح کارت رویش و نوار رنگ اصلی) و کد رنگ خودش را هم می‌نویسد.»" : "Background tiles no longer look alike: each one previews a small page (its page colour, the card surface on it and the accent bar) and prints its own colour code."}</li><li>${lang === "fa" ? "«دکمه بازگشت همه صفحه‌ها بررسی و درست شد؛ صفحه بازخورد دکمه بازگشتش کار نمی‌کرد و حالا حتی بعد از فرستادن پیام هم کار می‌کند.»" : "The back button on every page was checked and fixed; the Feedback page one did nothing, and now it works even after sending a message."}</li></ul></div><div class="patch-version"><strong>v1.32</strong><ul><li>${lang === "fa" ? "«تنظیمات ← شخصی‌سازی» حالا چهار پرسش کوتاه می‌پرسد: چه چیزی به تو انگیزه می‌دهد، پیشرفت را چطور ببینی، هر چند وقت یادآوری بگیری و چه چیزی پای کار نگهت می‌دارد. هر پرسش یک پاسخ دارد و یک گزینه خاکستری «به‌زودی» هم کنارش هست. آخرش خلاصه همه انتخاب‌ها را می‌بینی؛ هر مورد را جدا می‌توانی عوض کنی و با «نهایی کردن» ذخیره شود." : "Settings → Personalization now asks four short questions: what motivates you, how progress should look, how often to nudge you, and what keeps you on track. One answer per question, each with a greyed \u201ccoming soon\u201d option. It ends on a summary of every answer; any row can be changed on its own, and Finish saves it."}</li><li>${lang === "fa" ? "انتخاب‌های تو واقعاً برنامه را عوض می‌کنند: داشبورد یک کارت انگیزه با همان سبک نشان می‌دهد (مسیر نشانه‌ها، ثبت سریع، امتیاز روزهای فعال یا نشان‌ها) و یادآوری‌ها با همان لحن و همان فاصله‌ای می‌آیند که انتخاب کردی. اگر مرورگر اجازه پیام سیستمی ندهد، یادآوری به‌جای گم‌شدن، داخل برنامه به‌صورت نواری نشان داده می‌شود." : "The answers actually change the app: the dashboard shows a motivation card in that style (milestone rail, quick add, active-days score or badges), and reminders arrive in the tone and at the interval you chose. If the browser refuses system notifications, the reminder appears in the app as a banner instead of being dropped."}</li></ul></div><div class="patch-version"><strong>v1.31</strong><ul><li>${lang === "fa" ? "کیبورد دیگر چیزی را قایم نمی‌کند: وقتی تایپ می‌کنی، صفحه روی ناحیه‌ای که کیبورد باقی می‌گذارد تنظیم می‌شود، کادری که در آن می‌نویسی به وسط می‌آید و دکمه‌های ثبت/انصراف و انتهای صفحه بیرون از کیبورد می‌مانند (پیش‌تر تیتر فرم زیر کیبورد می‌رفت و ته صفحه هم دیگر اسکرول نمی‌شد)." : "The keyboard no longer hides anything: while typing, the page fits the area the keyboard leaves, the field you are in is scrolled into the middle of it, and Save/Cancel plus the end of the page stay above the keyboard (before, the form's fields sat underneath it and the bottom of the page could not be reached)."}</li><li>${lang === "fa" ? "نماد و رنگ در ساخت مورد تازه دیگر محدود به چند گزینه نیست: هر ایموجی را می‌توانی در کادر نماد بنویسی و رنگ دلخواهت را از چرخ رنگ یا با کد رنگ (#27765B) بگذاری." : "Icon and colour are no longer limited to a few presets: type any emoji in the icon box and pick any colour from the wheel or by hex code (#27765B)."}</li><li>${lang === "fa" ? 'هر پیام و هشدار حالا دکمه بستن (×) دارد: نوار پیام پایین صفحه و خطاهای داخل فرم با یک ضربه کنار می\u200cروند و روی محتوایی که می\u200cخواهی بخوانی نمی\u200cمانند.' : 'Every message and warning now has a close (×): the toast at the bottom and the inline form errors go away with one tap instead of sitting over the thing you are trying to read.'}</li></ul></div><div class="patch-version"><strong>v1.30</strong><ul><li>${lang === "fa" ? "مبدل ارز حالا دوطرفه است: یک ارز در برابر ارز دیگر (دلار به تومان، ین به یورو، هر جفت دیگری) با دو کادر مبلغ و انتخاب ارز، دکمه «جابه‌جایی ارزها» که مبلغ را هم با خودش می‌برد، و زیرش همان مبلغ در همه ارزهای دیگر که با یک ضربه مقصد می‌شود؛ تومان هم یک ارز معمولی در فهرست است." : "The converter is now two-way: any currency against any other (dollar to Toman, yen to euro, any pair), with an amount box and a picker on each side, a Swap button that carries the amount with it, and the same amount in every other currency underneath - tap a row to make it the target. Toman is just another currency in the list."}</li></ul></div><div class="patch-version"><strong>v1.29</strong><ul><li>${lang === "fa" ? "در صفحه بازخورد، رمز مدیر از کد ماشین جدا شد: رمزی که در برنامه وارد می‌کنی فقط یک نشست ۱۲ ساعته می‌سازد و کد ماشین دیگر در هیچ مرورگری وارد نمی‌شود. هر دستگاه هم هویت خودش را دارد؛ مثل یک حساب، سرور می‌داند پیام از کدام دستگاه است و همان دستگاه می‌تواند همه پیام‌هایش را ببیند — بدون ثبت‌نام. به پیام‌های بازخورد می‌توانی مستقیم در تلگرام جواب بدهی: روی همان پیام اعلان Reply کن یا بنویس «/reply FB-XXXXXX متن» و «/pending» فهرست منتظرها را می‌آورد. دیگر تیک «فرستادن نسخه و زبان» نیست؛ نسخه و زبان همیشه با پیام می‌روند. داده‌های موجود روی دستگاه دست‌نخورده می‌مانند." : "The admin password is now separate from the machine code: what you type in the app only buys a 12-hour session, and the machine code never enters a browser. Each device also carries its own identity, so - like an account, but without signing up - the server knows which device sent a message and that device can read all of its own messages. You can answer tickets straight from Telegram: reply to the notification, or send “/reply FB-XXXXXX your answer”; “/pending” lists what is waiting. The “send version and language” switch is gone - they always travel with the message. Existing data on the device is untouched."}</li></ul></div><div class="patch-version"><strong>v1.28</strong><ul><li>${lang === "fa" ? "در صفحه بازخورد، اگر کد مدیر را روی دستگاهت وارد کرده باشی یک دکمه «مدیریت» می‌بینی: همه پیام‌های رسیده، فیلتر در انتظار/پاسخ داده و پاسخ دادن همان‌جا، بدون باز کردن سایت جدا." : "The Feedback page now grows a Manage button on a device that holds the admin token: every ticket, pending/answered filters and replying right there, no separate site."}</li><li>${lang === "fa" ? "کسی که کد مدیر را ندارد نه دکمه‌ای می‌بیند و نه درخواستی می‌فرستد؛ خودِ کد از پنج ضربه پشت‌سرهم روی عنوان صفحه باز می‌شود و فقط در حافظه رمزنگاری‌شده همین دستگاه می‌ماند." : "Anyone without the token sees no button and triggers no request: the sign-in opens from five taps on the page title, and the token is kept only in this device\u2019s encrypted store."}</li></ul></div><div class="patch-version"><strong>v1.27</strong><ul><li>${lang === "fa" ? "صفحه «بازخورد» به انتهای «بیشتر» اضافه شد: ایده، انتقاد یا مشکل را می‌نویسی و می‌فرستی؛ پاسخ من زیر همان پیام، در همان صفحه می‌آید و برچسب «پاسخ داده شد» می‌خورد." : "A Feedback page now sits at the end of More: write an idea, a critic or a problem and send it; my reply appears under that same message on that page, marked as answered."}</li><li>${lang === "fa" ? "داده‌های مالی همچنان روی دستگاه می‌مانند: فقط همان متنی که می‌نویسی فرستاده می‌شود (به‌همراه نسخه و زبان برنامه، اگر تیکش را برداری نه) و هر پیام فقط از همین دستگاه خوانده می‌شود." : "Your ledger still never leaves the device: only the text you type is sent (plus the app version and language unless you untick that), and each message can only be read from the device that sent it."}</li><li>${lang === "fa" ? "هر پیام شماره خودش را دارد (مثل FB-7K3QX9) و با «حذف» از سرور هم پاک می‌شود." : "Every message gets its own number (like FB-7K3QX9) and Delete removes it from the server as well."}</li></ul></div><div class="patch-version"><strong>v1.26</strong><ul><li>${lang === "fa" ? "هر کادر متنی یک دکمه کوچک × دارد که همان کادر را پاک می‌کند؛ جای دکمه با راست‌به‌چپ یا چپ‌به‌راست بودن هر کادر تعیین می‌شود (در فارسی سمت چپ، در انگلیسی سمت راست) و برای مقادیری که همیشه انگلیسی‌اند مثل شماره کارت، شبا و کد رنگ هم سمت راست می‌نشیند." : "Every text box has a small × button that empties just that box. It follows each box\u2019s own direction (left in Persian, right in English) and sits on the right for values that are always LTR, such as the card number, Sheba and colour codes."}</li><li>${lang === "fa" ? "فرم اهداف و فرم افزودن مبلغ به هدف حالا همان میان‌بُرهای فرم تراکنش را دارند: + هزار، + میلیون، +100k، +500k، +1M و ضریب‌های × ۱٬۰۰۰ و × ۱٬۰۰۰٬۰۰۰؛ همه فرم‌ها از یک قطعه مشترک ساخته می‌شوند تا دیگر از هم عقب نمانند." : "The goal form and the add-to-goal form now use the transaction form\u2019s shortcuts: +1,000, +1M, +100k, +500k, +1M and the × 1,000 / × 1,000,000 multipliers. All three forms share one component, so they cannot drift apart again."}</li><li>${lang === "fa" ? "برنامه خودش را بروز می‌کند: با بازگشت به برنامه و هرچند دقیقه یک‌بار نسخه تازه بررسی می‌شود و بعد از گرفتن آن، برنامه یک‌بار خودش را دوباره باز می‌کند؛ از تنظیمات ← درباره برنامه هم دکمه «بررسی بروزرسانی» و نسخه در حال اجرا را می‌بینی." : "The app updates itself: it checks for a new build when you come back to it and every few minutes, and reopens once with the new version. Settings → About shows the running version and a \u201cCheck for updates\u201d button."}</li></ul></div><div class="patch-version"><strong>v1.25</strong><ul><li>${lang === "fa" ? "برچسبی که در فرم تراکنش تایپ می‌کنی همان لحظه به‌صورت چیپ نشان داده و هایلایت می‌شود (با خط‌چین، چون هنوز ذخیره نشده)؛ با ثبت تراکنش به فهرست برچسب‌ها می‌رود." : "A label typed in the transaction form now appears as a highlighted chip right away (dashed, because it is not saved yet), and joins the saved labels when the transaction is created."}</li><li>${lang === "fa" ? "پیام «پیش‌نویس بازیابی شد» فقط یک‌بار هنگام باز شدن فرم با پیش‌نویس می‌آید؛ با اولین لمس هر فیلد یا تغییر نوع تراکنش محو می‌شود و تا باز شدن بعدی برنمی‌گردد." : "The \u201cdraft restored\u201d notice appears once when the sheet opens with a draft, fades as soon as you touch a field or switch the transaction type, and stays away until the next open."}</li><li>${lang === "fa" ? "صفحه پشتیبان‌گیری دو تب شد: «انتقال داده» (خروجی و ورودی JSON/CSV) و «نگهداری» (بروزرسانی داده‌ها، بازنشانی و پاک‌سازی) تا اسکرول بلندش کوتاه شود." : "The Backup page now has two tabs \u2014 Transfer (JSON/CSV export and import) and Maintenance (refresh, reset, erase) \u2014 so its long scroll is gone."}</li></ul></div><div class="patch-version"><strong>v1.24</strong><ul><li>${lang === "fa" ? "فیلدها دیگر خودشان صفحه را جابه‌جا نمی‌کنند؛ با زدن روی هر کادر فقط همان کادر فعال می‌شود و دکمه‌های ثبت و انصراف همان‌جای همیشگی پایین می‌مانند." : "Focusing a field no longer moves the page: the field just takes the focus, and Save/Cancel stay pinned at the bottom."}</li><li>${lang === "fa" ? "زیر فیلد برچسب یک راهنمای کوتاه آمد: «برچسب‌ها را با ویرگول جدا کن»." : "A short line under the labels field: \u201cSeparate labels with commas\u201d."}</li><li>${lang === "fa" ? "متن‌های راهنمای برنامه کوتاه شدند؛ همه در یک جمله." : "In-app hints and descriptions are now one short sentence each."}</li><li>${lang === "fa" ? "در مرور هفته، عددهای نمودار دایره‌ای از داخل دایره بیرون آمدند و زیرش نشستند." : "In the weekly review the ring chart's numbers moved out of the circle and sit below it."}</li><li>${lang === "fa" ? "دو نمودار تازه به مرور هفته اضافه شد: میله‌ای روزانه (بالای خط مثبت، پایین منفی) و میله‌ای دسته‌های هزینه." : "The weekly review gained two charts: a daily bar chart (up above the line, down below) and category bars."}</li></ul></div><div class="patch-version"><strong>v1.23</strong><ul><li>${lang === "fa" ? "عنوان و مبلغ تراکنش دوباره اجباری شدند: اگر یکی‌شان خالی باشد تراکنش ثبت نمی‌شود، همان فیلد قرمز می‌شود و نشانگر داخلش می‌رود. مبلغ هم بالاتر از عنوان و بالای برچسب‌ها نشسته است." : "Title and amount are required again: with either one empty the transaction is not saved, the field is marked and the cursor lands in it. The amount field now also sits above the title, above the labels field."}</li><li>${lang === "fa" ? "برچسب تازه فقط وقتی ساخته می‌شود که تراکنشش ثبت شود؛ تایپ کردن در فیلد برچسب (یا بستن فرم) دیگر خودبه‌خود برچسب جدید نمی‌سازد." : "A new label is only created once its transaction is saved: typing in the label field (or closing the sheet) no longer registers labels on its own."}</li><li>${lang === "fa" ? "فهرست تراکنش‌ها دقیق‌تر مرتب می‌شود: روز هر تراکنش از تاریخ خودش خوانده می‌شود (با پشتیبان تاریخ شمسی برای رکوردهای قدیمی) و تاریخ‌هایی که روز‌اول یا با نقطه نوشته می‌شوند دیگر به‌جای امروز خوانده نمی‌شوند." : "The transaction list is ordered more reliably: each row's day comes from its own date (with a Jalali fallback for older records), and day-first or dotted dates are now read instead of silently becoming today."}</li><li>${lang === "fa" ? "وقتی داخل یک فیلد تایپ می‌کنی، صفحه خودش را جابه‌جا می‌کند تا فیلد وسط بخش دیده‌شده بالای کیبورد بیفتد و همان لحظه چیزی را که می‌نویسی ببینی." : "While you type, the page scrolls so the focused field sits in the middle of the area left above the keyboard, so what you type stays visible."}</li><li>${lang === "fa" ? "رمز عبور برنامه حداکثر ۶ رقم است: هم در فیلد و هم در ذخیره‌سازی محدود شده و پیام خطا هم ۴ تا ۶ رقم را می‌گوید." : "The app passcode is at most six digits now, enforced in the field and on save, and the error message asks for 4 to 6 digits."}</li></ul></div><div class="patch-version"><strong>v1.22</strong><ul><li>${lang === "fa" ? "دکمه دوم پنجره پیامک («ثبت و ویرایش جزئیات») تراکنش را فقط با همان چیزهایی که پیامک دارد می‌سازد و بلافاصله فرم ویرایش همان تراکنش را باز می‌کند؛ نشانگر داخل فیلد عنوان است تا بقیه را خودت پر کنی. با دکمه اول («تحلیل و ثبت تراکنش») مثل قبل همه‌چیز با مقدارهای پیش‌فرض ثبت می‌شود." : "The SMS sheet's second button (\u201cSave & edit details\u201d) creates the transaction with only what the message carries, then opens that transaction's edit form straight away with the cursor in the title field so the rest can be typed in. The first button (\u201cParse and save transaction\u201d) still saves with the usual defaults."}</li></ul></div><div class="patch-version"><strong>v1.21</strong><ul><li>${lang === "fa" ? "نام صفحه‌ها روشن‌تر شد: صفحه پشتیبان‌گیری حالا «پشتیبان‌گیری» نام دارد و «مدیریت داده» عنوان صفحه دسته‌بندی‌ها، برچسب‌ها و حساب‌ها شد." : "Clearer page names: the backup page is now called \u201cBackup\u201d, and \u201cData Management\u201d became the title of the categories, labels and accounts page."}</li><li>${lang === "fa" ? "در صفحه پشتیبان‌گیری، خروجی و ورودی فایل (JSON و CSV) داخل یک کارت جداگانه قرار گرفت؛ بروزرسانی داده‌ها و پاک‌سازی هم کارت‌های خودشان را دارند." : "On the backup page, file export and import (JSON and CSV) now sit in their own card, while \u201crefresh data\u201d and the reset actions keep cards of their own."}</li><li>${lang === "fa" ? "برچسب‌هایی که در فرم تراکنش انتخاب می‌شوند هایلایت می‌مانند؛ با زدن دوباره همان برچسب از تراکنش حذف می‌شود." : "Labels selected in the transaction form stay highlighted, and tapping a highlighted label again takes it off the transaction."}</li><li>${lang === "fa" ? "پیام «پیش‌نویس قبلی بازیابی شد» دیگر وسط پر کردن فرم ظاهر نمی‌شود؛ پیش‌نویس فقط وقتی ذخیره می‌شود که فرم را ببندی و پیام هم فقط هنگام باز شدن دوباره فرم نمایش داده می‌شود." : "The \u201cprevious draft restored\u201d notice no longer pops up while you are filling the form: the draft is stored when you close the sheet, and the notice appears only when you open it again."}</li></ul></div><div class="patch-version"><strong>v1.20</strong><ul><li>${lang === "fa" ? "از صفحه اصلی، دکمه «مرور هفته» یک صفحه کامل باز می‌کند: همه تراکنش‌های همان هفته گروه‌بندی‌شده، پولی که به اهداف رفته، نمودار درآمد و هزینه روزبه‌روز، حلقه دسته‌بندی هزینه‌ها و منبع درآمد. با «هفته قبل» می‌توانی هفته‌های گذشته را هم مرور کنی." : "A \u201cWeekly review\u201d button on Home opens a full page: every transaction of that week grouped by day, the money moved into goals, a day-by-day income vs. expense chart, and rings for spending categories and income sources. \u201cPrevious week\u201d walks back through older weeks."}</li><li>${lang === "fa" ? "انتهای صفحه یک مرور قدم‌به‌قدم (با همان ظاهر راهنمای اولیه) دارد و بعدش پیشنهادهایی برای هفته بعد؛ این پیشنهادها فقط از روی همین اعداد ساخته می‌شوند (بدون هوش مصنوعی): سقف هزینه، محدود کردن بزرگ‌ترین دسته، واریز به اهداف و صرفه‌جویی روی تراکنش‌های خرد." : "The page ends with a step-by-step review in the same style as the first-run walkthrough, then a plan for next week. The plan is pure arithmetic, no AI: a spending cap, a cap on your biggest category, a goal deposit and savings on micro transactions."}</li><li>${lang === "fa" ? "بخش «نگاهی به هفته قبل» دو هفته را مقایسه می‌کند و با یک برچسب ارزیابی (خوب / قابل قبول / نیازمند توجه) می‌گوید خرجت بهتر شده یا نه." : "A \u201cA look at last week\u201d card compares the two weeks and gives a verdict badge (good / fair / needs attention) on whether your spending improved."}</li></ul></div><div class="patch-version"><strong>v1.19</strong><ul><li>${lang === "fa" ? "در فرم تراکنش، اگر عنوان خالی بماند «بی نام» و اگر مبلغ خالی بماند «۰» ثبت می‌شود؛ دیگر پیام خطا جلوی ذخیره را نمی‌گیرد." : "Leaving the title blank now saves the transaction as \u201cUntitled\u201d, and leaving the amount blank saves 0 \u2014 the form no longer blocks the save with an error."}</li><li>${lang === "fa" ? "تشخیص تکراری: اگر تراکنشی با همان عنوان و همان مبلغ قبلاً ثبت شده باشد، پیش از ذخیره یک هشدار نشان داده می‌شود و فقط با تأیید «باز هم ثبت کن» تراکنش دوم ساخته می‌شود. عنوان‌ها با اغماض (فاصله، ا/آ، ی/ي، ک/ك و رقم فارسی) مقایسه می‌شوند." : "Duplicate detection: if a transaction with the same title and the same amount already exists, a warning appears before saving and the second one is only created after \u201cSave anyway\u201d. Titles are compared leniently (spacing, ا/آ, ی/ي, ک/ك and Persian digits)."}</li></ul></div><div class="patch-version"><strong>v1.18</strong><ul><li>${lang === "fa" ? "در پنجره ثبت از پیامک یک دکمه دوم اضافه شد: «ثبت و ویرایش جزئیات». با آن فقط همان چیزی که پیامک دارد (نوع، مبلغ، حساب و تاریخ) ثبت می‌شود و فرم ویرایش همان تراکنش باز می‌شود تا عنوان و بقیه را خودت پر کنی." : "The SMS sheet has a second button, \u201cSave & edit details\u201d: it stores only what the message actually contains (type, amount, account, date) and opens that transaction\u2019s edit form so you can fill in the title and the rest."}</li><li>${lang === "fa" ? "در این مسیر هیچ فیلدی خودکار پر نمی‌شود: عنوان، دسته‌بندی، اولویت، طرف حساب، برچسب‌ها و یادداشت خالی می‌مانند و در فهرست دسته‌بندی/اولویت گزینه «— بدون دسته‌بندی —» و «— تعیین‌نشده —» انتخاب‌شده است؛ اگر همان‌طور ذخیره کنی، خالی می‌مانند." : "Nothing is auto-filled on that path: title, category, priority, merchant, tags and notes stay blank, and the dropdowns start on \u201c\u2014 No category \u2014\u201d / \u201c\u2014 Not set \u2014\u201d; saving them untouched keeps them empty."}</li><li>${lang === "fa" ? "تراکنش‌های بدون دسته‌بندی یا اولویت در گزارش‌ها و نمودار زیر «بدون دسته‌بندی» و «تعیین‌نشده» شمرده می‌شوند، نه زیر یک دسته‌بندی حدسی." : "Transactions without a category or priority are grouped under \u201cUncategorized\u201d and \u201cNot set\u201d in reports and the chart instead of being counted under a guessed category."}</li></ul></div><div class="patch-version"><strong>v1.17</strong><ul><li>${lang === "fa" ? "ثبت از پیامک حالا چند قالب بانکی را می‌شناسد: «بلو» (نام حساب در جمله و تاریخ کامل شمسی)، پیامک‌های فقط-شماره-حساب (حساب/برداشت/مانده) و «بانک ملی ایران» (مبلغ با علامت منفی و تاریخ ماه‌روز با ساعت). الگوی قبلی هم به‌عنوان قالب عمومی می‌ماند." : "SMS import now understands several bank shapes: Bloom (holder name in the sentence, full Jalali date), account-number-only messages (account / withdrawal / balance) and Bank Melli (amount with a trailing minus, month+day date with the time). The old five-line shape stays as the generic template."}</li><li>${lang === "fa" ? "پنجره ثبت از پیامک بخش «قالب‌های پشتیبانی‌شده» را نشان می‌دهد و پیش‌نمایش قبل از ثبت، بانک، نام حساب، شماره حساب، مانده و تاریخ/ساعت را می‌نویسد تا مطمئن شوی قالب درست تشخیص داده شده." : "The import sheet lists the supported formats and its preview shows the bank, account name, account number, balance and date/time before saving, so you can see the right template was picked."}</li><li>${lang === "fa" ? "حساب تراکنش از روی شماره حساب، نام صاحب حساب یا نام بانک پیدا یا ساخته می‌شود و اطلاعاتی که کارت از قبل دارد (شماره کارت، شبا، موجودی) دست‌نخورده می‌ماند؛ در قالب‌هایی که نام بانک ندارند، نام بانک خالی می‌ماند." : "The account is matched by account number, holder name or bank name (or created), and details the card already has are kept; formats without a bank name leave the bank blank."}</li></ul></div><div class="patch-version"><strong>v1.16</strong><ul><li>${lang === "fa" ? "کارت نمودار دایره‌ای صفحه اصلی حالا باز می‌شود: با زدن آن صفحه «جزئیات دسته‌بندی‌ها» باز می‌شود که نمودار بزرگ، سهم هر دسته، مبلغ، تعداد تراکنش و میانگین همان دسته را نشان می‌دهد." : "The home donut chart now opens a Category breakdown page: a larger ring plus each category\u2019s share, amount, transaction count and average."}</li><li>${lang === "fa" ? "در آن صفحه بین «هزینه‌ها» و «درآمدها» جابه‌جا می‌شوی، جزئیات کلی (بازه تاریخ، میانگین ماهانه، فعال‌ترین حساب، بیشترین طرف حساب، بزرگ‌ترین تراکنش، پرتراکنش‌ترین دسته و تفکیک ضروری/غیرضروری) را می‌بینی و با دکمه هر دسته، فهرست تراکنش‌های همان دسته را باز می‌کنی." : "Switch between expenses and income there, see the general numbers (date range, monthly average, most active account, top merchant, largest transaction, busiest category, essential vs optional split), and jump from any category row to its filtered transaction list."}</li></ul></div><div class="patch-version"><strong>v1.15</strong><ul><li>${lang === "fa" ? "پیش‌فرض‌های تراکنش خرد حالا در صفحه «مدیریت داده‌ها» هم هستند: تب «پیش‌فرض‌های خرد» فهرست آن‌ها را نشان می‌دهد و با یک دکمه می‌سازی یا ویرایششان می‌کنی؛ فقط نام و مبلغ لازم است." : "Micro-transaction presets now live in Categories & Custom Data too: a \u201cMicro presets\u201d tab lists them, and one button creates or edits them (only a name and an amount are required)."}</li><li>${lang === "fa" ? "دکمه «مدیریت» کادر پیش‌فرض‌ها به «ویرایش» تبدیل شد: در این حالت با زدن هر پیش‌فرض، همان در فرم ویرایش باز می‌شود (نه اینکه مبلغ را پر کند) و می‌توانی مبلغ و فیلدهایش را عوض کنی یا حذفش کنی." : "The preset box\u2019s Manage button is now Edit: while it is on, tapping a preset opens it for editing instead of filling the form, so you can change or delete it."}</li><li>${lang === "fa" ? "برچسب‌ها دیگر تکراری ساخته نمی‌شوند: هنگام تایپ، املای نزدیک (آ/ا، ی/ي، ک/ك، نیم‌فاصله و فاصله) با برچسب‌های ذخیره‌شده مقایسه می‌شود و همان برچسب قبلی استفاده می‌شود؛ دکمه «افزودن برچسب» هم حذف شد." : "Tags no longer duplicate themselves: typed words are matched against saved labels ignoring آ/ا, ی/ي, ک/ك, ZWNJ and spacing, so the existing label is reused \u2014 and the manual \u201cadd tag\u201d button is gone."}</li></ul></div><div class="patch-version"><strong>v1.14</strong><ul><li>${lang === "fa" ? "پنجره ساخت مورد تازه حالا فیلدهای همان مدل را نشان می‌دهد: حساب علاوه بر نام، بانک، صاحب حساب، شماره کارت، شبا، شماره حساب و موجودی را هم می‌پرسد و ورودی‌ها را بررسی می‌کند." : "The create window now shows the fields of the model it creates: an account also asks for bank, holder, card number, Sheba, account number and balance, and validates them before saving."}</li><li>${lang === "fa" ? "در صفحه مدیریت داده‌ها به‌جای فرم همیشه‌باز، یک دکمه «مورد تازه» بالای فهرست موارد ساخته‌شده است و همان پنجره کامل را باز می‌کند؛ ویرایش هم از همان پنجره انجام می‌شود." : "The Categories & Custom Data page now keeps one \u201cNew item\u201d button above the list of saved items instead of a permanently open form, and edit re-opens the same full window."}</li><li>${lang === "fa" ? "بخش قفل، Face ID و کد بازیابی از پایین تنظیمات جدا شد و صفحه اختصاصی «تنظیمات ← امنیت» را دارد؛ همچنین «مدیریت داده‌ها» به گروه داده و تنظیمات صفحه «بیشتر» منتقل شد." : "The lock, Face ID and recovery code moved off the bottom of Settings onto their own Settings \u2192 Security page, and Categories & Custom Data now sits in the Data & settings group of More."}</li></ul></div><div class="patch-version"><strong>v1.13</strong><ul><li>${lang === "fa" ? "ویرایش یک تراکنش دیگر تاریخش را به امروز تغییر نمی‌دهد؛ تاریخ قبلی حفظ می‌شود." : "Editing a transaction no longer moves it to today \u2014 its own date is kept."}</li><li>${lang === "fa" ? "در فهرست دسته‌بندی و حساب، آخرین گزینه «افزودن جدید» است و پنجره‌ای برای ساختن همان‌جا باز می‌کند؛ فهرست خالی هم پیام «چیزی نیست» می‌دهد." : "The category and account lists end with an \u201cadd new\u201d row that opens a create window; empty lists say so instead of showing nothing."}</li><li>${lang === "fa" ? "برچسب‌هایی که در فرم می‌نویسی خودکار ذخیره می‌شوند و دفعه بعد به‌صورت چیپ می‌بینی؛ دکمه «افزودن برچسب» هم پنجره خودش را دارد." : "Tags typed in the form are saved automatically and show up as chips next time; the \u201cadd tag\u201d chip has its own window."}</li></ul></div><div class="patch-version"><strong>v1.12</strong><ul><li>${lang === "fa" ? "رفع آفست لمس روی گوشی: حالا هر جا را که می‌زنی همان‌جا کار می‌کند (بدون نیاز به چند میلی‌متر پایین‌تر). پیش‌فرض‌های خرد هم فشرده‌تر شدند و می‌توانند همه فیلدهای تراکنش را نگه دارند؛ فقط عنوان و مبلغ لازم است." : "Fixed the on-phone touch offset - taps now register exactly where you press. Micro presets are more compact and can store every transaction field; only title and amount are required."}</li></ul></div><div class="patch-version"><strong>v1.11</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، نوع «خرد» حالا پیش‌فرض‌های خودش را دارد: یک‌بار نام و مبلغ را بساز (مثلاً قهوه ۲۵٬۰۰۰) و بعد با یک ضربه مبلغ و عنوان را پر کن. پیش‌فرض‌ها فقط برای تراکنش خرد نمایش داده می‌شوند و از همان بخش قابل حذف‌اند." : "The micro transaction form now has its own presets: save a name and amount once (e.g. Coffee 25,000) and fill both with a single tap. They only appear for micro transactions and can be removed from the same panel."}</li></ul></div><div class="patch-version"><strong>v1.10</strong><ul><li>${lang === "fa" ? "کد بازیابی فقط همان یک بار تو را وارد برنامه می‌کند و چیزی را پاک نمی‌کند: رمز عبور، Face ID و خود کد بازیابی سر جایشان می‌مانند. اگر کد استفاده شود، تنظیمات → امنیت یادآوری می‌کند که کد تازه‌ای بسازی." : "A recovery code now only signs you in that once \u2014 it no longer clears anything, so the passcode, biometrics and the code itself all stay. When a code has been used, Settings \u2192 Security reminds you to create a fresh one."}</li></ul></div><div class="patch-version"><strong>v1.9</strong><ul><li>${lang === "fa" ? "پنجره «بازیابی دسترسی» حالا یک پنجره مستقل با فهرست روش‌هاست (کد بازیابی، پاک‌کردن داده‌ها) و روش‌های تازه را می‌توان به همین فهرست اضافه کرد. غیرفعال‌کردن قفل برنامه هم پیش از انجام، رمز عبور فعلی را می‌خواهد." : "Recovery now opens its own window listing the available methods (recovery code, erase data), so more can be added to the same list. Turning the app lock off now asks for the current passcode first."}</li></ul></div><div class="patch-version"><strong>v1.8</strong><ul><li>${lang === "fa" ? "کد بازیابی: از تنظیمات → امنیت یک کد بازیابی بساز؛ اگر رمز عبور را فراموش کردی، از صفحه قفل با «رمز عبورم را فراموش کرده‌ام» می‌توانی با همان کد وارد شوی یا در آخرین حالت همه داده‌ها را پاک کنی." : "Recovery code: create one in Settings → Security. If you forget your passcode, the lock screen\u2019s \u201cI forgot my passcode\u201d flow lets you get back in with it \u2014 or, as a last resort, erase the data."}</li></ul></div><div class="patch-version"><strong>v1.7</strong><ul><li>${lang === "fa" ? "در فرم ثبت تراکنش، دکمه‌های ثبت و انصراف به پایین صفحه چسبیدند و هنگام اسکرول همیشه در دسترس می‌مانند و در پایان فرم سر جای خودشان می‌ایستند؛ فاصله بین فیلدها هم بیشتر شد تا همه بخش‌ها راحت دیده و لمس شوند." : "The new-transaction form keeps Save and Cancel pinned to the bottom while you scroll; they settle into place at the end of the form, and fields are roomier so everything stays visible and tappable."}</li></ul></div><div class="patch-version"><strong>v1.6</strong><ul><li>${lang === "fa" ? "نوار «واگرد» هنگام حذف تراکنش حالا یک نوار زمان سه‌ثانیه‌ای دارد که خالی می‌شود و بعد کادر با یک حرکت نرم به بالا از صفحه خارج می‌شود." : "The delete undo banner now shows a three-second countdown bar that drains, after which it glides up and out of the screen."}</li></ul></div><div class="patch-version"><strong>v1.5</strong><ul><li>${lang === "fa" ? "نصب تازه دیگر داده نمونه ندارد: فقط دسته‌بندی‌ها و حساب‌های لازم ساخته می‌شوند. آموزش گام‌به‌گام در اولین اجرا (قابل رد کردن) و قابل اجرای دوباره از «بیشتر» → «راهنمای شروع»." : "Fresh installs no longer ship demo data — only the starter categories and accounts. A skippable first-run walkthrough, replayable from More → Getting started."}</li></ul></div><div class="patch-version"><strong>v1.4</strong><ul><li>${lang === "fa" ? "مرتب‌سازی صفحه «بیشتر» در سه گروه ابزارها، داده و تنظیمات، درباره؛ و بازچینش تنظیمات در کارت‌های موضوعی با کنترل‌های جمع‌وجور." : "More hub grouped into Tools, Data & settings and About; Settings sorted into themed cards with tidier controls."}</li></ul></div><div class="patch-version"><strong>v1.3</strong><ul><li>${lang === "fa" ? "پالت سفارشی: گزینه «سفارشی» با دایره انتخاب رنگ، اسلایدر روشنایی و ورود کد رنگ (HEX/RGB)." : "Custom palette: a “Custom” option with a circular color wheel, lightness slider and HEX/RGB color-code entry."}</li></ul></div><div class="patch-version"><strong>v1.2</strong><ul><li>${lang === "fa" ? "بازطراحی ظاهری نسخه آیفون: داک پنج‌گزینه‌ای (خانه، تراکنش‌ها، ثبت جدید، اهداف، بیشتر) و صفحه «بیشتر» برای ابزارها و تنظیمات." : "Redesigned iPhone UI: a five-item dock (Home, Transactions, Add, Goals, More) with tools and settings grouped under More."}</li><li>${lang === "fa" ? "پنهان‌سازی مبالغ با دکمه چشم در بالای صفحه؛ گروه‌بندی روزانه تراکنش‌ها و نمایش مجموع مبالغ فیلترشده." : "Hide amounts with the eye button in the top bar; transactions are grouped by day with filtered totals."}</li></ul></div><div class="patch-version"><strong>v1.1</strong><ul><li>${lang === "fa" ? "افزودن ثبت خودکار تراکنش و به‌روزرسانی مانده کارت از پیامک بانکی." : "Added automatic transaction import and card-balance updates from bank SMS."}</li><li>${lang === "fa" ? "الهام‌گرفته از آقای علی نظرزاده." : "Inspired by Mr. Ali Nazarzadeh."}</li></ul></div></details>
       </section>
     `;
 
@@ -5513,17 +5513,8 @@ function renderTransactions(container) {
   // --- First-run walkthrough (replayable from More -> Getting started) ---
   // Each step is pure copy + an emoji, so the tour stays language-aware and
   // works with no extra assets. The last step points users back to More.
-  // Line icons keep the tour crisp on every device (emoji glyphs are not
-  // guaranteed by the bundled fonts and render as tofu boxes).
-  const TUTORIAL_ICONS = {
-    welcome: '<path d="M12 3v2M4.9 4.9l1.4 1.4M3 12h2M19 12h2M17.7 6.3l1.4-1.4"/><path d="M8 20a4 4 0 0 1 8 0"/><circle cx="12" cy="12" r="3.2"/>',
-    add: '<path d="M12 5v14M5 12h14"/>',
-    list: '<path d="M4 6h16M4 12h16M4 18h10"/>',
-    target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.4"/>',
-    grid: '<path d="M4 6h16M4 12h16M4 18h16"/>',
-    gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/>',
-    check: '<path d="M4.5 12.5 9 17l10.5-10.5"/>'
-  };
+  // Emoji icon names keep the walkthrough aligned with the app's emoji system.
+  const TUTORIAL_ICONS = { welcome: "👋", add: "➕", list: "🧾", target: "🎯", grid: "🧭", gear: "⚙️", check: "✅" };
 
   const TUTORIAL_STEPS = [
     { icon: "welcome", title: "tut_welcome_title", body: "tut_welcome_body" },
@@ -5536,8 +5527,7 @@ function renderTransactions(container) {
   ];
 
   function tutorialIconSvg(name) {
-    const paths = TUTORIAL_ICONS[name] || TUTORIAL_ICONS.check;
-    return `<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+    return `<span class="emoji-ui-icon" aria-hidden="true">${TUTORIAL_ICONS[name] || "✅"}</span>`;
   }
 
   let tutorialStepIndex = 0;
@@ -5678,25 +5668,13 @@ function renderTransactions(container) {
   // Icons for the option rows, in the walkthrough's line style so the two
   // windows read as one family.
   const MOTIVATION_ICONS = {
-    chart: '<path d="M4 20V5M4 20h16"/><path d="M8 20v-6M12.5 20V9M17 20v-9.5"/>',
-    spark: '<path d="M12 3.5 13.6 9l5.4 1.6L13.6 12 12 17.5 10.4 12 5 10.6 10.4 9Z"/>',
-    handshake: '<path d="M3 11.5 7 7.5l3.4 3.4a1.6 1.6 0 0 0 2.3 0L16 7.5l5 4"/><path d="M7 16.5 10.4 20l4.6-4.6 2-2"/>',
-    medal: '<circle cx="12" cy="14.5" r="4.5"/><path d="M8.5 10 6 3.5h12L15.5 10"/>',
-    pen: '<path d="M4 20h4L20 8l-4-4L4 16v4Z"/><path d="m14.5 5.5 4 4"/>',
-    flag: '<path d="M6 21V4"/><path d="M6 4h11l-2 4 2 4H6"/>',
-    trend: '<path d="M3 17l5.5-5.5 3.5 3.5L21 6"/><path d="M15 6h6v6"/>',
-    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
-    sun: '<circle cx="12" cy="12" r="3.6"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>',
-    calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v3.5M16 3v3.5"/>',
-    moon: '<path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/>',
-    bell: '<path d="M6.5 17V11a5.5 5.5 0 0 1 11 0v6"/><path d="M4.5 17h15l-1.2 1.8H5.7Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
-    target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.4"/>',
-    users: '<circle cx="9" cy="9" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><path d="M16 6.2a3.2 3.2 0 0 1 0 6.1"/><path d="M17.5 14.6a5.5 5.5 0 0 1 3 4.9"/>'
+    chart: "📊", spark: "✨", handshake: "🤝", medal: "🏅", pen: "✍️", flag: "🚩",
+    trend: "📈", clock: "⏰", sun: "☀️", calendar: "📅", moon: "🌙", bell: "🔔",
+    target: "🎯", users: "👥"
   };
 
   function motivationIconSvg(name) {
-    const paths = MOTIVATION_ICONS[name] || MOTIVATION_ICONS.spark;
-    return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+    return `<span class="emoji-ui-icon" aria-hidden="true">${MOTIVATION_ICONS[name] || "✨"}</span>`;
   }
 
   // `{token}` substitution for the two or three numbers a line needs.
@@ -6328,23 +6306,14 @@ function renderTransactions(container) {
     });
   }
 
-  // Line icons for the More hub rows (stroke-based, currentColor).
+  // Emoji-based navigation icons match the custom emoji icon vocabulary.
   const MORE_ICONS = {
-    cms: '<path d="M4 5h16M4 12h16M4 19h10"/><circle cx="19" cy="19" r="2"/>',
-    converter: '<path d="M4 8h13m0 0-3-3m3 3-3 3M20 16H7m0 0 3-3m-3 3 3 3"/>',
-    cards: '<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6 15h4"/>',
-    reports: '<path d="M4 20V9m5 11V5m5 15v-7m5 7V8"/>',
-    backup: '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/><path d="M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
-    security: '<path d="M12 3.2 20 6v6c0 4.4-3.2 7.9-8 8.8-4.8-.9-8-4.4-8-8.8V6Z"/><path d="M9.2 12.2l2 2 3.6-3.8"/>',
-    settings: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/>',
-    terms: '<path d="M7 3h7l4 4v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
-    guide: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1 1-1.1 1.8v.4"/><path d="M12 17.2h.01"/>',
-    feedback: '<path d="M21 11.6a8.4 8.4 0 0 1-8.5 8.4H8.6L4 22l1.3-4.3A8.4 8.4 0 1 1 21 11.6Z"/><path d="M8.6 10.6h6.8M8.6 14.2h4"/>'
+    cms: "🗂️", converter: "🔄", cards: "💳", reports: "📊", backup: "🗄️",
+    security: "🛡️", settings: "⚙️", terms: "📄", guide: "❔", feedback: "💬", trash: "🗑️"
   };
 
   function moreIconSvg(name) {
-    const paths = MORE_ICONS[name] || MORE_ICONS.settings;
-    return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+    return MORE_ICONS[name] || "⚙️";
   }
 
   function moreRowHtml(tab, icon, title, sub, lang) {
@@ -6358,14 +6327,14 @@ function renderTransactions(container) {
 
   // --- Profiles -------------------------------------------------------------
   // The box at the top of More names the open profile and the dropdown under it
-  // lists every profile plus "New profile" at the end of the list. No picture, by
-  // request: the colour dot and the name carry the identity.
+  // lists every profile plus "New profile" at the end of the list. An emoji and
+  // palette colour make each profile recognisable at a glance.
   function profileBoxHtml(activeProfile, profileName, profileList, lang) {
     const color = activeProfile.color || "classic";
     return `
       <section class="ios-card profile-box" aria-label="${escapeHtml(tr("profile_title", lang))}">
         <button type="button" class="profile-box-main" id="btnProfileMenu" aria-expanded="false" aria-controls="profileMenu" aria-haspopup="listbox">
-          <span class="profile-dot" data-profile-color="${color}" aria-hidden="true"></span>
+          <span class="profile-dot" data-profile-color="${color}" aria-hidden="true">${escapeHtml(activeProfile.icon || "👤")}</span>
           <span class="profile-box-info">
             <small>${escapeHtml(tr("profile_active_label", lang))}</small>
             <strong id="profileBoxName">${escapeHtml(profileName)}</strong>
@@ -6380,7 +6349,7 @@ function renderTransactions(container) {
             .map(
               (profile) => `
             <button type="button" class="profile-menu-row${profile.active ? " active" : ""}" role="option" aria-selected="${profile.active}" data-profile-switch="${profile.id}">
-              <span class="profile-dot" data-profile-color="${profile.color}" aria-hidden="true"></span>
+              <span class="profile-dot" data-profile-color="${profile.color}" aria-hidden="true">${escapeHtml(profile.icon || "👤")}</span>
               <span class="profile-menu-info">
                 <strong>${escapeHtml(profile.name || tr("profile_default_name", lang))}</strong>
                 <small>${escapeHtml(
@@ -6442,6 +6411,13 @@ function renderTransactions(container) {
             tr("profile_name_placeholder", lang)
           )}" />
         </label>
+        <div class="setting-block">
+          <div class="setting-block-head"><strong>${escapeHtml(tr("profile_icon", lang))}</strong></div>
+          <div class="profile-icon-row" id="profileSettingsIcons" role="group" aria-label="${escapeHtml(tr("profile_icon", lang))}">
+            ${PROFILE_ICONS.map((icon) => `<button type="button" class="profile-icon-choice${icon === (profile.icon || "👤") ? " active" : ""}" data-profile-icon="${escapeHtml(icon)}" aria-label="${escapeHtml(icon)}" aria-pressed="${icon === (profile.icon || "👤")}">${escapeHtml(icon)}</button>`).join("")}
+          </div>
+          <input type="text" id="profileIconInput" class="text-input profile-icon-input" maxlength="16" value="${escapeHtml(profile.icon || "👤")}" aria-label="${escapeHtml(tr("profile_icon", lang))}" />
+        </div>
         <div class="setting-block">
           <div class="setting-block-head"><strong>${escapeHtml(tr("profile_color", lang))}</strong><small>${escapeHtml(
             tr("profile_color_sub", lang)
@@ -6533,6 +6509,25 @@ function renderTransactions(container) {
       nameInput.addEventListener("change", commit);
       nameInput.addEventListener("blur", commit);
     }
+    const iconInput = container.querySelector("#profileIconInput");
+    const commitIcon = (icon) => {
+      const cleaned = normalizeCustomIcon(icon) || "👤";
+      Store.updateProfileAppearance(id, { icon: cleaned });
+      if (iconInput) iconInput.value = cleaned;
+      container.querySelectorAll("[data-profile-icon]").forEach((button) => {
+        const active = button.getAttribute("data-profile-icon") === cleaned;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+      const dot = document.querySelector("#btnProfileMenu .profile-dot");
+      if (dot) dot.textContent = cleaned;
+      container.querySelectorAll("#profileSettingsIcons [data-profile-icon]").forEach((button) => button.classList.toggle("active", button.dataset.profileIcon === cleaned));
+    };
+    if (iconInput) {
+      iconInput.addEventListener("change", () => commitIcon(iconInput.value));
+      iconInput.addEventListener("blur", () => commitIcon(iconInput.value));
+    }
+    container.querySelectorAll("[data-profile-icon]").forEach((button) => button.addEventListener("click", () => commitIcon(button.dataset.profileIcon)));
     container.querySelectorAll("[data-profile-color-pick]").forEach((swatch) => {
       swatch.addEventListener("click", () => {
         const color = swatch.getAttribute("data-profile-color-pick");
@@ -6635,7 +6630,7 @@ function renderTransactions(container) {
     }
   }
 
-  // A small sheet for naming a new profile and picking its colour.
+  // A small sheet for naming a new profile and choosing its emoji and colour.
   function openProfileCreateSheet() {
     const lang = getLang();
     const overlay = document.getElementById("profileSheet");
@@ -6644,6 +6639,11 @@ function renderTransactions(container) {
     const nameInput = document.getElementById("profileSheetName");
     nameInput.value = "";
     overlay.dataset.picked = Store.PROFILE_COLORS[Store.listProfiles().length % Store.PROFILE_COLORS.length];
+    overlay.dataset.icon = "👤";
+    const iconInput = document.getElementById("profileSheetIcon");
+    const iconList = document.getElementById("profileSheetIcons");
+    if (iconInput) iconInput.value = overlay.dataset.icon;
+    if (iconList) iconList.innerHTML = PROFILE_ICONS.map((icon) => `<button type="button" class="profile-icon-choice${icon === overlay.dataset.icon ? " active" : ""}" data-profile-sheet-icon="${escapeHtml(icon)}" aria-label="${escapeHtml(icon)}" aria-pressed="${icon === overlay.dataset.icon}">${escapeHtml(icon)}</button>`).join("");
     list.innerHTML = Store.PROFILE_COLORS.map(
       (id) =>
         `<button type="button" class="profile-color${id === overlay.dataset.picked ? " active" : ""}" data-profile-sheet-color="${id}" aria-pressed="${
@@ -6659,6 +6659,20 @@ function renderTransactions(container) {
     if (!overlay) return;
     const nameInput = document.getElementById("profileSheetName");
     const colors = document.getElementById("profileSheetColors");
+    const icons = document.getElementById("profileSheetIcons");
+    const iconInput = document.getElementById("profileSheetIcon");
+    if (icons) icons.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-profile-sheet-icon]");
+      if (!btn) return;
+      overlay.dataset.icon = btn.dataset.profileSheetIcon;
+      if (iconInput) iconInput.value = overlay.dataset.icon;
+      icons.querySelectorAll("[data-profile-sheet-icon]").forEach((option) => {
+        const active = option === btn;
+        option.classList.toggle("active", active);
+        option.setAttribute("aria-pressed", String(active));
+      });
+    });
+    if (iconInput) iconInput.addEventListener("input", () => { overlay.dataset.icon = normalizeCustomIcon(iconInput.value) || "👤"; });
     const create = document.getElementById("btnProfileCreate");
     const cancel = document.getElementById("btnProfileCancel");
     if (colors) {
@@ -6681,7 +6695,7 @@ function renderTransactions(container) {
         nameInput.focus();
         return;
       }
-      const created = Store.createProfile(name, { color: overlay.dataset.picked || "classic" });
+      const created = Store.createProfile(name, { color: overlay.dataset.picked || "classic", icon: normalizeCustomIcon(iconInput && iconInput.value) || overlay.dataset.icon || "👤" });
       closeProfileCreateSheet();
       if (!created) return;
       // A new profile is empty by design; land on More so the box shows it.
@@ -7995,7 +8009,6 @@ function renderTransactions(container) {
     const sheet = document.getElementById("txModalSheet");
     modal.classList.add("open");
 
-    const icons = ["🎯", "💻", "✈️", "🏠", "🚗", "🎓", "💍", "🛡️", "🛍️", "📈"];
     const curIcon = existing ? existing.icon : "🎯";
 
     sheet.innerHTML = `
@@ -8028,11 +8041,7 @@ function renderTransactions(container) {
       <div class="filter-selects-row form-group">
         <div>
           <label class="form-label">${tr("goal_lbl_icon", lang)}</label>
-          <select class="ios-select" id="gIcon">
-            ${icons
-              .map((ic) => `<option value="${ic}" ${ic === curIcon ? "selected" : ""}>${ic}</option>`)
-              .join("")}
-          </select>
+          <input type="text" class="ios-input" id="gIcon" maxlength="16" value="${escapeHtml(curIcon)}" placeholder="🎯" aria-label="${escapeHtml(tr("goal_lbl_icon", lang))}" />
         </div>
         <div>
           <label class="form-label">${tr("goal_lbl_deadline", lang)}</label>
@@ -8088,7 +8097,7 @@ function renderTransactions(container) {
         id: goalId,
         title,
         target_toman: target,
-        icon: document.getElementById("gIcon").value,
+        icon: normalizeCustomIcon(document.getElementById("gIcon").value) || "🎯",
         deadline: document.getElementById("gDeadline").value.trim(),
         notes: document.getElementById("gNotes").value.trim()
       });
@@ -8115,7 +8124,7 @@ function renderTransactions(container) {
     sheet.innerHTML = `
       <div class="sheet-handle"></div>
       <div class="card-header">
-        <h3 class="card-title">${goal.icon || "🎯"} ${tr("goal_entry_modal_title", lang)}: ${escapeHtml(goal.title)}</h3>
+        <h3 class="card-title">${escapeHtml(goal.icon || "🎯")} ${tr("goal_entry_modal_title", lang)}: ${escapeHtml(goal.title)}</h3>
         <button class="icon-pill-btn" id="btnCloseModal">✕</button>
       </div>
 
@@ -8315,7 +8324,8 @@ function renderTransactions(container) {
   // while an account also carries bank, holder, card, IBAN, account number and
   // balance. The window renders the fields for the type it is handed, so the
   // transaction form and the CMS manager both create full records.
-  const QUICK_CREATE_GLYPHS = ["◍", "▤", "◈", "⌂", "⇄", "✚", "▷", "◆", "▥", "○", "▣", "▭"];
+  const QUICK_CREATE_GLYPHS = ["🛒", "🍔", "🏠", "🚗", "💊", "🎬", "📚", "💼", "💳", "🎁", "📈", "✨"];
+  const PROFILE_ICONS = ["👤", "🏠", "💼", "🎓", "💰", "🚗", "✈️", "🎯", "🐱", "🌟"];
   const QUICK_CREATE_COLORS = ["#10B981", "#F59E0B", "#3B82F6", "#8B5CF6", "#EC4899", "#14B8A6", "#EF4444", "#64748B"];
 
   // Extra model fields, per list type. Kept declarative so adding a field to a
@@ -8403,7 +8413,10 @@ function renderTransactions(container) {
   function normalizeCustomIcon(value) {
     const text = String(value || "").trim();
     if (!text) return "";
-    return Array.from(text).slice(0, 4).join("");
+    const segments = typeof Intl !== "undefined" && Intl.Segmenter
+      ? Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text), (part) => part.segment)
+      : Array.from(text);
+    return segments.slice(0, 4).join("");
   }
 
   function renderQuickCreateChoices() {
@@ -8417,7 +8430,7 @@ function renderTransactions(container) {
         ? `<button type="button" class="quick-create-swatch active is-custom" data-quick-icon="${escapeHtml(customIcon)}" aria-pressed="true">${escapeHtml(customIcon)}</button>`
         : "") + QUICK_CREATE_GLYPHS.map(
         (glyph) =>
-          `<button type="button" class="quick-create-swatch${glyph === quickCreateState.icon ? " active" : ""}" data-quick-icon="${escapeHtml(glyph)}" aria-pressed="${glyph === quickCreateState.icon}">${glyph}</button>`
+          `<button type="button" class="quick-create-swatch${glyph === quickCreateState.icon ? " active" : ""}" data-quick-icon="${escapeHtml(glyph)}" aria-pressed="${glyph === quickCreateState.icon}">${escapeHtml(glyph)}</button>`
       ).join("");
       icons.querySelectorAll("[data-quick-icon]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -8859,7 +8872,7 @@ function renderTransactions(container) {
     const current = selectNewCode || select.value;
     if (kind === "account") {
       select.innerHTML = ACCOUNTS.map(
-        (account) => `<option value="${escapeHtml(account.id)}">${account.icon} ${escapeHtml(account[lang])}</option>`
+        (account) => `<option value="${escapeHtml(account.id)}">${escapeHtml(account.icon)} ${escapeHtml(account[lang])}</option>`
       ).join("");
       if (!ACCOUNTS.length) {
         select.innerHTML = `<option value="" disabled>${tr("sel_empty_account", lang)}</option>`;
@@ -8870,7 +8883,7 @@ function renderTransactions(container) {
     }
     const relevant = CATEGORIES.filter((category) => category.type === modalState.tx_type);
     select.innerHTML = relevant
-      .map((category) => `<option value="${escapeHtml(category.id)}">${category.icon} ${category[lang]}</option>`)
+      .map((category) => `<option value="${escapeHtml(category.id)}">${escapeHtml(category.icon)} ${escapeHtml(category[lang])}</option>`)
       .join("");
     if (!relevant.length) {
       select.innerHTML = `<option value="" disabled>${tr("sel_empty_category", lang)}</option>`;
@@ -8910,7 +8923,7 @@ function renderTransactions(container) {
       titleKey: "recovery_option_code",
       hintKey: "recovery_option_code_hint",
       icon:
-        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="4"/><path d="M12 12h9"/><path d="M17.5 12v3"/><path d="M20 12v2"/></svg>',
+        "🔑",
       isAvailable: () => Boolean(normalizeRecoveryCode(Store.getSettings().app_recovery_code)),
       unavailableKey: "recovery_not_set_hint",
       run: () => openRecoveryCodeView()
@@ -8920,7 +8933,7 @@ function renderTransactions(container) {
       titleKey: "recovery_option_erase",
       hintKey: "recovery_option_erase_hint",
       icon:
-        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/></svg>',
+        "🗑️",
       danger: true,
       isAvailable: () => true,
       run: () => eraseEverythingFromLock()
@@ -8958,7 +8971,7 @@ function renderTransactions(container) {
     recoveryMethodList.innerHTML = RECOVERY_METHODS.map((method) => {
       const available = method.isAvailable();
       return `<button type="button" class="recovery-option${method.danger ? " is-danger" : ""}" data-recovery-method="${method.id}" aria-disabled="${available ? "false" : "true"}">
-        <span class="recovery-option-icon" aria-hidden="true">${method.icon}</span>
+        <span class="recovery-option-icon" aria-hidden="true">${escapeHtml(method.icon)}</span>
         <span class="recovery-option-text">
           <strong>${tr(method.titleKey, lang)}</strong>
           <small>${tr(available ? method.hintKey : method.unavailableKey || method.hintKey, lang)}</small>
@@ -9242,14 +9255,14 @@ function renderTransactions(container) {
     const catIsBlank = Boolean(existing && !formData && !preferredCat);
     const catOptionsHtml = (() => {
       const options = relevantCats.map(
-        (c) => `<option value="${c.id}" ${c.id === selectedCat ? "selected" : ""}>${c.icon} ${c[lang]}</option>`
+        (c) => `<option value="${c.id}" ${c.id === selectedCat ? "selected" : ""}>${escapeHtml(c.icon)} ${escapeHtml(c[lang])}</option>`
       );
       if (catIsBlank) {
         options.unshift(`<option value="" selected>${tr("sel_no_category", lang)}</option>`);
       }
       if (!relevantCats.some((c) => c.id === selectedCat) && selectedCat) {
         const meta = getCategoryMeta(selectedCat);
-        options.unshift(`<option value="${escapeHtml(selectedCat)}" selected>${meta.icon} ${meta[lang]}</option>`);
+        options.unshift(`<option value="${escapeHtml(selectedCat)}" selected>${escapeHtml(meta.icon)} ${escapeHtml(meta[lang])}</option>`);
       }
       if (!options.length) {
         options.push(`<option value="" disabled selected>${tr("sel_empty_category", lang)}</option>`);
@@ -9420,7 +9433,7 @@ function renderTransactions(container) {
             ${ACCOUNTS.length
               ? ACCOUNTS.map(
                   (a) =>
-                    `<option value="${escapeHtml(a.id)}" ${a.id === selectedAcc ? "selected" : ""}>${a.icon} ${escapeHtml(a[lang])}</option>`
+                    `<option value="${escapeHtml(a.id)}" ${a.id === selectedAcc ? "selected" : ""}>${escapeHtml(a.icon)} ${escapeHtml(a[lang])}</option>`
                 ).join("")
               : `<option value="" disabled selected>${tr("sel_empty_account", lang)}</option>`}
             <option value="__create__">${tr("sel_add_account", lang)}</option>
@@ -9476,7 +9489,7 @@ function renderTransactions(container) {
         <div class="chip-row" id="fTagChips">
           ${CUSTOM_TAGS.map(
             (tg) =>
-              `<button type="button" class="chip-btn tag-chip" aria-pressed="false" data-add-tag="${escapeHtml(tg[lang] || tg.fa)}">${tg.icon ? tg.icon + " " : ""}${escapeHtml(tg[lang] || tg.fa)}</button>`
+              `<button type="button" class="chip-btn tag-chip" aria-pressed="false" data-add-tag="${escapeHtml(tg[lang] || tg.fa)}">${tg.icon ? escapeHtml(tg.icon) + " " : ""}${escapeHtml(tg[lang] || tg.fa)}</button>`
           ).join("")}
         </div>
       </div>
@@ -9601,7 +9614,7 @@ function renderTransactions(container) {
       row.innerHTML =
         CUSTOM_TAGS.map(
           (tag) =>
-            `<button type="button" class="chip-btn tag-chip" aria-pressed="false" data-add-tag="${escapeHtml(tag[lang] || tag.fa)}">${tag.icon ? tag.icon + " " : ""}${escapeHtml(tag[lang] || tag.fa)}</button>`
+            `<button type="button" class="chip-btn tag-chip" aria-pressed="false" data-add-tag="${escapeHtml(tag[lang] || tag.fa)}">${tag.icon ? escapeHtml(tag.icon) + " " : ""}${escapeHtml(tag[lang] || tag.fa)}</button>`
         ).join("") +
         fresh
           .map(

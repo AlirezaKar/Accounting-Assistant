@@ -226,7 +226,8 @@ async function main(){
  w.fetch=realFetch;
  d.querySelector('[data-tab="more"]').click();
  assert(d.querySelector('#iosContent [data-go-tab="cms"]'),'back to the More hub');
- assert(d.querySelectorAll('#iosContent .setting-row .setting-icon svg').length===9);
+ assert(d.querySelectorAll('#iosContent .setting-row .setting-icon').length===9);
+ assert(!d.querySelector('#iosContent .setting-row .setting-icon svg'),'the More hub uses emoji icons');
  // Labels: the CMS page is now "Data management" and the backup page is "Backup".
  const moreRowTitle=(tab)=>d.querySelector(`#iosContent [data-go-tab="${tab}"] strong`).textContent.trim();
  assert.equal(moreRowTitle('cms'),'مدیریت داده');
@@ -1103,7 +1104,7 @@ const copyFields=[...d.querySelectorAll('.copy-field')];assert.equal(copyFields.
  // Tutorial-style review + a rule-based plan.
  const steps=[...weekContent.querySelectorAll('.week-step')];
  assert(steps.length>=3,'the review has walkthrough-style steps');
- assert(steps.every(step=>step.querySelector('.week-step-badge svg')&&step.querySelector('p').textContent.length>20));
+ assert(steps.every(step=>step.querySelector('.week-step-badge .emoji-ui-icon')&&step.querySelector('p').textContent.length>20));
  const recs=[...weekContent.querySelectorAll('.week-rec-list li')].map(li=>li.textContent.trim());
  assert(recs.length>=2&&recs.length<=4,'next week gets a short plan');
  assert(recs.every(text=>text.length>15));
@@ -1144,6 +1145,19 @@ const copyFields=[...d.querySelectorAll('.copy-field')];assert.equal(copyFields.
  w.eval(fs.readFileSync(root+'js/secure-storage.js','utf8'));
  const reopened=await w.SecureStorage.decryptState(raw);
  assert(reopened.cms_items.some(c=>c.card_number==='6037991461584087'));
- assert.deepEqual(errors,[]);console.log('PASS: encrypted storage and backups; layered calendar; Today; v2 dock, More hub, mask, day groups; single converter; card balance; native numeric-keyboard amount entry; swipe back; PIN/biometric unlock; undo; post-save navigation; drafts; theme palettes, custom accent/background and design tokens.');w.close();
+ // The profile creator renders coloured swatches and saves a custom multi-codepoint emoji.
+ const profileCss=fs.readFileSync(root+'css/styles.css','utf8');
+ assert(profileCss.includes('.profile-color-row [data-profile-color=\"classic\"] { background: #15966b; }'),'profile swatches have visible fills');
+ d.querySelector('[data-tab=\"more\"]').click();
+ d.querySelector('#btnProfileMenu').click();
+ d.querySelector('#btnProfileNew').click();
+ assert.equal(d.querySelectorAll('#profileSheetColors [data-profile-sheet-color]').length,7);
+ const profileName=d.getElementById('profileSheetName');profileName.value='Emoji profile';
+ const profileIcon=d.getElementById('profileSheetIcon');profileIcon.value='👩🏽‍💻';profileIcon.dispatchEvent(new w.Event('input',{bubbles:true}));
+ d.querySelector('#profileSheetColors [data-profile-sheet-color=\"violet\"]').click();
+ d.getElementById('btnProfileCreate').click();
+ assert.equal(w.AppStore.getActiveProfile().icon,'👩🏽‍💻');
+ assert.equal(w.AppStore.getActiveProfile().color,'violet');
+ assert.deepEqual(errors,[]);console.log('PASS: encrypted storage and backups; layered calendar; Today; emoji profiles and visible swatches; v2 dock, More hub, mask, day groups; single converter; card balance; native numeric-keyboard amount entry; swipe back; PIN/biometric unlock; undo; post-save navigation; drafts; theme palettes, custom accent/background and design tokens.');w.close();
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

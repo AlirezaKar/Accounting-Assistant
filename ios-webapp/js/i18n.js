@@ -7,30 +7,30 @@
 window.AppI18n = (() => {
   const DEFAULT_CATEGORIES = [
     // Expense / Purchase Categories
-    { id: "groceries", type: "expense", icon: "▤", color: "#10B981", fa: "خوراک و سوپرمارکت", en: "Groceries & Supermarket" },
-    { id: "restaurant", type: "expense", icon: "◍", color: "#F59E0B", fa: "رستوران و کافه", en: "Restaurant & Cafe" },
-    { id: "transport", type: "expense", icon: "⇄", color: "#3B82F6", fa: "حمل‌ونقل و اسنپ", en: "Transport & Taxi/Fuel" },
-    { id: "housing_bills", type: "expense", icon: "⌂", color: "#6366F1", fa: "قبوض، شارژ و اجاره", en: "Rent, Bills & Utilities" },
-    { id: "shopping", type: "expense", icon: "◈", color: "#EC4899", fa: "خرید پوشاک و لوازم", en: "Shopping & Electronics" },
-    { id: "health", type: "expense", icon: "✚", color: "#EF4444", fa: "سلامت، دارو و درمان", en: "Health & Medical" },
-    { id: "entertainment", type: "expense", icon: "▷", color: "#8B5CF6", fa: "تفریح، اینترنت و اشتراک", en: "Entertainment & Subscriptions" },
-    { id: "installments", type: "expense", icon: "◆", color: "#F97316", fa: "اقساط، وام و بدهی", en: "Loans & Installments" },
-    { id: "education", type: "expense", icon: "▥", color: "#14B8A6", fa: "آموزش، کتاب و دوره", en: "Education & Books" },
-    { id: "other_expense", type: "expense", icon: "○", color: "#64748B", fa: "سایر هزینه‌ها", en: "Other Expenses" },
+    { id: "groceries", type: "expense", icon: "🛒", color: "#10B981", fa: "خوراک و سوپرمارکت", en: "Groceries & Supermarket" },
+    { id: "restaurant", type: "expense", icon: "🍽️", color: "#F59E0B", fa: "رستوران و کافه", en: "Restaurant & Cafe" },
+    { id: "transport", type: "expense", icon: "🚗", color: "#3B82F6", fa: "حمل‌ونقل و اسنپ", en: "Transport & Taxi/Fuel" },
+    { id: "housing_bills", type: "expense", icon: "🏠", color: "#6366F1", fa: "قبوض، شارژ و اجاره", en: "Rent, Bills & Utilities" },
+    { id: "shopping", type: "expense", icon: "🛍️", color: "#EC4899", fa: "خرید پوشاک و لوازم", en: "Shopping & Electronics" },
+    { id: "health", type: "expense", icon: "💊", color: "#EF4444", fa: "سلامت، دارو و درمان", en: "Health & Medical" },
+    { id: "entertainment", type: "expense", icon: "🎬", color: "#8B5CF6", fa: "تفریح، اینترنت و اشتراک", en: "Entertainment & Subscriptions" },
+    { id: "installments", type: "expense", icon: "💳", color: "#F97316", fa: "اقساط، وام و بدهی", en: "Loans & Installments" },
+    { id: "education", type: "expense", icon: "📚", color: "#14B8A6", fa: "آموزش، کتاب و دوره", en: "Education & Books" },
+    { id: "other_expense", type: "expense", icon: "📦", color: "#64748B", fa: "سایر هزینه‌ها", en: "Other Expenses" },
     // Income Categories
-    { id: "salary", type: "income", icon: "▣", color: "#10B981", fa: "حقوق و دستمزد", en: "Salary & Wages" },
-    { id: "freelance", type: "income", icon: "▭", color: "#3B82F6", fa: "فریلنسری و پروژه", en: "Freelance & Projects" },
-    { id: "investment", type: "income", icon: "▲", color: "#8B5CF6", fa: "سود سرمایه‌گذاری و بانکی", en: "Investment & Interest" },
-    { id: "sales", type: "income", icon: "★", color: "#F59E0B", fa: "فروش کالا یا خدمات", en: "Sales & Business" },
-    { id: "gift", type: "income", icon: "◇", color: "#EC4899", fa: "هدیه و پاداش", en: "Gifts & Bonuses" },
-    { id: "other_income", type: "income", icon: "●", color: "#14B8A6", fa: "سایر درآمدها", en: "Other Income" },
+    { id: "salary", type: "income", icon: "💰", color: "#10B981", fa: "حقوق و دستمزد", en: "Salary & Wages" },
+    { id: "freelance", type: "income", icon: "💼", color: "#3B82F6", fa: "فریلنسری و پروژه", en: "Freelance & Projects" },
+    { id: "investment", type: "income", icon: "📈", color: "#8B5CF6", fa: "سود سرمایه‌گذاری و بانکی", en: "Investment & Interest" },
+    { id: "sales", type: "income", icon: "⭐", color: "#F59E0B", fa: "فروش کالا یا خدمات", en: "Sales & Business" },
+    { id: "gift", type: "income", icon: "🎁", color: "#EC4899", fa: "هدیه و پاداش", en: "Gifts & Bonuses" },
+    { id: "other_income", type: "income", icon: "✨", color: "#14B8A6", fa: "سایر درآمدها", en: "Other Income" },
     // Micro-transaction Categories (small, routine & repeatable daily costs)
-    { id: "micro_commute", type: "micro", icon: "⇢", color: "#0EA5E9", fa: "رفت‌وآمد روزانه", en: "Daily Commute" },
+    { id: "micro_commute", type: "micro", icon: "🚶", color: "#0EA5E9", fa: "رفت‌وآمد روزانه", en: "Daily Commute" },
     { id: "micro_coffee", type: "micro", icon: "☕", color: "#F59E0B", fa: "قهوه و میان‌وعده", en: "Coffee & Snacks" },
-    { id: "micro_transit", type: "micro", icon: "⇠", color: "#8B5CF6", fa: "بلیط و کرایه", en: "Tickets & Fares" },
-    { id: "micro_parking", type: "micro", icon: "◐", color: "#14B8A6", fa: "پارکینگ و عوارض", en: "Parking & Tolls" },
-    { id: "micro_daily", type: "micro", icon: "▤", color: "#EC4899", fa: "خریدهای خرد روزانه", en: "Small Daily Purchases" },
-    { id: "other_micro", type: "micro", icon: "◍", color: "#64748B", fa: "سایر هزینه‌های خرد", en: "Other Micro" },
+    { id: "micro_transit", type: "micro", icon: "🚌", color: "#8B5CF6", fa: "بلیط و کرایه", en: "Tickets & Fares" },
+    { id: "micro_parking", type: "micro", icon: "🅿️", color: "#14B8A6", fa: "پارکینگ و عوارض", en: "Parking & Tolls" },
+    { id: "micro_daily", type: "micro", icon: "🧾", color: "#EC4899", fa: "خریدهای خرد روزانه", en: "Small Daily Purchases" },
+    { id: "other_micro", type: "micro", icon: "🍽️", color: "#64748B", fa: "سایر هزینه‌های خرد", en: "Other Micro" },
     { id: "unknown", type: "expense", icon: "❔", color: "#94A3B8", fa: "ناشناس", en: "Unknown" }
   ];
 
@@ -54,40 +54,40 @@ window.AppI18n = (() => {
   }
 
   const DEFAULT_ACCOUNTS = [
-    { id: "main_card", icon: "⇄", color: "#6366F1", fa: "کارت بانکی اصلی", en: "Main Bank Card" },
-    { id: "savings_card", icon: "⌂", color: "#10B981", fa: "کارت پس‌انداز", en: "Savings Account" },
-    { id: "cash_wallet", icon: "◈", color: "#F59E0B", fa: "کیف پول / نقدی", en: "Cash Wallet" },
-    { id: "secondary_card", icon: "✚", color: "#3B82F6", fa: "کارت بانکی دوم", en: "Secondary Card" },
-    { id: "crypto_forex", icon: "▷", color: "#8B5CF6", fa: "حساب ارزی / طلا", en: "FX / Gold Wallet" }
+    { id: "main_card", icon: "💳", color: "#6366F1", fa: "کارت بانکی اصلی", en: "Main Bank Card" },
+    { id: "savings_card", icon: "🏦", color: "#10B981", fa: "کارت پس‌انداز", en: "Savings Account" },
+    { id: "cash_wallet", icon: "💵", color: "#F59E0B", fa: "کیف پول / نقدی", en: "Cash Wallet" },
+    { id: "secondary_card", icon: "💳", color: "#3B82F6", fa: "کارت بانکی دوم", en: "Secondary Card" },
+    { id: "crypto_forex", icon: "🌐", color: "#8B5CF6", fa: "حساب ارزی / طلا", en: "FX / Gold Wallet" }
   ];
 
   const DEFAULT_NECESSITY_LEVELS = [
-    { id: "essential", icon: "◆", color: "#10B981", fa: "ضروری (نیاز اصلی)", en: "Essential (Need)" },
-    { id: "optional", icon: "▥", color: "#F59E0B", fa: "غیرضروری (خواسته/تفریحی)", en: "Optional (Want)" },
-    { id: "savings", icon: "○", color: "#6366F1", fa: "پس‌انداز / سرمایه‌گذاری", en: "Savings / Investment" }
+    { id: "essential", icon: "✅", color: "#10B981", fa: "ضروری (نیاز اصلی)", en: "Essential (Need)" },
+    { id: "optional", icon: "🎉", color: "#F59E0B", fa: "غیرضروری (خواسته/تفریحی)", en: "Optional (Want)" },
+    { id: "savings", icon: "💰", color: "#6366F1", fa: "پس‌انداز / سرمایه‌گذاری", en: "Savings / Investment" }
   ];
 
   const DEFAULT_MERCHANTS = [
-    { id: "digikala", icon: "▣", color: "#EF4444", fa: "دیجی‌کالا", en: "Digikala" },
-    { id: "hyperstar", icon: "▭", color: "#10B981", fa: "هایپراستار / سوپرمارکت", en: "Hyperstar / Supermarket" },
-    { id: "snapp", icon: "▲", color: "#3B82F6", fa: "اسنپ / تپسی", en: "Snapp / Ride" },
-    { id: "cafe_rest", icon: "★", color: "#F59E0B", fa: "کافه و رستوران", en: "Cafe & Restaurant" },
-    { id: "employer", icon: "◇", color: "#6366F1", fa: "کارفرما / شرکت", en: "Employer / Client" }
+    { id: "digikala", icon: "🛍️", color: "#EF4444", fa: "دیجی‌کالا", en: "Digikala" },
+    { id: "hyperstar", icon: "🛒", color: "#10B981", fa: "هایپراستار / سوپرمارکت", en: "Hyperstar / Supermarket" },
+    { id: "snapp", icon: "🚕", color: "#3B82F6", fa: "اسنپ / تپسی", en: "Snapp / Ride" },
+    { id: "cafe_rest", icon: "☕", color: "#F59E0B", fa: "کافه و رستوران", en: "Cafe & Restaurant" },
+    { id: "employer", icon: "🏢", color: "#6366F1", fa: "کارفرما / شرکت", en: "Employer / Client" }
   ];
 
   const DEFAULT_TAGS = [
-    { id: "tag_monthly", icon: "●", color: "#6366F1", fa: "ماهانه", en: "monthly" },
-    { id: "tag_home", icon: "⇢", color: "#10B981", fa: "خانه", en: "home" },
-    { id: "tag_work", icon: "☕", color: "#3B82F6", fa: "کاری", en: "work" },
-    { id: "tag_installment", icon: "⇠", color: "#F97316", fa: "قسط", en: "installment" },
-    { id: "tag_urgent", icon: "◐", color: "#EF4444", fa: "فوری", en: "urgent" }
+    { id: "tag_monthly", icon: "📅", color: "#6366F1", fa: "ماهانه", en: "monthly" },
+    { id: "tag_home", icon: "🏠", color: "#10B981", fa: "خانه", en: "home" },
+    { id: "tag_work", icon: "💼", color: "#3B82F6", fa: "کاری", en: "work" },
+    { id: "tag_installment", icon: "💳", color: "#F97316", fa: "قسط", en: "installment" },
+    { id: "tag_urgent", icon: "🚨", color: "#EF4444", fa: "فوری", en: "urgent" }
   ];
 
   const DEFAULT_QUICK_TITLES = [
-    { id: "title_groceries", icon: "▤", color: "#10B981", fa: "خرید هفتگی سوپرمارکت", en: "Weekly Groceries" },
-    { id: "title_rent", icon: "◍", color: "#6366F1", fa: "اجاره خانه و شارژ ساختمان", en: "Monthly Rent & Bills" },
-    { id: "title_taxi", icon: "⇄", color: "#3B82F6", fa: "هزینه تردد و بنزین", en: "Transport & Fuel" },
-    { id: "title_salary", icon: "⌂", color: "#10B981", fa: "حقوق و دستمزد ماهانه", en: "Monthly Salary" }
+    { id: "title_groceries", icon: "🛒", color: "#10B981", fa: "خرید هفتگی سوپرمارکت", en: "Weekly Groceries" },
+    { id: "title_rent", icon: "🏠", color: "#6366F1", fa: "اجاره خانه و شارژ ساختمان", en: "Monthly Rent & Bills" },
+    { id: "title_taxi", icon: "🚕", color: "#3B82F6", fa: "هزینه تردد و بنزین", en: "Transport & Fuel" },
+    { id: "title_salary", icon: "💵", color: "#10B981", fa: "حقوق و دستمزد ماهانه", en: "Monthly Salary" }
   ];
 
   const CATEGORIES = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
@@ -294,6 +294,7 @@ window.AppI18n = (() => {
       profile_name: "نام پروفایل",
       profile_name_placeholder: "مثلاً کار، دانشگاه، شخصی",
       profile_color: "رنگ پروفایل",
+      profile_icon: "نماد پروفایل",
       profile_color_sub: "همین رنگ، پالت این پروفایل هم می‌شود.",
       profile_appearance: "ظاهر",
       profile_theme: "حالت نمایش",
@@ -1157,6 +1158,7 @@ window.AppI18n = (() => {
       profile_name: "Profile name",
       profile_name_placeholder: "e.g. Work, College, Personal",
       profile_color: "Profile colour",
+      profile_icon: "Profile emoji",
       profile_color_sub: "This colour also becomes the profile's palette.",
       profile_appearance: "Appearance",
       profile_theme: "Theme",
@@ -2164,7 +2166,7 @@ window.AppI18n = (() => {
     CUSTOM_TITLES.push(...titles);
   }
 
-  const UNCATEGORIZED_META = { id: "uncategorized", type: "expense", icon: "▫", color: "#94A3B8", fa: "بدون دسته‌بندی", en: "Uncategorized" };
+  const UNCATEGORIZED_META = { id: "uncategorized", type: "expense", icon: "📦", color: "#94A3B8", fa: "بدون دسته‌بندی", en: "Uncategorized" };
   const UNSET_NECESSITY_META = { id: "unset", icon: "", color: "#94A3B8", fa: "تعیین‌نشده", en: "Not set" };
 
   function getCategoryMeta(catId) {
