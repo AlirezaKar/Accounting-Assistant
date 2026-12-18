@@ -1,1 +1,0 @@
-"""Accounting Assistant backend package."""
