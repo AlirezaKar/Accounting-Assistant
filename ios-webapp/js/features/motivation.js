@@ -31,14 +31,10 @@
 
   // Icons for the option rows, in the walkthrough's line style so the two
   // windows read as one family.
-  const MOTIVATION_ICONS = {
-    chart: "📊", spark: "✨", handshake: "🤝", medal: "🏅", pen: "✍️", flag: "🚩",
-    trend: "📈", clock: "⏰", sun: "☀️", calendar: "📅", moon: "🌙", bell: "🔔",
-    target: "🎯", users: "👥"
-  };
+  const MOTIVATION_ICONS = { chart: "chart", spark: "spark", handshake: "users", medal: "badge", pen: "edit", flag: "flag", trend: "trend", clock: "clock", sun: "sun", calendar: "calendar", moon: "moon", bell: "bell", target: "target", users: "users" };
 
   function motivationIconSvg(name) {
-    return `<span class="emoji-ui-icon" aria-hidden="true">${MOTIVATION_ICONS[name] || "✨"}</span>`;
+    return window.AppIcons.svg(MOTIVATION_ICONS[name] || "check");
   }
 
   // `{token}` substitution for the two or three numbers a line needs.

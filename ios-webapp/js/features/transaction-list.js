@@ -18,8 +18,7 @@
     search: ""
   };
 
-  // Groups an already date-sorted list under day headings, preserving order.
-let txManualOrder = null;
+  const manualOrderSetting = "transaction_manual_order";
 
 // Sort an already-filtered transaction list. "manual" keeps the incoming
 // order (callers apply applyTxManualOrder() when needed).
@@ -46,24 +45,34 @@ function sortFilteredTx(items, by, lang) {
 
 // Apply the user-defined drag order. Ids missing from the list are appended.
 function applyTxManualOrder(items) {
-  if (!txManualOrder || !txManualOrder.length) return items;
-  const byId = new Map(items.map((t) => [t.id, t]));
-  const ordered = txManualOrder.filter((id) => byId.has(id)).map((id) => byId.get(id));
-  items.forEach((t) => { if (!txManualOrder.includes(t.id)) ordered.push(t); });
-  return ordered;
+  const order = Store.getSettings()[manualOrderSetting];
+  if (!Array.isArray(order) || !order.length) return items;
+  const byId = new Map(items.map((t) => [String(t.id), t]));
+  const ordered = [];
+  for (const id of order) {
+    if (!byId.has(id)) continue;
+    ordered.push(byId.get(id));
+    byId.delete(id);
+  }
+  return ordered.concat([...byId.values()]);
 }
 
 // Day groups: newest day first, day never split across two groups.
-function buildTxDayGroups(items, lang) {
+function buildTxDayGroups(items, lang, manual = false) {
   const byDay = new Map();
+  const runs = [];
   for (const tx of items) {
     const key = Store.transactionDayKey(tx);
-    if (!byDay.has(key)) byDay.set(key, []);
-    byDay.get(key).push(tx);
+    if (manual) {
+      if (runs.at(-1)?.[0] !== key) runs.push([key, []]);
+      runs.at(-1)[1].push(tx);
+    } else {
+      if (!byDay.has(key)) byDay.set(key, []);
+      byDay.get(key).push(tx);
+    }
   }
-  return [...byDay.entries()]
-    .sort((a, b) => (a[0] === b[0] ? 0 : a[0] < b[0] ? 1 : -1))
-    .map(([key, group]) => {
+  const groups = manual ? runs : [...byDay].sort(([a], [b]) => b.localeCompare(a));
+  return groups.map(([key, group]) => {
       const first = group[0];
       const label = key === "0000-00-00"
         ? formatDateDisplay(
@@ -78,11 +87,10 @@ function buildTxDayGroups(items, lang) {
 
 // Day-separated HTML (day labels + cards) for an already-sorted item list.
 // Reused by the search input so the list updates without a full page render.
-function buildTxGroupsHtml(items, lang) {
+function buildTxGroupsHtml(items, lang, manual) {
   if (!items.length) return `<div class="tx-empty">${tr("empty_tx", lang)}</div>`;
-  const manual = document.getElementById("txSortSelect")?.value === "manual";
-  const ordered = manual ? applyTxManualOrder(items) : items;
-  return buildTxDayGroups(ordered, lang)
+  const customOrder = manual && Array.isArray(Store.getSettings()[manualOrderSetting]);
+  return buildTxDayGroups(manual ? applyTxManualOrder(items) : items, lang, customOrder)
     .map(
       (g) => `
         <div class="day-label"><span>${escapeHtml(g.label)}</span><span class="nazanin-num">${formatNumber(g.items.length, lang)}</span></div>
@@ -105,60 +113,103 @@ function txShownTotals(items) {
   return { income, expense };
 }
 
-let txDragBound = false;
-let txIsDragging = false;
+function moveTransaction(card, target, after) {
+  const id = card.dataset.txCard;
+  const targetId = target.dataset.txCard;
+  const order = applyTxManualOrder(Store.listTransactions()).map((tx) => String(tx.id));
+  if (!order.includes(id) || !order.includes(targetId) || id === targetId) return;
+  order.splice(order.indexOf(id), 1);
+  order.splice(order.indexOf(targetId) + Number(after), 0, id);
+  Store.updateSetting(manualOrderSetting, order);
+  renderCurrentTab();
+  document.querySelector(`[data-tx-card="${id}"] .tx-drag-handle`)?.focus({ preventScroll: true });
+}
 
-function bindTxDrag() {
-  if (txDragBound) return;
-  txDragBound = true;
-  let dragId = null;
-  let dragCardEl = null;
-  const startDrag = (e) => {
-    if (txIsDragging) return;
-    if (document.getElementById("txSortSelect")?.value !== "manual") return;
-    const handle = e.target.closest(".tx-drag-handle");
-    if (!handle) return;
+function bindTxDrag(grid) {
+  const scroller = grid.closest(".ios-content");
+  let drag;
+
+  function setTarget(target, after = false) {
+    drag.target?.classList.remove("drop-before", "drop-after");
+    drag.target = target;
+    drag.after = after;
+    target?.classList.add(after ? "drop-after" : "drop-before");
+  }
+
+  function locateTarget() {
+    const target = document.elementFromPoint(drag.x, drag.y)?.closest("[data-tx-card]");
+    if (!target || target === drag.card || !grid.contains(target)) {
+      setTarget(null);
+      return;
+    }
+    const bounds = target.getBoundingClientRect();
+    const source = drag.card.getBoundingClientRect();
+    const sameRow = Math.abs(source.top - bounds.top) < 8;
+    const after = sameRow
+      ? (drag.x > bounds.left + bounds.width / 2) === (document.dir !== "rtl")
+      : drag.y > bounds.top + bounds.height / 2;
+    setTarget(target, after);
+  }
+
+  function keepDragging() {
+    if (!drag || !grid.isConnected) return;
+    const bounds = scroller.getBoundingClientRect();
+    const edge = 50;
+    if (drag.y < bounds.top + edge) scroller.scrollTop -= 12;
+    if (drag.y > bounds.bottom - edge) scroller.scrollTop += 12;
+    locateTarget();
+    drag.frame = requestAnimationFrame(keepDragging);
+  }
+
+  grid.addEventListener("pointerdown", (event) => {
+    const handle = event.target.closest(".tx-drag-handle");
+    if (drag || !handle || handle.disabled || event.button !== 0) return;
+    handle.setPointerCapture(event.pointerId);
+    drag = {
+      pointer: event.pointerId, card: handle.closest("[data-tx-card]"),
+      x: event.clientX, y: event.clientY,
+    };
+  });
+
+  grid.addEventListener("pointermove", (event) => {
+    if (!drag || drag.pointer !== event.pointerId) return;
+    if (!drag.frame && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) return;
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    if (!drag.frame) {
+      drag.card.classList.add("dragging");
+      keepDragging();
+    }
+  });
+
+  function finish(event, commit) {
+    if (!drag || drag.pointer !== event.pointerId) return;
+    if (commit && drag.frame) {
+      drag.x = event.clientX;
+      drag.y = event.clientY;
+      locateTarget();
+    }
+    const { card, target, after, frame } = drag;
+    cancelAnimationFrame(frame);
+    setTarget(null);
+    card.classList.remove("dragging");
+    drag = null;
+    if (commit && target) moveTransaction(card, target, after);
+  }
+
+  grid.addEventListener("pointerup", (event) => finish(event, true));
+  grid.addEventListener("pointercancel", (event) => finish(event, false));
+  grid.addEventListener("lostpointercapture", (event) => finish(event, false));
+  grid.addEventListener("keydown", (event) => {
+    const handle = event.target.closest(".tx-drag-handle");
+    if (!handle || handle.disabled || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
     const card = handle.closest("[data-tx-card]");
-    if (!card) return;
-    dragId = Number(card.dataset.txCard);
-    dragCardEl = card;
-    txIsDragging = true;
-    card.classList.add("dragging");
-    document.body.style.touchAction = "none";
-    handle.setPointerCapture?.(e.pointerId);
-    e.preventDefault();
-  };
-  const moveDrag = (e) => {
-    if (dragId === null || !dragCardEl || !txIsDragging) return;
-    // Temporarily hide the dragged card so elementFromPoint finds the card underneath
-    dragCardEl.style.display = "none";
-    const target = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-tx-card]");
-    dragCardEl.style.display = "";
-    document.querySelectorAll(".drop-target").forEach((x) => x.classList.remove("drop-target"));
-    if (!target || Number(target.dataset.txCard) === dragId) return;
-    target.classList.add("drop-target");
-    const grid = document.getElementById("txListContainer");
-    const dragged = grid.querySelector(`[data-tx-card="${dragId}"]`);
-    if (!dragged) return;
-    const rect = target.getBoundingClientRect();
-    if (e.clientY < rect.top + rect.height / 2) grid.insertBefore(dragged, target);
-    else grid.insertBefore(dragged, target.nextSibling);
-  };
-  const endDrag = () => {
-    if (!txIsDragging) return;
-    txIsDragging = false;
-    document.body.style.touchAction = "";
-    document.querySelectorAll("[data-tx-card]").forEach((x) => x.classList.remove("dragging", "drop-target"));
-    const grid = document.getElementById("txListContainer");
-    if (grid) txManualOrder = [...grid.querySelectorAll("[data-tx-card]")].map((x) => Number(x.dataset.txCard));
-    dragId = null;
-    dragCardEl = null;
-    renderCurrentTab();
-  };
-  document.addEventListener("pointerdown", startDrag, { passive: false });
-  document.addEventListener("pointermove", moveDrag);
-  document.addEventListener("pointerup", endDrag);
-  document.addEventListener("pointercancel", endDrag);
+    const cards = [...grid.querySelectorAll("[data-tx-card]")];
+    const after = event.key === "ArrowDown";
+    const target = cards[cards.indexOf(card) + (after ? 1 : -1)];
+    if (target) moveTransaction(card, target, after);
+  });
 }
 
 function renderTransactions(container) {
@@ -166,9 +217,7 @@ function renderTransactions(container) {
   let sortSelect = document.getElementById("txSortSelect");
   const sortBy = sortSelect ? sortSelect.value : "manual";
   const manualMode = sortBy === "manual";
-  const filtered = manualMode
-    ? applyTxManualOrder(sortFilteredTx(Store.listTransactions(txFilters), "manual", lang))
-    : sortFilteredTx(Store.listTransactions(txFilters), sortBy, lang);
+  const filtered = sortFilteredTx(Store.listTransactions(txFilters), sortBy, lang);
   const totals = txShownTotals(filtered);
 
   const catOptions = [
@@ -197,8 +246,8 @@ function renderTransactions(container) {
   const sortHint =
     manualMode
       ? lang === "fa"
-        ? "برای جابه‌جایی، دستگیرهٔ هر کارت را بکش."
-        : "Drag card handles to reorder."
+        ? "برای جابه‌جایی، دستگیره را بکش یا از کلیدهای بالا و پایین استفاده کن."
+        : "Drag a handle or use its Up and Down arrow keys."
       : lang === "fa"
       ? "برای جابه‌جایی آزاد، «چیدمان دستی» را انتخاب کن."
       : 'Pick "Manual order" to drag cards into a custom order.';
@@ -207,7 +256,7 @@ function renderTransactions(container) {
       ${pageHeadHtml({
         title: tr("tab_transactions", lang),
         sub: tr("tx_page_sub", lang),
-        actionHtml: `<button type="button" class="icon-btn" id="btnTxPageAdd" aria-label="${tr("tab_add", lang)}">＋</button>`,
+        actionHtml: `<button type="button" class="icon-btn" id="btnTxPageAdd" aria-label="${tr("tab_add", lang)}">${window.AppIcons.svg("plus")}</button>`,
         lang
       })}
       <div class="tx-workspace" data-view="${workspaceView}">
@@ -223,7 +272,7 @@ function renderTransactions(container) {
         </div>
 
         <div class="Search">
-          <span class="search-icon" aria-hidden="true">🔎</span>
+          <span class="search-icon" aria-hidden="true">${window.AppIcons.svg("search")}</span>
           <input
             type="text"
             class="ios-input"
@@ -245,7 +294,7 @@ function renderTransactions(container) {
             + ${tr("filter_income", lang)}
           </button>
           <button class="pill-btn ${txFilters.tx_type === "micro" ? "active" : ""}" data-type-pill="micro" aria-pressed="${txFilters.tx_type === "micro"}">
-            ⚡ ${tr("filter_micro", lang)}
+            ${window.AppIcons.svg("bolt")} ${tr("filter_micro", lang)}
           </button>
         </div>
 
@@ -267,7 +316,7 @@ function renderTransactions(container) {
         </div>
 
         <div class="tx-grid" id="txListContainer">
-          ${buildTxGroupsHtml(filtered, lang)}
+          ${buildTxGroupsHtml(filtered, lang, manualMode)}
         </div>
 
         </div>
@@ -291,7 +340,7 @@ function renderTransactions(container) {
     const items = sortFilteredTx(Store.listTransactions(txFilters), sortBySearch, lang);
     const nextTotals = txShownTotals(items);
     const listEl = document.getElementById("txListContainer");
-    listEl.innerHTML = buildTxGroupsHtml(items, lang);
+    listEl.innerHTML = buildTxGroupsHtml(items, lang, sortBySearch === "manual");
     document.getElementById("txSumIncome").textContent = money(nextTotals.income, lang);
     document.getElementById("txSumExpense").textContent = money(nextTotals.expense, lang);
     document.getElementById("txStatCount").textContent = `${formatNumber(items.length, lang)} ${lang === "fa" ? "مورد" : "items"}`;
@@ -322,13 +371,13 @@ function renderTransactions(container) {
   });
 
   document.getElementById("txResetOrder").addEventListener("click", () => {
-    txManualOrder = null;
+    Store.updateSetting(manualOrderSetting, null);
     sortSelect.value = "manual";
     renderTransactions(container);
     showToast(lang === "fa" ? "ترتیب اولیه بازگردانده شد" : "Order reset");
   });
 
-  bindTxDrag();
+  bindTxDrag(container.querySelector("#txListContainer"));
 
   const workspace = container.querySelector(".tx-workspace");
   const calendar = container.querySelector("#txCalShell");

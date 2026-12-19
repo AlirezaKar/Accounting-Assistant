@@ -45,11 +45,8 @@
     converterState.amount = Number.isFinite(amountValue) && amountValue > 0 ? amountValue : 0;
 
     const unitName = (unit) => (lang === "fa" ? unit.name_fa : unit.name_en);
-    // The closed picker shows the selected option's own text, so its label stays
-    // short (flag + code) and the full localised name is printed under the
-    // number. Long names like "ین ژاپن (هر ۱ ین)" would otherwise be clipped.
     const optionHtml = (selected) => units.map(u => {
-      const label = u.flag ? `${u.flag} ${u.code}` : u.code;
+      const label = u.code;
       // A unit with no saved rate is still listed, but marked.
       const note = u.hasRate ? "" : ` — ${tr("conv_no_rate", lang).replace("{code}", u.code)}`;
       return `<option value="${u.code}" ${u.code === selected ? "selected" : ""}>${escapeHtml(label + note)}</option>`;
@@ -62,7 +59,7 @@
           <h3 class="card-title">${tr("conv_pair_title", lang)}</h3>
           <button class="btn-secondary btn-compact conv-refresh" id="btnFetchLiveRates">${tr("conv_live_btn", lang)}</button>
         </div>
-        <p class="conv-updated" id="liveRateStatus">${tr("conv_last_update", lang)} ${escapeHtml(settings.last_rate_update || "—")}</p>
+        <p class="conv-updated" id="liveRateStatus" role="status">${tr("conv_last_update", lang)} ${escapeHtml(settings.last_rate_update || "—")}</p>
 
         <div class="conv-pair">
           <div class="conv-leg conv-leg-from">
@@ -78,7 +75,7 @@
 
           <div class="conv-swap-row">
             <button type="button" class="conv-swap-btn" id="btnSwapCurrencies" aria-label="${tr("conv_swap", lang)}" title="${tr("conv_swap", lang)}">
-              🔄
+              ${window.AppIcons.svg("swap")}
               <span>${tr("conv_swap", lang)}</span>
             </button>
           </div>
@@ -118,7 +115,7 @@
     const unitLabel = (code) => {
       const unit = AppCurrency.findUnit(units, code);
       if (!unit) return code;
-      return `${unit.flag ? `${unit.flag} ` : ""}${unitName(unit)}`;
+      return unitName(unit);
     };
 
     // Amounts read at the precision people quote them in: whole Toman, two
@@ -222,7 +219,7 @@
             : "—";
           const readable = `${name}: ${row.rate > 0 && hasAmount ? `${showAmount(row.value, row.code)} ${row.code}` : "—"}`;
           return `<div class="conv-other-row" data-conv-set="${row.code}" role="button" tabindex="0" aria-label="${escapeHtml(readable)}">
-            <span class="conv-other-name"><span class="conv-other-flag" aria-hidden="true">${unit && unit.flag ? unit.flag : ""}</span>${escapeHtml(name)}</span>
+            <span class="conv-other-name"><span class="conv-other-code" aria-hidden="true">${escapeHtml(row.code)}</span>${escapeHtml(name)}</span>
             <span class="conv-other-value nazanin-num">${valueHtml}</span>
           </div>`;
         })
@@ -290,13 +287,22 @@
       }
     });
 
-    document.getElementById("btnFetchLiveRates").addEventListener("click", async () => {
-      setButtonLoading(document.getElementById("btnFetchLiveRates"), true);
-      document.getElementById("liveRateStatus").textContent = tr("conv_live_fetching", lang);
-      try {
-        const result = await Store.fetchLiveExchangeRates();
-        showToast(tr(result.ok ? "conv_live_success" : "conv_live_err", lang));
-      } finally { if (isCurrentTab("converter")) renderConverter(container); }
+    const refresh = container.querySelector("#btnFetchLiveRates");
+    const status = container.querySelector("#liveRateStatus");
+    refresh.addEventListener("click", async () => {
+      setButtonLoading(refresh, true);
+      status.textContent = tr("conv_live_fetching", lang);
+      const result = await Store.fetchLiveExchangeRates();
+      if (!isCurrentTab("converter")) return;
+      if (result.ok) {
+        const keepFocus = document.activeElement === refresh;
+        renderConverter(container);
+        if (keepFocus) container.querySelector("#btnFetchLiveRates").focus();
+        showToast(tr("conv_live_success", getLang()));
+      } else if (status.isConnected) {
+        setButtonLoading(refresh, false);
+        status.textContent = tr("conv_live_err", lang);
+      }
     });
 
     bindGoTabs(container);

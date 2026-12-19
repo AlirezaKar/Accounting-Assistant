@@ -757,7 +757,7 @@ window.AppStore = (() => {
     saveState();
   }
 
-  function recalculateFromUsdBase(usdToman) {
+  function calculateTomanRates(usdToman) {
     const base = Number(usdToman) || 92500;
     const rateMap = {
       USD: Math.round(base),
@@ -775,117 +775,61 @@ window.AppStore = (() => {
       const gram18kUsd = (usdPerOz / 31.1034768) * 0.75;
       rateMap.GOLD18 = Math.round(gram18kUsd * base);
     }
-    updateCurrencyRates(rateMap);
     return rateMap;
   }
 
-  async function fetchLiveExchangeRates() {
-    let usdToman = 0;
-    globalUsdRatios = {};
-    let fetchedIranMarket = false;
+  function recalculateFromUsdBase(usdToman) {
+    const rates = calculateTomanRates(usdToman);
+    updateCurrencyRates(rates);
+    return rates;
+  }
 
-    // 1. Try public Iranian USDT/Toman market APIs (Nobitex / TetherLand)
+  const fxCodes = ["EUR", "GBP", "TRY", "AED", "CAD", "JPY", "CNY"];
+
+  function parseUsdRatios(data) {
+    if (!data) return null;
+    const entries = [...fxCodes, "XAU"].map((code) => [code, Number(data[code] ?? data[code.toLowerCase()])]);
+    const ratios = Object.fromEntries(entries.filter(([, value]) => Number.isFinite(value) && value > 0));
+    return fxCodes.every((code) => ratios[code]) ? ratios : null;
+  }
+
+  const rateRefreshes = new Map();
+
+  function fetchLiveExchangeRates() {
+    const profile = activeProfile();
+    if (!rateRefreshes.has(profile)) {
+      rateRefreshes.set(profile, refreshRates(profile).finally(() => rateRefreshes.delete(profile)));
+    }
+    return rateRefreshes.get(profile);
+  }
+
+  async function refreshRates(profile) {
+    let snapshot;
     try {
-      const res = await fetch("https://api.nobitex.ir/market/stats?srcCurrency=usdt&dstCurrency=rls", {
-        cache: "no-store"
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const latestRls =
-          data &&
-          data.stats &&
-          data.stats["usdt-rls"] &&
-          Number(data.stats["usdt-rls"].latest);
-        if (latestRls && latestRls > 100000) {
-          usdToman = Math.round(latestRls / 10);
-          fetchedIranMarket = true;
-        }
-      }
-    } catch (_) {
-      // Ignore if blocked by CORS or network
+      const response = await fetch("/api/exchange-rates", { cache: "no-store" });
+      snapshot = await response.json();
+    } catch {
+      return { ok: false, fetchedIranMarket: false, fetchedGlobalFx: false };
     }
-
-    if (!fetchedIranMarket) {
-      try {
-        const res2 = await fetch("https://api.tetherland.com/currencies", { cache: "no-store" });
-        if (res2.ok) {
-          const data2 = await res2.json();
-          const price =
-            data2 &&
-            data2.data &&
-            data2.data.currencies &&
-            data2.data.currencies.USDT &&
-            Number(data2.data.currencies.USDT.price);
-          if (price && price > 10000) {
-            usdToman = Math.round(price);
-            fetchedIranMarket = true;
-          }
-        }
-      } catch (_) {}
-    }
-
-    // 2. Fetch Free Global FX + Gold API (jsDelivr currency-api or open.er-api.com)
-    let fetchedGlobalFx = false;
-    try {
-      const fxRes = await fetch(
-        "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json",
-        { cache: "no-store" }
-      );
-      if (fxRes.ok) {
-        const fxData = await fxRes.json();
-        const u = fxData && fxData.usd;
-        if (u && ["eur", "gbp", "try", "aed", "cad", "jpy", "cny"].every((key) => Number.isFinite(Number(u[key])) && Number(u[key]) > 0)) {
-          if (u.eur) globalUsdRatios.EUR = Number(u.eur);
-          if (u.gbp) globalUsdRatios.GBP = Number(u.gbp);
-          if (u.try) globalUsdRatios.TRY = Number(u.try);
-          if (u.aed) globalUsdRatios.AED = Number(u.aed);
-          if (u.cad) globalUsdRatios.CAD = Number(u.cad);
-          if (u.jpy) globalUsdRatios.JPY = Number(u.jpy);
-          if (u.cny) globalUsdRatios.CNY = Number(u.cny);
-          if (u.xau) globalUsdRatios.XAU = Number(u.xau);
-          fetchedGlobalFx = true;
-        }
-      }
-    } catch (_) {}
-
-    if (!fetchedGlobalFx) {
-      try {
-        const erRes = await fetch("https://open.er-api.com/v6/latest/USD", { cache: "no-store" });
-        if (erRes.ok) {
-          const erData = await erRes.json();
-          const r = erData && erData.rates;
-          if (r && ["EUR", "GBP", "TRY", "AED", "CAD", "JPY", "CNY"].every((key) => Number.isFinite(Number(r[key])) && Number(r[key]) > 0)) {
-            if (r.EUR) globalUsdRatios.EUR = Number(r.EUR);
-            if (r.GBP) globalUsdRatios.GBP = Number(r.GBP);
-            if (r.TRY) globalUsdRatios.TRY = Number(r.TRY);
-            if (r.AED) globalUsdRatios.AED = Number(r.AED);
-            if (r.CAD) globalUsdRatios.CAD = Number(r.CAD);
-            if (r.JPY) globalUsdRatios.JPY = Number(r.JPY);
-            if (r.CNY) globalUsdRatios.CNY = Number(r.CNY);
-            fetchedGlobalFx = true;
-          }
-        }
-      } catch (_) {}
-    }
-
-    if (!fetchedIranMarket || !fetchedGlobalFx) {
+    const usdToman = Number(snapshot?.usdToman);
+    const ratios = parseUsdRatios(snapshot?.ratios);
+    const fetchedIranMarket = Number.isFinite(usdToman) && usdToman > 10000;
+    const fetchedGlobalFx = Boolean(ratios);
+    if (!fetchedIranMarket || !fetchedGlobalFx || !store.profiles.includes(profile)) {
       return { ok: false, fetchedIranMarket, fetchedGlobalFx };
     }
-    recalculateFromUsdBase(usdToman);
-    if (!globalUsdRatios.XAU) {
-      state.currencies = state.currencies.map((c) => c.code === "GOLD18" ? { ...c, rate_toman: 0 } : c);
-    }
-    setSetting("api_rates_verified", true);
-    const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    setSetting("last_rate_update", `${window.AppI18n.todayJalaliStr()} - ${nowStr}`);
-    saveState();
 
-    return {
-      ok: fetchedIranMarket && fetchedGlobalFx,
-      fetchedIranMarket,
-      fetchedGlobalFx,
-      usdToman
-    };
+    globalUsdRatios = ratios;
+    const rates = calculateTomanRates(usdToman);
+    profile.currencies = profile.currencies.map((currency) => {
+      if (currency.code === "GOLD18") return { ...currency, rate_toman: rates.GOLD18 ?? 0 };
+      return rates[currency.code] ? { ...currency, rate_toman: rates[currency.code] } : currency;
+    });
+    const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    profile.settings.api_rates_verified = true;
+    profile.settings.last_rate_update = `${window.AppI18n.todayJalaliStr()} - ${nowStr}`;
+    saveState();
+    return { ok: true, fetchedIranMarket, fetchedGlobalFx, usdToman };
   }
 
   function resetCurrencies() {

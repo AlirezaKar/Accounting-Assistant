@@ -114,7 +114,7 @@
         return `
           <div class="chart-cat-row" data-chart-row="${index}" style="--cat-color:${meta.color}">
             <div class="chart-cat-top">
-              <span class="chart-cat-icon" aria-hidden="true">${escapeHtml(meta.icon || "📦")}</span>
+              <span class="chart-cat-icon" aria-hidden="true">${meta.icon ? escapeHtml(meta.icon) : window.AppIcons.svg("pack")}</span>
               <span class="chart-cat-name">${escapeHtml(meta[lang] || meta.fa)}</span>
               <span class="chart-cat-count nazanin-num">${formatNumber(row.count, lang)} ${tr("donut_tx_unit", lang)}</span>
               <span class="chart-cat-share nazanin-num">${pctText(row.total)}</span>
@@ -167,7 +167,7 @@
 
       ${
         data.count === 0
-          ? `<div class="ios-card empty-state"><div class="empty-icon" aria-hidden="true">📊</div><h3>${tr("chart_empty_title", lang)}</h3><p>${tr("chart_empty_body", lang)}</p></div>`
+          ? `<div class="ios-card empty-state"><div class="empty-icon" aria-hidden="true">${window.AppIcons.svg("chart")}</div><h3>${tr("chart_empty_title", lang)}</h3><p>${tr("chart_empty_body", lang)}</p></div>`
           : `
       <div class="ios-card chart-ring-card">
         <div class="chart-ring-head">

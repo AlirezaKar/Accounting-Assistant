@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./assets/icon.svg" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=6.8" />
+  <link rel="stylesheet" href="./css/styles.css?v=6.9" />
 </head>
 <body>
   <!-- Responsive application shell -->
@@ -27,40 +27,46 @@
         </div>
       </div>
       <div class="header-actions">
-        <button class="icon-btn" id="btnMaskToggle" title="Hide amounts" aria-pressed="false">◉</button>
-        <button class="icon-btn" id="btnLockNow" title="Lock App" style="display:none;" aria-label="Lock App">🔒</button>
-        <button class="icon-btn" id="btnThemeToggle" title="Dark / Light Mode">🌙</button>
+        <button class="icon-btn" id="btnMaskToggle" title="Hide amounts" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/assets/ui-icons.svg?v=1.0#eye"></use></svg></button>
+        <button class="icon-btn" id="btnLockNow" title="Lock App" style="display:none;" aria-label="Lock App"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/assets/ui-icons.svg?v=1.0#lock"></use></svg></button>
+        <button class="icon-btn" id="btnThemeToggle" title="Dark / Light Mode"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/assets/ui-icons.svg?v=1.0#moon"></use></svg></button>
         <button class="icon-btn lang-btn" id="btnLangToggle" title="Language">EN</button>
       </div>
     </header>
 
     <!-- Main Scrollable Content Area -->
-    <main class="ios-content" id="iosContent"></main>
+    <main class="ios-content" id="iosContent">
+      <section id="appStarting" class="app-error">
+        <p id="appStartupStatus" role="status">در حال بارگیری… <span lang="en">Loading Accounting Assistant…</span></p>
+        <a id="appStartupRetry" href="./" hidden>تلاش دوباره · Reload the app</a>
+        <noscript>برای اجرا جاوااسکریپت را فعال کنید. · Enable JavaScript to open the app.</noscript>
+      </section>
+    </main>
 
     <!-- Bottom Dock: Home | Transactions | + Add | Goals | More -->
     <nav class="ios-tabbar" aria-label="Main navigation">
       <button class="tab-item active" data-tab="dashboard">
-        <span class="tab-icon">🏠</span>
+        <span class="tab-icon"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/assets/ui-icons.svg?v=1.0#home"></use></svg></span>
         <span id="lblTabDashboard">خانه</span>
       </button>
       <button class="tab-item" data-tab="transactions">
-        <span class="tab-icon">🧾</span>
+        <span class="tab-icon"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/assets/ui-icons.svg?v=1.0#receipt"></use></svg></span>
         <span id="lblTabTransactions">تراکنش‌ها</span>
       </button>
       <button class="tab-fab" id="btnFabAdd" aria-label="Add Transaction">
-        <span class="fab-icon" aria-hidden="true">+</span>
+        <span class="fab-icon" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/assets/ui-icons.svg?v=1.0#plus"></use></svg></span>
         <span id="lblTabAdd">ثبت جدید</span>
       </button>
       <button class="tab-item" data-tab="goals">
-        <span class="tab-icon">🎯</span>
+        <span class="tab-icon"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/assets/ui-icons.svg?v=1.0#target"></use></svg></span>
         <span id="lblTabGoals">اهداف</span>
       </button>
       <button class="tab-item" data-tab="more">
-        <span class="tab-icon">🧭</span>
+        <span class="tab-icon"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/assets/ui-icons.svg?v=1.0#more"></use></svg></span>
         <span id="lblTabMore">بیشتر</span>
       </button>
     </nav>
-    <button class="go-to-top" id="btnGoToTop" hidden aria-label="رفتن به بالای صفحه">↑</button>
+    <button class="go-to-top" id="btnGoToTop" hidden aria-label="رفتن به بالای صفحه"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/assets/ui-icons.svg?v=1.0#up"></use></svg></button>
   </div>
 
   <!-- Slide-Up iOS Bottom Sheet Modal for Adding/Editing Transactions -->
@@ -113,7 +119,7 @@
         <span id="motivationBannerBody"></span>
       </div>
       <button type="button" class="motivation-banner-open" id="btnOpenMotivationBanner">Dashboard</button>
-      <button type="button" class="notice-close motivation-banner-close" id="btnDismissMotivationBanner" aria-label="Close">✕</button>
+      <button type="button" class="notice-close motivation-banner-close" id="btnDismissMotivationBanner" aria-label="Close"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/assets/ui-icons.svg?v=1.0#close"></use></svg></button>
     </div>
   </div>
 
@@ -128,7 +134,7 @@
     <div class="undo-banner-row">
       <span class="undo-banner-text" id="undoBannerText"></span>
       <button type="button" class="undo-action-btn" id="btnUndoDelete"></button>
-      <button type="button" class="undo-close-btn" id="btnDismissUndo" aria-label="Close">✕</button>
+      <button type="button" class="undo-close-btn" id="btnDismissUndo" aria-label="Close"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/assets/ui-icons.svg?v=1.0#close"></use></svg></button>
     </div>
     <div class="undo-progress" aria-hidden="true"><span id="undoProgressBar"></span></div>
   </div>
@@ -162,7 +168,7 @@
        New methods only need one more entry in that list. -->
   <div class="recovery-backdrop" id="recoveryOptionsOverlay" hidden>
     <div class="recovery-card recovery-window" role="dialog" aria-modal="true" aria-labelledby="recoveryOptionsTitle" aria-describedby="recoveryOptionsHint">
-      <button type="button" class="recovery-window-close" id="btnCloseRecoveryOptions" aria-label="بستن">✕</button>
+      <button type="button" class="recovery-window-close" id="btnCloseRecoveryOptions" aria-label="بستن"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/assets/ui-icons.svg?v=1.0#close"></use></svg></button>
       <div class="recovery-badge" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 3 6.2"/><path d="M4 12v6h6"/><path d="M12 8v4l3 2"/></svg>
       </div>
@@ -355,11 +361,35 @@
 
   <!-- Application Scripts -->
 
+  <script>
+    (() => {
+      const startup = document.getElementById("appStarting");
+      const status = document.getElementById("appStartupStatus");
+      const retry = document.getElementById("appStartupRetry");
+      const ready = () => !startup.isConnected;
+      const showRetry = () => {
+        if (ready()) return;
+        status.textContent = "بارگیری کامل نشد. · The app could not finish loading.";
+        retry.hidden = false;
+      };
+      window.addEventListener("error", (event) => {
+        if (event.target === window || event.target.tagName === "SCRIPT") showRetry();
+      }, true);
+      setTimeout(showRetry, 12000);
+      retry.addEventListener("click", async (event) => {
+        event.preventDefault();
+        const registration = await navigator.serviceWorker?.getRegistration().catch(() => null);
+        registration?.update().catch(() => {});
+        window.location.reload();
+      });
+    })();
+  </script>
+  <script src="./js/icons.js?v=1.0"></script>
   <script src="./js/i18n.js?v=5.9"></script>
   <script src="./js/currency-converter.js?v=1.1"></script>
   <script src="./js/secure-storage.js?v=2.1"></script>
   <script src="./js/store-models.js?v=1.0"></script>
-  <script src="./js/store.js?v=3.4"></script>
+  <script src="./js/store.js?v=3.5"></script>
   <script src="./js/jalali-picker.js?v=2.1"></script>
   <script src="./js/biometric.js?v=1.0"></script>
   <script src="./js/motivation.js?v=1.2"></script>
@@ -367,32 +397,32 @@
   <script src="./js/features/appearance.js?v=1.0"></script>
   <script src="./js/features/notices.js?v=1.0"></script>
   <script src="./js/features/form-controls.js?v=1.0"></script>
-  <script src="./js/features/converter.js?v=1.0"></script>
-  <script src="./js/features/security.js?v=1.0"></script>
+  <script src="./js/features/converter.js?v=1.1"></script>
+  <script src="./js/features/security.js?v=1.1"></script>
   <script src="./js/features/bank-sms.js?v=1.0"></script>
-  <script src="./js/features/category-report.js?v=1.0"></script>
+  <script src="./js/features/category-report.js?v=1.1"></script>
   <script src="./js/features/catalog.js?v=1.0"></script>
-  <script src="./js/features/profiles.js?v=1.0"></script>
+  <script src="./js/features/profiles.js?v=1.1"></script>
   <script src="./js/features/support.js?v=1.0"></script>
   <script src="./js/features/transaction-labels.js?v=1.0"></script>
-  <script src="./js/features/transaction-form.js?v=1.0"></script>
+  <script src="./js/features/transaction-form.js?v=1.1"></script>
   <script src="./js/features/transaction-editor.js?v=1.0"></script>
   <script src="./js/features/transaction-calendar.js?v=1.0"></script>
-  <script src="./js/features/transaction-list.js?v=1.1"></script>
+  <script src="./js/features/transaction-list.js?v=1.2"></script>
   <script src="./js/features/backup.js?v=1.0"></script>
-  <script src="./js/features/bank-cards.js?v=1.0"></script>
-  <script src="./js/features/goals.js?v=1.0"></script>
-  <script src="./js/features/motivation.js?v=1.0"></script>
-  <script src="./js/features/onboarding.js?v=1.0"></script>
-  <script src="./js/features/weekly-review.js?v=1.0"></script>
+  <script src="./js/features/bank-cards.js?v=1.2"></script>
+  <script src="./js/features/goals.js?v=1.1"></script>
+  <script src="./js/features/motivation.js?v=1.3"></script>
+  <script src="./js/features/onboarding.js?v=1.1"></script>
+  <script src="./js/features/weekly-review.js?v=1.1"></script>
   <script src="./js/features/sms-import.js?v=1.0"></script>
-  <script src="./js/features/dashboard.js?v=1.1"></script>
-  <script src="./js/features/settings.js?v=1.1"></script>
+  <script src="./js/features/dashboard.js?v=1.2"></script>
+  <script src="./js/features/settings.js?v=1.2"></script>
   <script src="./js/features/platform-layout.js?v=1.0"></script>
-  <script src="./js/features/more.js?v=1.0"></script>
+  <script src="./js/features/more.js?v=1.1"></script>
   <script src="./js/features/donut.js?v=1.0"></script>
-  <script src="./js/features/transaction-cards.js?v=1.0"></script>
+  <script src="./js/features/transaction-cards.js?v=1.1"></script>
   <script src="./js/features/sheet.js?v=1.0"></script>
-  <script src="./js/app.js?v=6.9"></script>
+  <script src="./js/app.js?v=7.0"></script>
 </body>
 </html>

@@ -107,7 +107,8 @@ check("api handlers", () => {
     "api/admin/migrate.js",
     "api/devices/register.js",
     "api/telegram/webhook.js",
-    "api/health.ts"
+    "api/health.ts",
+    "api/exchange-rates.js"
   ];
   for (const file of handlers) {
     const mod = loadHandler(file);

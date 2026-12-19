@@ -40,7 +40,7 @@
             ${logo}
             <span class="bank-card-bank">${escapeHtml(bankLabel || tr("bank_cards", lang))}</span>
           </div>
-          <span class="bank-card-fav" aria-hidden="true">★</span>
+          <span class="bank-card-fav" aria-hidden="true">${window.AppIcons.svg("star")}</span>
         </div>
         <div class="bank-card-chip" aria-hidden="true"></div>
         <div class="bank-card-number${face.numberGroups === 1 ? " is-iban" : ""}" dir="ltr">${escapeHtml(numberText)}</div>

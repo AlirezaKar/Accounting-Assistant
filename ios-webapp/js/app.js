@@ -13,7 +13,7 @@
   // Build identity of this bundle: bump the version with every shipped change.
   // Settings → About shows it, so "am I running the new version?" is one glance,
   // and the updater compares what is running with what the server now serves.
-  const APP_BUILD = Object.freeze({ version: "1.43", label: "v1.43", date: "2026-12-19" });
+  const APP_BUILD = Object.freeze({ version: "1.44", label: "v1.44", date: "2026-12-19" });
 
   // The document title the shell ships with. A page that names itself in the
   // heading (the converter names its pair) also retitles the browser tab, so
@@ -48,7 +48,7 @@
 
   // Pages that live under the "More" dock item highlight it as active.
   function lockIconSvg() {
-    return "🔒";
+    return window.AppIcons.svg("lock");
   }
 
   function pageHeadHtml({ title, sub = "", backTo = null, actionHtml = "", lang, titleId = "" }) {
@@ -58,7 +58,7 @@
           <h2 class="page-title"${titleId ? ` id="${titleId}"` : ""}>${title}</h2>
           ${sub ? `<div class="page-sub">${sub}</div>` : ""}
         </div>
-        ${backTo ? `<button type="button" class="icon-btn" data-go-tab="${backTo}" aria-label="${tr("btn_back", lang)}">↩️</button>` : ""}
+        ${backTo ? `<button type="button" class="icon-btn" data-go-tab="${backTo}" aria-label="${tr("btn_back", lang)}">${window.AppIcons.svg("back")}</button>` : ""}
         ${actionHtml}
       </div>`;
   }
@@ -72,11 +72,11 @@
   }
 
   function editIconSvg() {
-    return "✏️";
+    return window.AppIcons.svg("edit");
   }
 
   function deleteIconSvg() {
-    return "🗑️";
+    return window.AppIcons.svg("trash");
   }
 
   function showSmsSuccess() {
@@ -169,14 +169,17 @@
     if (brandMark) brandMark.textContent = lang === "fa" ? "ح" : "A";
     document.getElementById("btnGoToTop").setAttribute("aria-label", lang === "fa" ? "رفتن به بالای صفحه" : "Go to top");
     document.getElementById("btnLangToggle").textContent = lang === "fa" ? "EN" : "فارسی";
-    document.getElementById("btnThemeToggle").textContent = theme === "dark" ? "☀️" : "🌙";
+    const themeButton = document.getElementById("btnThemeToggle");
+    themeButton.innerHTML = window.AppIcons.svg(theme === "dark" ? "sun" : "moon");
+    themeButton.setAttribute("aria-label", themeButton.title);
 
     const btnMask = document.getElementById("btnMaskToggle");
     if (btnMask) {
       const masked = settings.mask_amounts === true;
-      btnMask.textContent = masked ? "🙈" : "👁️";
+      btnMask.innerHTML = window.AppIcons.svg(masked ? "eye-off" : "eye");
       btnMask.setAttribute("aria-pressed", String(masked));
       btnMask.title = tr("mask_amounts", lang);
+      btnMask.setAttribute("aria-label", btnMask.title);
     }
 
     const btnLock = document.getElementById("btnLockNow");
@@ -693,8 +696,13 @@
       const message = document.createElement("p");
       message.className = "app-error";
       message.setAttribute("role", "alert");
-      message.textContent = "Could not unlock encrypted storage. Your data was not reset. " + error.message;
-      document.getElementById("iosContent").replaceChildren(message);
+      message.textContent = "برنامه باز نشد. · Accounting Assistant could not open.";
+      const retry = document.createElement("a");
+      retry.href = "./";
+      retry.textContent = "تلاش دوباره · Reload the app";
+      message.append(document.createElement("br"), retry);
+      console.error("Accounting Assistant startup failed:", error);
+      content.replaceChildren(message);
     });
   }
 

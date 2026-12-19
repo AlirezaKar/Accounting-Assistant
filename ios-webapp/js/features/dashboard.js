@@ -91,11 +91,11 @@
           ? `
       <div class="home-quick-row">
         <button type="button" class="quick-action" id="btnQuickIncome">
-          <span class="qicon">➕</span>
+          <span class="qicon">${window.AppIcons.svg("plus")}</span>
           <span><strong>${tr("quick_income", lang)}</strong><small>${tr("quick_income_sub", lang)}</small></span>
         </button>
         <button type="button" class="quick-action exp" id="btnQuickExpense">
-          <span class="qicon">➖</span>
+          <span class="qicon">${window.AppIcons.svg("minus")}</span>
           <span><strong>${tr("quick_expense", lang)}</strong><small>${tr("quick_expense_sub", lang)}</small></span>
         </button>
       </div>`
@@ -106,7 +106,7 @@
         showSms
           ? `
       <button type="button" class="overview-sms-import-btn" id="btnOverviewSmsImport">
-        <span aria-hidden="true">✉</span><span>${lang === "fa" ? "ثبت سریع تراکنش از پیامک" : "Import transaction from SMS"}</span><span aria-hidden="true">${lang === "fa" ? "←" : "→"}</span>
+        <span aria-hidden="true">${window.AppIcons.svg("mail")}</span><span>${lang === "fa" ? "ثبت سریع تراکنش از پیامک" : "Import transaction from SMS"}</span><span aria-hidden="true">${lang === "fa" ? "←" : "→"}</span>
       </button>`
           : ""
       }
@@ -115,7 +115,7 @@
         showWeek
           ? `
       <button type="button" class="week-entry-btn" id="btnOpenWeeklyOverview">
-        <span class="week-entry-icon" aria-hidden="true">🧾</span>
+        <span class="week-entry-icon" aria-hidden="true">${window.AppIcons.svg("receipt")}</span>
         <span class="week-entry-text">
           <strong>${tr("week_cta", lang)}</strong>
           <small class="nazanin-num">${weekRangeLabel(weekEntryStats, lang)} · ${formatNumber(weekEntryStats.count, lang)} ${tr("donut_tx_unit", lang)}</small>

@@ -24,19 +24,51 @@ test('API refresh requires both market and global data; failure preserves rates 
   assert.equal((await store.fetchLiveExchangeRates()).ok, false);
   assert.equal(JSON.stringify(store.getCurrencies()), before);
   assert.equal(store.getSettings().last_rate_update, timestamp);
-  global.fetch = async (url) => ({ ok: true, json: async () => url.includes('nobitex')
-    ? { stats: { 'usdt-rls': { latest: '1000000' } } }
-    : { usd: { eur: 0.9, gbp: 0.8, try: 40, aed: 3.67, cad: 1.4, jpy: 150, cny: 7.2, xau: 0.0003 } } });
-  assert.equal((await store.fetchLiveExchangeRates()).ok, true);
+  const urls = [];
+  global.fetch = async (url) => {
+    urls.push(url);
+    return { ok: true, json: async () => ({ usdToman: 100000,
+      ratios: { EUR: 0.9, GBP: 0.8, TRY: 40, AED: 3.67, CAD: 1.4, JPY: 150, CNY: 7.2, XAU: 0.0003 } }) };
+  };
+  const pending = store.fetchLiveExchangeRates();
+  assert.equal(store.fetchLiveExchangeRates(), pending, 'concurrent refreshes share one request');
+  assert.equal((await pending).ok, true);
+  assert.deepEqual(urls, ['/api/exchange-rates']);
   assert.equal(store.getCurrencies().find(c => c.code === 'USD').rate_toman, 100000);
   assert.equal(store.getCurrencies().find(c => c.code === 'EUR').rate_toman, 111111);
   assert.equal(store.getSettings().api_rates_verified, true);
   const valid = JSON.stringify(store.getCurrencies());
   const updated = store.getSettings().last_rate_update;
-  global.fetch = async () => ({ ok: true, json: async () => ({ usd: { eur: 0.9 } }) });
+  global.fetch = async () => ({ ok: true, json: async () => ({ usdToman: 120000, ratios: { EUR: 0.9 } }) });
   assert.equal((await store.fetchLiveExchangeRates()).ok, false);
   assert.equal(JSON.stringify(store.getCurrencies()), valid);
   assert.equal(store.getSettings().last_rate_update, updated);
+});
+
+test('rates endpoint uses the current market host and falls back to the secondary global feed', async (t) => {
+  const calls = [];
+  t.mock.method(global, 'fetch', async (url) => {
+    calls.push(url);
+    const host = new URL(url).hostname;
+    if (host === 'apiv2.nobitex.ir') return { ok: true, json: async () => ({ stats: { 'usdt-rls': { latest: '2400000' } } }) };
+    if (host === 'cdn.jsdelivr.net') return { ok: false };
+    return { ok: true, json: async () => ({ rates: { EUR: .92, GBP: .78, TRY: 34, AED: 3.67, CAD: 1.4, JPY: 152, CNY: 7.2 } }) };
+  });
+  const handler = require('../api/exchange-rates.js');
+  const response = {
+    headers: {},
+    setHeader(name, value) { this.headers[name] = value; },
+    end(payload) { this.body = JSON.parse(payload); },
+  };
+  await handler({ method: 'POST' }, response);
+  assert.equal(response.statusCode, 405);
+  assert.equal(response.headers.Allow, 'GET');
+  assert.equal(calls.length, 0);
+  await handler({ method: 'GET' }, response);
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.usdToman, 240000);
+  assert.equal(response.body.ratios.EUR, .92);
+  assert.deepEqual(calls.map(url => new URL(url).hostname), ['apiv2.nobitex.ir', 'cdn.jsdelivr.net', 'open.er-api.com']);
 });
 
 // Pulls a top-level function out of app.js (a browser IIFE) so its behaviour can

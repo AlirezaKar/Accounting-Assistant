@@ -10,9 +10,7 @@
 
 @font-face {
   font-family: "B Nazanin";
-  src: local("B Nazanin"), local("BNazanin"),
-       url("https://cdn.jsdelivr.net/gh/farsi-fonts/b-nazanin@1.0.0/BNazanin.woff2") format("woff2"),
-       url("https://cdn.jsdelivr.net/gh/rastikerdar/vazir-font@v30.1.0/dist/Vazir.woff2") format("woff2");
+  src: local("B Nazanin"), local("BNazanin");
   font-weight: normal;
   font-style: normal;
   font-display: swap;
@@ -20,9 +18,7 @@
 
 @font-face {
   font-family: "B Nazanin";
-  src: local("B Nazanin Bold"), local("BNazaninBold"),
-       url("https://cdn.jsdelivr.net/gh/farsi-fonts/b-nazanin@1.0.0/BNazaninBold.woff2") format("woff2"),
-       url("https://cdn.jsdelivr.net/gh/rastikerdar/vazir-font@v30.1.0/dist/Vazir-Bold.woff2") format("woff2");
+  src: local("B Nazanin Bold"), local("BNazaninBold");
   font-weight: bold;
   font-style: normal;
   font-display: swap;
@@ -5706,7 +5702,7 @@ body.motivation-open {
   color: var(--accent);
 }
 
-.guide-topic-icon .emoji-ui-icon { font-size: 18px; }
+.guide-topic-icon .ui-icon { font-size: 18px; }
 
 .guide-topic-body {
   min-width: 0;
@@ -6808,8 +6804,10 @@ html[dir="rtl"] .conv-swap-btn svg {
   white-space: nowrap;
 }
 
-.conv-other-flag {
-  font-size: 15px;
+.conv-other-code {
+  font-size: 11px;
+  font-weight: 750;
+  color: var(--text-secondary);
   line-height: 1;
 }
 
@@ -7263,29 +7261,11 @@ html[dir="rtl"] .conv-swap-btn svg {
 .tx-drag-handle {
   touch-action: none;
 }
-.tx-item.dragging {
-  opacity: 0.4;
-  border: 1px dashed var(--accent);
-  transform: scale(0.95) rotate(3deg);
-  box-shadow: 0 16px 32px rgba(0,0,0,0.3);
-  z-index: 50;
-}
-.tx-item.dragging::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius-md);
-  box-shadow: 0 12px 24px rgba(0,0,0,0.25);
-  pointer-events: none;
-  opacity: 0.7;
-}
-.tx-drag-handle {
-  touch-action: none;
-}
-.tx-item.drop-target {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-}
+.tx-item.dragging { opacity: .48; }
+.tx-item.drop-before,
+.tx-item.drop-after { border-color: var(--accent); background: var(--accent-soft); }
+.tx-item.drop-before { box-shadow: inset 0 3px var(--accent); }
+.tx-item.drop-after { box-shadow: inset 0 -3px var(--accent); }
 
 .tx-main-row {
   display: flex;
@@ -7636,8 +7616,23 @@ html[dir="rtl"] .conv-swap-btn svg {
 }
 
 /* Emoji icons stay visually aligned across Apple and Android emoji fonts. */
-.emoji-ui-icon { display: inline-grid; place-items: center; font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif; font-size: 1.15em; line-height: 1; }
-.tutorial-icon .emoji-ui-icon, #tutorialIcon .emoji-ui-icon { font-size: 34px; }
+.ui-icon {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 1.2em;
+  height: 1.2em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: middle;
+  pointer-events: none;
+}
+.tutorial-icon .ui-icon, #tutorialIcon .ui-icon { width: 30px; height: 30px; }
+.setting-icon .ui-icon, .week-entry-icon .ui-icon, .qicon .ui-icon { width: 20px; height: 20px; }
+.icon-btn[data-go-tab] .ui-icon { width: 18px; height: 18px; }
+[dir="rtl"] .icon-btn[data-go-tab] .ui-icon { transform: scaleX(-1); }
 
 
 /* The same content pane owns scrolling at every breakpoint. */
