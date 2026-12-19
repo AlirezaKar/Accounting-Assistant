@@ -19,7 +19,7 @@ function bootWith(seed) {
   // evaluate time, so each case needs its own window.
   delete require.cache[require.resolve('../js/store.js')];
   for (const key of Object.keys(require.cache)) {
-    if (/(js\/(store|secure-storage|i18n)|vault-helper)\.(js|cjs)$/.test(key)) delete require.cache[key];
+    if (/(js[\\/](store|secure-storage|i18n)|vault-helper)\.(js|cjs)$/.test(key)) delete require.cache[key];
   }
   global.window = {};
   const saved = {};
@@ -135,7 +135,7 @@ test('profiles: a pre-profile document becomes profile one, unchanged', async ()
     removeItem: (key) => { delete saved[key]; }
   };
   for (const key of Object.keys(require.cache)) {
-    if (/(js\/(store|secure-storage|i18n)|vault-helper)\.(js|cjs)$/.test(key)) delete require.cache[key];
+    if (/(js[\\/](store|secure-storage|i18n)|vault-helper)\.(js|cjs)$/.test(key)) delete require.cache[key];
   }
   require('../js/i18n.js');
   vm.runInNewContext(readClientScript('store-models'), { window: global.window, Intl });

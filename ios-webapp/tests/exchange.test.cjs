@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 global.window = {};
 global.localStorage = { getItem: () => null, setItem: () => {} };
 require('../js/i18n.js');
-require('../public/js/store-models.js');
+require('./client-loader.cjs').evaluateClientScript({ eval }, 'store-models');
 require('./vault-helper.cjs').setupVault();
 require('../js/store.js');
 const store = window.AppStore;
@@ -98,8 +98,7 @@ function amountBinder(source, { adders = [], multipliers = [], id = 'amount' } =
 }
 
 test('every Toman amount form uses one shared amount block', () => {
-  const fs = require('node:fs');
-  const source = fs.readFileSync(require.resolve('../js/app.js'), 'utf8');
+  const source = require('./client-loader.cjs').readAppSource();
   // The transaction, goal and goal-entry sheets all render the same helper, so
   // their additive chips and zero multipliers can never fall out of step.
   for (const id of ['fAmount', 'gTarget', 'geAmount']) {
@@ -115,7 +114,7 @@ test('every Toman amount form uses one shared amount block', () => {
 });
 
 test('amount shortcuts add to what is there and append zeroes, including from empty', () => {
-  const source = require('node:fs').readFileSync(require.resolve('../js/app.js'), 'utf8');
+  const source = require('./client-loader.cjs').readClientScript('features/form-controls');
 
   // Adding to an existing amount keeps it, and an empty field starts from zero.
   for (const initial of ['', '2,500', '0']) {

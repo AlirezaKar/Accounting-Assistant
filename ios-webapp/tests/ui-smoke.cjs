@@ -3,7 +3,7 @@ const {indexedDB}=require('fake-indexeddb');
 const {webcrypto}=require('node:crypto');
 const fs=require('fs');const assert=require('node:assert/strict');
 const root=require('node:path').join(__dirname,'..')+'/';
-const { evaluateClientScript } = require('./client-loader.cjs');
+const { evaluateAppScripts, evaluateClientScript } = require('./client-loader.cjs');
 // Most of the suite waits for the app to finish a render or a key derivation.
 // Sleeping the full delay every time added ~7s of pure idle time; this resolves
 // on the first tick where the condition holds, and only falls back to the delay.
@@ -23,7 +23,7 @@ async function main(){
  w.addEventListener('error',e=>errors.push(e.error));w.alert=message=>{throw new Error(message)};w.confirm=()=>true;
  Object.defineProperty(w,'crypto',{value:webcrypto});w.indexedDB=indexedDB;w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;
  w.setInterval=()=>0;
- for(const file of ['i18n','currency-converter','secure-storage','store-models','store','jalali-picker','biometric','motivation','bank-cards','app'])evaluateClientScript(w,file);
+ evaluateAppScripts(w);
  await w.AppStore.ready;await new Promise(resolve=>setTimeout(resolve,20));
  // UI v2: fresh installs default to the light theme; dock is Home/Transactions/Add/Goals/More.
  assert.equal(d.documentElement.getAttribute('data-theme'),'light');
@@ -44,6 +44,33 @@ async function main(){
  d.getElementById('btnTutorialBack').click();assert.equal(d.getElementById('tutorialTitle').textContent,stepTitle);
  assert.equal(d.getElementById('btnTutorialBack').disabled,true);
  d.getElementById('btnTutorialSkip').click();assert(tutorial.hidden);assert.equal(w.AppStore.getSettings().onboarding_done,true);assert.equal(d.body.classList.contains('tutorial-open'),false);
+ {
+  const addButton = d.getElementById('btnFabAdd');
+  const sheet = d.getElementById('txModalSheet');
+  addButton.focus();
+  addButton.click();
+  await Promise.resolve();
+  assert.equal(d.activeElement, sheet);
+  assert(d.getElementById(sheet.getAttribute('aria-labelledby')).textContent.trim());
+  assert.equal(d.querySelector('.app-shell').inert, true);
+  sheet.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.equal(d.activeElement, addButton);
+  assert.equal(d.querySelector('.app-shell').inert, false);
+  assert.equal(d.getElementById('txModalBackdrop').classList.contains('open'), false);
+
+  const content = d.getElementById('iosContent');
+  const scrollTopButton = d.getElementById('btnGoToTop');
+  content.scrollTo = ({ top }) => { content.scrollTop = top; };
+  content.scrollTop = 140;
+  content.dispatchEvent(new w.Event('scroll'));
+  assert.equal(scrollTopButton.hidden, false);
+  scrollTopButton.click();
+  assert.equal(content.scrollTop, 0);
+  content.dispatchEvent(new w.Event('scroll'));
+  assert.equal(scrollTopButton.hidden, true);
+
+ }
+
  // Home shows the friendly empty state with a first-transaction CTA.
  d.querySelector('[data-tab="dashboard"]').click();
  assert(d.getElementById('iosContent').textContent.includes(w.AppI18n.tr('empty_first_tx_title','fa')));assert(d.getElementById('btnEmptyAddTx'));
@@ -336,7 +363,7 @@ async function main(){
  d.getElementById('btnResetAppearance').click();assert.equal(w.AppStore.getSettings().ui_background,'auto');
  d.querySelector('[data-theme-mode="light"]').click();assert.equal(w.AppStore.getSettings().theme,'light');assert.equal(cssVar('--accent'),'#27765b');assert.equal(cssVar('--bg-app'),'#f7f6f2');
  // An inward edge swipe returns from a More subpage without reloading the app.
- const swipeStart=new w.Event('touchstart',{bubbles:true});Object.defineProperty(swipeStart,'touches',{value:[{clientX:2,clientY:200}]});d.dispatchEvent(swipeStart);const swipeEnd=new w.Event('touchend',{bubbles:true});Object.defineProperty(swipeEnd,'changedTouches',{value:[{clientX:150,clientY:204}]});d.dispatchEvent(swipeEnd);await settle(180);assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,9);assert.equal(w.history.state.tab,'more');d.querySelector('#iosContent [data-go-tab="settings"]').click();await new Promise(resolve=>{const timer=setTimeout(resolve,60);w.addEventListener('popstate',()=>{clearTimeout(timer);resolve();},{once:true});w.history.back();});assert.equal(w.history.state.tab,'more');assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,9);d.querySelector('#iosContent [data-go-tab="settings"]').click();
+ const swipeStart=new w.Event('touchstart',{bubbles:true});Object.defineProperty(swipeStart,'touches',{value:[{clientX:2,clientY:200}]});d.dispatchEvent(swipeStart);const swipeEnd=new w.Event('touchend',{bubbles:true});Object.defineProperty(swipeEnd,'changedTouches',{value:[{clientX:150,clientY:204}]});d.dispatchEvent(swipeEnd);await waitFor(() => w.history.state.tab === "more", 1000);assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,9);assert.equal(w.history.state.tab,'more');d.querySelector('#iosContent [data-go-tab="settings"]').click();await new Promise(resolve=>{const timer=setTimeout(resolve,60);w.addEventListener('popstate',()=>{clearTimeout(timer);resolve();},{once:true});w.history.back();});assert.equal(w.history.state.tab,'more');assert.equal(d.querySelectorAll('#iosContent [data-go-tab]').length,9);d.querySelector('#iosContent [data-go-tab="settings"]').click();
  d.getElementById('btnCustomizeDash').click();assert(d.getElementById('custGoalSelect'));
 d.getElementById('btnCancelDashCust').click();
  // The lock, biometrics and recovery code live on the Security page.
@@ -435,7 +462,7 @@ d.getElementById('btnCancelDashCust').click();
    assert(d.querySelector('#iosContent .empty-state'),'an empty scope explains itself');
  }
  d.querySelector('#iosContent [data-chart-scope="expense"]').click();await settle(10);
- d.querySelector('#iosContent [data-go-tab="dashboard"]').click();await settle(10);
+ d.querySelector('#iosContent [data-go-tab="dashboard"]').click();await waitFor(() => w.history.state.tab === "dashboard");
  assert(d.getElementById('btnOpenCategoryChart'),'back on the dashboard');
  // Bank SMS templates: each bank's shape is recognised, not just one fixed one.
  const smsSamples=[
@@ -1129,6 +1156,7 @@ const copyFields=[...d.querySelectorAll('.copy-field')];assert.equal(copyFields.
  assert(nextBtn().disabled,'stepping forward returns to the current week');
  // Back button returns Home.
  d.getElementById('iosContent').querySelector('[data-go-tab="dashboard"]').click();
+ await waitFor(() => w.history.state.tab === "dashboard");
  assert.equal(w.history.state.tab,'dashboard');
  assert(d.getElementById('btnOpenWeeklyOverview'));
  w.AppStore.updateSetting('api_rates_verified',true);w.AppStore.updateCurrencyRates({USD:100000});

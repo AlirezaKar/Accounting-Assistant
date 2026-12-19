@@ -1,9 +1,10 @@
+const { readAppSource, readClientScript } = require('./client-loader.cjs');
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 
-const css = fs.readFileSync(path.join(__dirname, "..", "css", "styles.css"), "utf8");
+const css = fs.readFileSync(path.join(__dirname, "..", "css", "styles.css"), "utf8").replace(/\r\n/g, "\n");
 
 function blockAfter(marker) {
   const i = css.indexOf(marker);
@@ -49,8 +50,8 @@ function blockAfter(marker) {
 
 
 // --- Feedback (the one page that talks to a server) ------------------------
-const appSource = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
+const appSource = readAppSource();
+const i18nSource = readClientScript("i18n");
 const swSource = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
 const repoRoot = path.join(__dirname, "..");
 const indexSource = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
@@ -83,17 +84,10 @@ test("phone and desktop shells scroll without a deadzone", () => {
   }
 
   {
-  // Same specificity (.ios-tabbar) => the later declaration wins, so the phone
-  // block must come after the desktop (fixed) dock definition or the dock
-  // floats over the last rows of every page again.
   const phoneBlock = css.indexOf("@media (max-width: 599px)");
   const fixedDock = css.indexOf(".ios-tabbar {\n  position: fixed;");
-  assert.notEqual(phoneBlock, -1, "missing phone media query");
-  assert.notEqual(fixedDock, -1, "missing desktop dock rule");
-  assert.ok(
-    phoneBlock > fixedDock,
-    "phone layout block must be declared after the desktop dock rule"
-  );
+  assert.notEqual(fixedDock, -1, "missing base dock rule");
+  assert.ok(phoneBlock > fixedDock, "the phone dock overrides the base dock");
   assert.equal(css.indexOf("@media (max-width: 599px)", phoneBlock + 1), -1, "phone block should be defined once");
 
   // Only the inner scroller may move on phones: no document-level bounce.
@@ -308,7 +302,7 @@ test("every phrase in both dictionaries matches and stays short", () => {
   }
 
   {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const app = readAppSource();
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
   const tagsField = app.slice(app.indexOf('id="fTags"'), app.indexOf('id="fNotes"'));
   assert.match(tagsField, /<p class="field-hint">\$\{tr\("tags_hint", lang\)\}<\/p>/);
@@ -324,7 +318,7 @@ test("the new-transaction form validates, de-duplicates and labels itself", () =
   // Title + amount are required, duplicates warn first, labels are only saved
   // once the transaction exists, and editing never re-dates a record.
   {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const app = readAppSource();
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
   // Both fields must be filled in: an empty one is marked and focused instead of
   // being stored as "untitled / 0".
@@ -363,7 +357,7 @@ test("the new-transaction form validates, de-duplicates and labels itself", () =
   }
 
   {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const app = readAppSource();
   const submit = app.slice(app.indexOf("const submitTransaction"), app.indexOf('const saveButton = document.getElementById("btnSubmitTx")'));
   assert.match(submit, /tags: resolveTagParts\(\)\.join\(", "\)/);
   assert.ok(
@@ -383,7 +377,7 @@ test("the new-transaction form validates, de-duplicates and labels itself", () =
   }
 
   {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const app = readAppSource();
   // Chips carry state, and a shared helper keeps it in sync with the field.
   assert.match(app, /class="chip-btn tag-chip" aria-pressed="false" data-add-tag=/);
   assert.match(app, /const syncTagChipState = \(\) => \{/);
@@ -399,7 +393,7 @@ test("the new-transaction form validates, de-duplicates and labels itself", () =
   }
 
   {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const app = readAppSource();
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
   // The trailing row is part of the select and always rendered last.
   assert.match(app, /sel_add_category/);
@@ -445,7 +439,7 @@ test("the new-transaction form validates, de-duplicates and labels itself", () =
 test("the list is ordered by real dates and drafts survive reopening once", () => {
   {
   const store = fs.readFileSync(path.join(__dirname, "..", "js", "store.js"), "utf8");
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const app = readAppSource();
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
   assert.match(store, /function transactionDayKey\(tx\) \{/);
   assert.match(store, /function compareTransactions\(a, b\) \{/);
@@ -464,11 +458,11 @@ test("the list is ordered by real dates and drafts survive reopening once", () =
   }
 
   {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const app = readAppSource();
   // The banner is tied to the restore path, not to any re-render.
-  assert.match(app, /function renderModalForm\(existing, prefillAmount, prefillNotes, lang, formData = null, options = \{\}\)/);
+  assert.match(app, /function renderModalForm\(existing, prefillAmount, prefillNotes, lang, formData = null\)/);
   assert.match(app, /const showDraftBanner = Boolean\(modalState\.draftBanner && validDraft && !existing\)/);
-  assert.match(app, /\{ fromDraft: Boolean\(draft\) \}/);
+  assert.match(app, /modalState\.draftBanner = Boolean\(draft\)/);
   // Drafts are written when the sheet closes, not on every keystroke...
   assert.doesNotMatch(app, /el\.addEventListener\("input", captureTxDraftFromForm\)/);
   assert.match(app, /function closeTransactionModal\(\) \{\s*\n\s*if \(!suppressTxDraftCapture\) captureTxDraftFromForm\(\);/);
@@ -482,7 +476,7 @@ test("the list is ordered by real dates and drafts survive reopening once", () =
 test("lock screen, recovery code and the six-digit passcode", () => {
   {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const app = readAppSource();
   assert.match(html, /id="btnForgotPin"/);
   assert.match(html, /id="recoveryOptionsOverlay"/);
   assert.match(html, /id="recoveryMethodList"/);
@@ -504,7 +498,7 @@ test("lock screen, recovery code and the six-digit passcode", () => {
   }
 
   {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const app = readAppSource();
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
   const setup = app.slice(app.indexOf('id="pinSetupInput"'), app.indexOf('placeholder="${tr("pin_placeholder"'));
@@ -523,7 +517,7 @@ test("micro presets, CMS item windows and bank-SMS templates", () => {
   // The data models, the one window that renders them, and the per-bank SMS
   // shapes that fill a transaction from a message.
   {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const app = readAppSource();
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
   const store = fs.readFileSync(path.join(__dirname, "..", "js", "store.js"), "utf8");
   // Presets are stored in settings and only rendered for the micro type.
@@ -544,7 +538,7 @@ test("micro presets, CMS item windows and bank-SMS templates", () => {
   }
 
   {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const app = readAppSource();
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
   // A micro-preset tab lives next to the other CMS models.
   assert.match(app, /"micro_preset",/);
@@ -567,7 +561,7 @@ test("micro presets, CMS item windows and bank-SMS templates", () => {
   }
 
   {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const app = readAppSource();
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
   // One declarative field list per model: accounts carry more than a name.
   assert.match(app, /const CMS_MODEL_FIELDS = \{/);
@@ -590,15 +584,15 @@ test("micro presets, CMS item windows and bank-SMS templates", () => {
   assert.match(dataGroup, /\["cms", "cms"/);
   // Security owns a page reached from Settings.
   assert.match(app, /function renderSecurity/);
-  assert.match(app, /else if \(currentTab === "security"\)/);
-  assert.match(app, /MORE_SUBPAGES = new Set\(\[[^\]]*"security"/);
+  assert.match(app, /\["security", renderSecurity\]/);
+  assert.match(app, /TAB_PARENTS = \{[^}]*security: "settings"/);
   assert.match(app, /moreRowHtml\("security"/);
   assert.match(i18n, /page_security_title/);
   assert.match(css, /\.quick-create-fields/);
   }
 
   {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const app = readAppSource();
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
   // A registry of shapes instead of one hard-coded message.
   assert.match(app, /const SMS_TEMPLATES = \[/);
@@ -638,14 +632,14 @@ test("micro presets, CMS item windows and bank-SMS templates", () => {
 
 test("home breakdown and weekly review pages", () => {
   {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const app = readAppSource();
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
   // The home card is a real control, not a dead image.
   assert.match(app, /id="btnOpenCategoryChart" role="button" tabindex="0"/);
   assert.match(app, /function openCategoryChart/);
   assert.match(app, /function renderCategoryChart/);
   assert.match(app, /function getCategoryBreakdown/);
-  assert.match(app, /else if \(currentTab === "chart"\)/);
+  assert.match(app, /\["chart", renderCategoryChart\]/);
   // Rows carry the share, the amount, the transaction count and the average.
   assert.match(app, /class="chart-cat-row"/);
   assert.match(app, /chart_col_amount/);
@@ -657,7 +651,7 @@ test("home breakdown and weekly review pages", () => {
   assert.match(app, /expense: \["expense", "micro"\]/);
   assert.match(app, /income: \["income"\]/);
   // Back returns to Home, and the edge swipe works there too.
-  assert.match(app, /TAB_PARENTS = \{ security: "settings", chart: "dashboard", week: "dashboard" \}/);
+  assert.match(app, /TAB_PARENTS = \{[^}]*security: "settings", chart: "dashboard", week: "dashboard",\s*\}/);
   assert.match(app, /backTo: "dashboard"/);
   assert.match(i18n, /chart_page_title/);
   assert.match(css, /\.chart-ring-card/);
@@ -666,13 +660,13 @@ test("home breakdown and weekly review pages", () => {
   }
 
   {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const app = readAppSource();
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
   // Reached from a Home button, rendered as its own page under Home.
   assert.match(app, /id="btnOpenWeeklyOverview"/);
   assert.match(app, /function openWeeklyOverview\(\)/);
   assert.match(app, /week: "dashboard"/, "the page sits under the Home dock item");
-  assert.match(app, /else if \(currentTab === "week"\)/);
+  assert.match(app, /\["week", renderWeeklyOverview\]/);
   // Weeks run Saturday -> Friday and the current week never steps forward.
   assert.match(app, /const sinceSaturday = \(new Date\(y, m - 1, d\)\.getDay\(\) \+ 1\) % 7;/);
   assert.match(app, /Math\.min\(0, weekOffset \+ step\)/);
@@ -713,7 +707,7 @@ test("backup page and the keyboard/viewport handling", () => {
   // The backup page is two tabs, and the shell follows the visual viewport so
   // the keyboard never hides the field being typed in.
   {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const app = readAppSource();
   const i18n = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
   // "Data management" now belongs to the CMS page; the backup page says backup.
   assert.match(i18n, /backup_title: "پشتیبان‌گیری"/);
@@ -722,7 +716,7 @@ test("backup page and the keyboard/viewport handling", () => {
   assert.match(i18n, /cms_title: "Data Management"/);
   // The page is two tabs: transfer (export/import) and maintenance (refresh,
   // sample data, reset), so neither half is crowded by the other.
-  const backupFn = app.slice(app.indexOf("function renderBackup(container)"), app.indexOf("function syncAppearanceControls"));
+  const backupFn = app.slice(app.indexOf("function renderBackup(container)"), app.indexOf("return {\n    renderBackup"));
   assert.match(backupFn, /data-backup-page="\$\{id\}"/);
   assert.match(backupFn, /tabBtn\("transfer"[\s\S]*?tabBtn\("maintenance"/);
   const transferView = backupFn.slice(backupFn.indexOf("const transferHtml"), backupFn.indexOf("const maintenanceHtml"));
@@ -743,7 +737,7 @@ test("backup page and the keyboard/viewport handling", () => {
   }
 
   {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const app = readAppSource();
   // A phone keyboard shrinks the visual viewport, not the layout viewport, so
   // the shell is bound to visualViewport while a keyboard is up: the focused
   // field, the sheet's sticky footer and the end of the page all stay reachable.
@@ -776,8 +770,8 @@ test("feedback: payload, token, guard, styles and the admin inbox", () => {
   {
   // Membership, not position: these subpages are matched by the router whichever
   // order they appear in the set.
-  assert.match(appSource, /const MORE_SUBPAGES = new Set\(\[[^\]]*"feedback"[^\]]*\]\)/);
-  const more = appSource.slice(appSource.indexOf("function renderMore(container)"), appSource.indexOf("// --- 10. Terms of Service"));
+  assert.match(appSource, /const TAB_PARENTS = \{[^}]*feedback: "more"/);
+  const more = readClientScript("features/more").split("function renderMore(container)")[1].split("function renderTerms")[0];
   const aboutGroup = more.slice(more.indexOf('key: "about"'));
   const rows = [...aboutGroup.matchAll(/\["([a-z]+)", "[a-z]+",/g)].map((m) => m[1]);
   assert.deepEqual(rows.slice(0, 3), ["guide", "terms", "feedback"], "feedback is the last row of More");
@@ -866,7 +860,7 @@ test("feedback: payload, token, guard, styles and the admin inbox", () => {
 
   {
   // No token → no button, no gate class, no request.
-  const render = appSource.slice(appSource.indexOf("function renderFeedback(container)"), appSource.indexOf("function renderTerms("));
+  const render = appSource.slice(appSource.indexOf("function renderFeedback(container)"), appSource.indexOf("return {\n    bindFeedbackAdminSignIn"));
   assert.match(render, /feedbackAdminSignedIn\(\)/, "the button follows the signed-in state");
   assert.match(render, /btnFeedbackManage/, "the Manage button exists for the admin");
   assert.match(render, /feedbackView === "admin" && feedbackAdminSignedIn\(\)/, "the admin view itself needs a session");

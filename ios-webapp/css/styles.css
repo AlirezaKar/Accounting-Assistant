@@ -7801,7 +7801,7 @@ html[dir="rtl"] .conv-swap-btn svg {
 .go-to-top {
   position: fixed;
   bottom: 100px;
-  right: 16px;
+  inset-inline-end: 16px;
   width: 44px;
   height: 44px;
   border-radius: 50%;
@@ -7819,7 +7819,7 @@ html[dir="rtl"] .conv-swap-btn svg {
   transition: opacity 0.3s, transform 0.3s;
   transform: translateY(20px);
 }
-.go-to-top.visible {
+.go-to-top:not([hidden]) {
   display: flex;
   opacity: 1;
   transform: translateY(0);

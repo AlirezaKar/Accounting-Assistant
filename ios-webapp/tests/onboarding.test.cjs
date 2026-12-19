@@ -10,7 +10,7 @@ global.window = {};
 const saved = {};
 global.localStorage = { getItem: key => saved[key] || null, setItem: (key, value) => saved[key] = value };
 require('../js/i18n.js');
-require('../public/js/store-models.js');
+require('./client-loader.cjs').evaluateClientScript({ eval }, 'store-models');
 require('./vault-helper.cjs').setupVault();
 require('../js/store.js');
 const store = window.AppStore;
@@ -41,7 +41,7 @@ test('sample data stays opt-in and is not part of a fresh state', () => {
 });
 
 test('app source shows the walkthrough once, skippable, and replayable from More', () => {
-  const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  const app = require('./client-loader.cjs').readAppSource();
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.match(html, /id="tutorialOverlay"/, 'tutorial overlay markup');
   assert.match(html, /id="btnTutorialSkip"/, 'skip control');
@@ -49,7 +49,7 @@ test('app source shows the walkthrough once, skippable, and replayable from More
   assert.match(app, /function maybeShowFirstRunTutorial\(\)/, 'first-run trigger');
   assert.match(app, /if \(Store\.getSettings\(\)\.onboarding_done === true\) return;/, 'only once per device');
   assert.match(app, /function renderGuide\(container\)/, 'guide page renderer');
-  assert.match(app, /MORE_SUBPAGES = new Set\(\[[^\]]*"guide"/, 'guide is a More sub-page');
+  assert.match(app, /TAB_PARENTS = \{[^}]*guide: "more"/, 'guide is a More sub-page');
   assert.match(app, /"guide", "guide", tr\("guide_title", lang\)/, 'guide row on the More hub');
   // The last step tells people where to find it again.
   assert.match(app, /\{ icon: "check", title: "tut_end_title", body: "tut_end_body" \}/);
