@@ -6,9 +6,9 @@
 // (plus the optional version/language chips) and answers with a one-time bearer
 // token that only that device keeps. Nothing from the ledger is ever sent here.
 
-const { ApiError, sendJson, sendError, readJsonBody, sha256, randomToken, ticketNumber, clientIp } = require("./shared/http");
-const tickets = require("./modules/support/tickets");
-const { notifyNewTicket } = require("./modules/notifications/telegram");
+const { ApiError, sendJson, sendError, readJsonBody, sha256, randomToken, ticketNumber, clientIp } = require("../server/shared/http");
+const tickets = require("../server/modules/support/tickets");
+const { notifyNewTicket } = require("../server/modules/notifications/telegram");
 
 const MAX_BODY = 2000;
 const MIN_BODY = 5;

@@ -11,10 +11,10 @@ type HealthResponse = ServerResponse & {
 };
 type ApiHandler = (req: HealthRequest, res: HealthResponse) => Promise<void>;
 
-const { sendJson, sendError, ApiError } = require("./shared/http");
-const tickets = require("./modules/support/tickets");
-const { telegramConfigured } = require("./modules/notifications/telegram");
-const admin = require("./modules/admin/auth");
+const { sendJson, sendError, ApiError } = require("../server/shared/http");
+const tickets = require("../server/modules/support/tickets");
+const { telegramConfigured } = require("../server/modules/notifications/telegram");
+const admin = require("../server/modules/admin/auth");
 
 // GET /api/health — one glance at whether the feedback backend is wired up.
 // Only service states are returned; credentials and secret values stay private.

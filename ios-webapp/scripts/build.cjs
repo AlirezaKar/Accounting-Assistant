@@ -113,7 +113,7 @@ check("api handlers", () => {
     const mod = loadHandler(file);
     if (typeof mod !== "function" && typeof mod.default !== "function") throw new Error(`${file} exports no handler`);
   }
-  const tickets = require(path.join(ROOT, "api/modules/support/tickets.js"));
+  const tickets = require(path.join(ROOT, "server/modules/support/tickets.js"));
   if (tickets.isConfigured()) notes.push("DATABASE_URL is set in this shell (build does not use it)");
   return `${handlers.length} routes`;
 });
@@ -146,13 +146,13 @@ check("migrations", () => {
     "api/devices/register.js",
     "api/telegram/webhook.js",
     "api/health.ts",
-    "api/modules/admin/auth.js"
+    "server/modules/admin/auth.js"
   ]
     .map(read)
     .join("\n");
-  const lib = read("api/modules/support/tickets.js");
+  const lib = read("server/modules/support/tickets.js");
   if (/CREATE TABLE/i.test(handlerSources)) throw new Error("a handler creates tables; use db/migrations");
-  if (/CREATE TABLE/i.test(lib)) throw new Error("api/modules/support/tickets.js creates tables; use db/migrations");
+  if (/CREATE TABLE/i.test(lib)) throw new Error("server/modules/support/tickets.js creates tables; use db/migrations");
   // Every table the query layer touches must be created by a migration. This is
   // the drift that broke admin sign-in in production: the code and REQUIRED_SCHEMA
   // knew about admin_auth_failures, the deployment never had it.
@@ -174,7 +174,7 @@ check("migrations", () => {
 
 // 7. Env vars the code reads must be documented for the next person.
 check("environment documentation", () => {
-  const sources = [read("api/modules/support/tickets.js"), read("api/modules/notifications/telegram.js"), read("api/health.ts"), read("api/feedback.js"), read("api/admin/tickets.js")].join("\n");
+  const sources = [read("server/modules/support/tickets.js"), read("server/modules/notifications/telegram.js"), read("api/health.ts"), read("api/feedback.js"), read("api/admin/tickets.js")].join("\n");
   const readVars = new Set([...sources.matchAll(/process\.env\.([A-Z0-9_]+)/g)].map((m) => m[1]));
   const documented = read(".env.example");
   // VERCEL is set by the platform, not by the operator; everything else must

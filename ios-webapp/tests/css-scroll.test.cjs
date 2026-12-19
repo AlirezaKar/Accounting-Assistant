@@ -853,17 +853,17 @@ test("feedback: payload, token, guard, styles and the admin inbox", () => {
   assert.match(single, /token_hash = \$2|sha256\(token, salt\)/);
 
   const admin = fs.readFileSync(path.join(repoRoot, "api", "admin", "tickets.js"), "utf8");
-  assert.match(admin, /require\("\.\.\/modules\/admin\/auth"\)/);
+  assert.match(admin, /require\("\.\.\/\.\.\/server\/modules\/admin\/auth"\)/);
   assert.match(admin, /requireAdmin\(req, "service"|requireAdmin\(req/, "the inbox shares one guard");
 
   // Two credentials: a machine token for scripts, a page password for people.
-  const guard = fs.readFileSync(path.join(repoRoot, "api", "modules", "admin", "auth.js"), "utf8");
+  const guard = fs.readFileSync(path.join(repoRoot, "server", "modules", "admin", "auth.js"), "utf8");
   assert.match(guard, /ADMIN_TOKEN/);
   assert.match(guard, /ADMIN_PAGE_KEY/);
   assert.match(guard, /timingSafeEqual|secretsMatch/);
   assert.match(guard, /LOCK_MAX_FAILURES/);
 
-  const store = fs.readFileSync(path.join(repoRoot, "api", "modules", "support", "tickets.js"), "utf8");
+  const store = fs.readFileSync(path.join(repoRoot, "server", "modules", "support", "tickets.js"), "utf8");
   const migrations = fs
     .readdirSync(path.join(repoRoot, "db", "migrations"))
     .filter((file) => file.endsWith(".sql"))

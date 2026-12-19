@@ -12,8 +12,8 @@
 // or a reinstall of the page keeps its identity.
 
 const crypto = require("node:crypto");
-const { ApiError, sendJson, sendError, readJsonBody, sha256 } = require("../shared/http");
-const tickets = require("../modules/support/tickets");
+const { ApiError, sendJson, sendError, readJsonBody, sha256 } = require("../../server/shared/http");
+const tickets = require("../../server/modules/support/tickets");
 
 const MIN_SECRET = 24;
 const MAX_SECRET = 200;

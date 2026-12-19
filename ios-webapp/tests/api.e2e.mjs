@@ -562,7 +562,7 @@ async function main() {
       const previousSecret = process.env.ADMIN_SESSION_SECRET;
       process.env.ADMIN_PAGE_KEY = ADMIN_PAGE_KEY;
       process.env.ADMIN_SESSION_SECRET = ADMIN_SESSION_SECRET;
-      const admin = createRequire(import.meta.url)("../api/modules/admin/auth.js");
+      const admin = createRequire(import.meta.url)("../server/modules/admin/auth.js");
       admin.resetLocalFailures();
       const brokenStore = {
         sql: async () => {

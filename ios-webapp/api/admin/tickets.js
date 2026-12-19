@@ -6,9 +6,9 @@
 // Both need `Authorization: Bearer <ADMIN_TOKEN>`. The token lives only in the
 // deployment environment; the admin page asks for it once per browser session.
 
-const { ApiError, sendJson, sendError, readJsonBody } = require("../shared/http");
-const tickets = require("../modules/support/tickets");
-const admin = require("../modules/admin/auth");
+const { ApiError, sendJson, sendError, readJsonBody } = require("../../server/shared/http");
+const tickets = require("../../server/modules/support/tickets");
+const admin = require("../../server/modules/admin/auth");
 
 // Accepts a short-lived session from the app / admin page, or the machine
 // credential ADMIN_TOKEN for scripts. ADMIN_PAGE_KEY is only ever exchanged for
