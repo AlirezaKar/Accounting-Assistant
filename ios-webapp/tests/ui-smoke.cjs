@@ -78,6 +78,30 @@ async function main(){
  assert.equal(w.AppStore.listTransactions().length,1);
  // Transactions: summary strip + day-grouped list.
  d.querySelector('[data-tab="transactions"]').click();assert.equal(d.querySelector('.tab-item[aria-current="page"]')?.dataset.tab,'transactions');assert(d.getElementById('txSumIncome'));assert(d.getElementById('txSumExpense'));assert(d.querySelector('.day-label'));assert(d.querySelector('#txListContainer .tx-item'));
+ // The localized calendar opens on today and shows the matching ledger rows.
+ {
+   const query = (selector) => d.querySelector(selector);
+   query('[data-workspace-view="calendar"]').click();
+   assert.equal(query('.tx-workspace').dataset.view, 'calendar');
+   const today = query('[data-cal-day][aria-current="date"]');
+   assert.equal(today.getAttribute('aria-pressed'), 'true');
+   assert.equal(d.querySelectorAll('.tx-calendar-weekday').length, 7);
+   assert.match(query('[data-cal-edit]').textContent, /First Entry/);
+   query('[data-cal-edit]').click();
+   assert.equal(query('#fTitle').value, 'First Entry');
+   query('#btnCancelTx').click();
+   const month = query('#txCalLabel').textContent;
+   query('[data-cal-step="1"]').click();
+   assert.notEqual(query('#txCalLabel').textContent, month);
+   query('[data-cal-today]').click();
+   assert.equal(query('#txCalLabel').textContent, month);
+   query('[data-cal-range="week"]').click();
+   assert.equal(d.querySelectorAll('[data-cal-day]').length, 7);
+   query('[data-cal-range="year"]').click();
+   assert.equal(d.querySelectorAll('[data-cal-month]').length, 12);
+   query('[data-cal-today]').click();
+   query('[data-workspace-view="list"]').click();
+ }
  // A transaction row is three lines so the title is never squeezed: icon+title,
  // amount+category, then the date and the edit/delete buttons on their own rail.
  const txRow=d.querySelector('#txListContainer .tx-item');

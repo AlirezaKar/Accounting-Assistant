@@ -13,7 +13,7 @@
   // Build identity of this bundle: bump the version with every shipped change.
   // Settings → About shows it, so "am I running the new version?" is one glance,
   // and the updater compares what is running with what the server now serves.
-  const APP_BUILD = Object.freeze({ version: "1.42", label: "v1.42", date: "2026-12-19" });
+  const APP_BUILD = Object.freeze({ version: "1.43", label: "v1.43", date: "2026-12-19" });
 
   // The document title the shell ships with. A page that names itself in the
   // heading (the converter names its pair) also retitles the browser tab, so
@@ -237,7 +237,6 @@
     if (tabName !== "converter") document.title = APP_DOC_TITLE;
     const container = document.getElementById("iosContent");
     if (container) container.scrollTop = 0;
-    if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
   }
 
   // Id of the pending "the browser never told us we went back" timer.
@@ -350,6 +349,7 @@
     const container = document.getElementById("iosContent");
     if (!container) return;
 
+    container.dataset.page = currentTab;
     pageRenderers.get(currentTab)?.(container);
   }
 
@@ -680,15 +680,13 @@
     const content = document.getElementById("iosContent");
     const topButton = document.getElementById("btnGoToTop");
     const syncTopButton = () => {
-      topButton.hidden = Math.max(content.scrollTop, window.scrollY) <= 100;
+      topButton.hidden = content.scrollTop <= 100;
     };
     content.addEventListener("scroll", syncTopButton, { passive: true });
-    window.addEventListener("scroll", syncTopButton, { passive: true });
     topButton.addEventListener("click", () => {
       const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
       const options = { top: 0, behavior: reduceMotion ? "instant" : "smooth" };
-      if (content.scrollTop) content.scrollTo(options);
-      if (window.scrollY) window.scrollTo(options);
+      content.scrollTo(options);
     });
     syncTopButton();
     Store.ready.then(initApp).catch((error) => {
@@ -794,11 +792,12 @@
     saveMicroPresets, setButtonLoading, showSavedTransaction, showToast, tagLabel, transactionFormHtml,
   });
 
+  const transactionCalendar = features.transactionCalendar({ escapeHtml, money, openTransactionModal });
   const {
     renderTransactions, setTransactionFilters,
   } = features.transactionList({
     bindTxItemButtons, buildTxCardHtml, escapeHtml, getLang, money, openTransactionModal,
-    pageHeadHtml, renderCurrentTab, showToast,
+    pageHeadHtml, renderCurrentTab, showToast, transactionCalendar,
   });
 
   const {

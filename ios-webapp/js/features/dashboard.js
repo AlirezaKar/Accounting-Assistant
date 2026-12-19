@@ -57,6 +57,7 @@
         </div>
       </div>
 
+      <div class="dashboard-overview">
       ${
         showKpis
           ? `
@@ -84,6 +85,7 @@
           : ""
       }
 
+      <div class="dashboard-actions">
       ${
         showQuick
           ? `
@@ -123,9 +125,9 @@
           : ""
       }
 
-      <!-- The quick-entry buttons sit directly under the balance box; the
-           motivation card follows them so the two actions are the first thing
-           under the overview instead of being pushed down by the card. -->
+      </div>
+      </div>
+
       ${showMotivation ? motivationCardHtml(lang) : ""}
 
       ${
@@ -148,6 +150,7 @@
           : ""
       }
 
+      <div class="dashboard-insights">
       ${
         showCharts
           ? `
@@ -186,6 +189,7 @@
       </div>`
           : ""
       }
+      </div>
     `;
 
     bindMotivationCard(container);

@@ -56,14 +56,13 @@ const swSource = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
 const repoRoot = path.join(__dirname, "..");
 const indexSource = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 
-test("desktop is a responsive web layout with a compact dock and no phone-preview controls", () => {
-  assert.doesNotMatch(indexSource, /desktop-preview-bar|btnFrameToggle|dynamic-island/);
-  assert.match(indexSource, /<body>/);
-  assert.match(css, /@media \(min-width: 600px\)[\s\S]*?\.app-shell\s*\{[^}]*max-width:\s*1200px/s);
-  assert.match(css, /\.ios-content\s*\{[^}]*width:\s*min\(100%, 1080px\)/s);
-  assert.match(css, /\.ios-tabbar\s*\{[^}]*width:\s*min\(calc\(100% - 48px\), 820px\)/s);
-  assert.doesNotMatch(css, /iphone-frame-mode|desktop-preview-bar/);
-  assert.doesNotMatch(appSource, /desktopPhonePreview|btnFrameToggle/);
+test("desktop uses a sidebar and a bounded content pane", () => {
+  const desktop = css.slice(css.indexOf("@media (min-width: 1000px)"));
+  assert.match(desktop, /\.app-shell\s*\{[^}]*grid-template-rows:\s*auto minmax\(0, 1fr\)/);
+  assert.match(desktop, /grid-template-areas:\s*"sidebar header" "sidebar content"/);
+  assert.match(desktop, /\.ios-content\s*\{[^}]*grid-area:\s*content/);
+  assert.match(desktop, /\.ios-tabbar\s*\{[^}]*grid-area:\s*sidebar/);
+  assert.match(css, /\.tx-workspace\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(350px, \.7fr\)/);
 });
 
 test("phone and desktop shells scroll without a deadzone", () => {

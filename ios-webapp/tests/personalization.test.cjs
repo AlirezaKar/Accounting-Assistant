@@ -410,7 +410,7 @@ test("the dashboard order is overview, quick buttons, then the motivation card",
   try {
     const { d, q } = page;
     d.querySelector('[data-tab="dashboard"]').click();
-    const blocks = [...q("#iosContent").children];
+    const blocks = [...q("#iosContent").querySelectorAll(".hero-card, .home-quick-row, #btnOverviewSmsImport, #btnOpenWeeklyOverview, .motivation-card")];
     const indexOf = (selector) => blocks.findIndex((el) => el.matches(selector));
     const hero = indexOf(".hero-card");
     const quick = indexOf(".home-quick-row");
