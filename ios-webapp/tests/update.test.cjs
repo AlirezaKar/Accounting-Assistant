@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const root = require('node:path').join(__dirname, '..') + '/';
 
 const read = (file) => fs.readFileSync(root + file, 'utf8');
-const { evaluateClientScript } = require('./client-loader.cjs');
+const { evaluateAppScripts } = require('./client-loader.cjs');
 
 
 
@@ -32,9 +32,7 @@ test("the build identity is visible and the service worker takes over exactly on
   w.TextEncoder = TextEncoder;
   w.TextDecoder = TextDecoder;
   w.setInterval = () => 0;
-  for (const file of ['i18n', 'secure-storage', 'store-models', 'store', 'jalali-picker', 'biometric', 'motivation', 'bank-cards', 'app']) {
-    evaluateClientScript(w, file);
-  }
+  evaluateAppScripts(w);
   await w.AppStore.ready;
   await new Promise((resolve) => setTimeout(resolve, 20));
   d.getElementById('btnTutorialSkip').click();
@@ -97,7 +95,7 @@ test("the build identity is visible and the service worker takes over exactly on
 
   // index.html and the service worker must agree on the asset versions,
   // otherwise a stale cache happily keeps serving the previous scripts.
-  const versioned = (source) => [...source.matchAll(/\.\/(?:css|js)\/[a-z-]+\.(?:css|js)\?v=([\d.]+)/g)].map((m) => `${m[0].split('?')[0]}@${m[1]}`);
+  const versioned = (source) => [...source.matchAll(/\.\/(?:css|js)\/[a-z/-]+\.(?:css|js)\?v=([\d.]+)/g)].map((m) => `${m[0].split('?')[0]}@${m[1]}`);
   const fromHtml = new Map(versioned(html).map((entry) => entry.split('@')));
   const fromSw = new Map(versioned(sw).map((entry) => entry.split('@')));
   for (const [asset, version] of fromHtml) {

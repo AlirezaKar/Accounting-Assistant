@@ -5,7 +5,7 @@ global.window={};
 const storage={accounting_assistant_ios_v1:JSON.stringify({transactions:[],cms_items:[{id:'account:test',code:'test',group_type:'account',name_fa:'Private Card',name_en:'Private Card',card_number:'1234567890123456'}]})};
 global.localStorage={getItem:key=>storage[key]||null,setItem:(key,value)=>storage[key]=value};
 require('../js/i18n.js');
-require('../public/js/store-models.js');
+require('./client-loader.cjs').evaluateClientScript({ eval }, 'store-models');
 const vault=require('./vault-helper.cjs');
 const keys=vault.setupVault();
 require('../js/store.js');

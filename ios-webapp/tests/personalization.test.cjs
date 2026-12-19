@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 
 const root = path.join(__dirname, "..") + "/";
-const { evaluateClientScript } = require("./client-loader.cjs");
+const { evaluateAppScripts } = require("./client-loader.cjs");
 
 // The window, the card, the settings row and the reminder, driven through the
 // real app: the questions are answered by clicking the rows a person sees.
@@ -33,9 +33,7 @@ async function openApp(setup) {
   w.Notification = function Notification() {};
   w.Notification.permission = "denied";
   w.Notification.requestPermission = () => Promise.resolve("denied");
-  for (const file of ["i18n", "currency-converter", "secure-storage", "store-models", "store", "jalali-picker", "biometric", "motivation", "bank-cards", "app"]) {
-    evaluateClientScript(w, file);
-  }
+  evaluateAppScripts(w);
   await w.AppStore.ready;
   await new Promise((resolve) => setTimeout(resolve, 20));
   d.getElementById("btnTutorialSkip").click();
@@ -412,7 +410,7 @@ test("the dashboard order is overview, quick buttons, then the motivation card",
   try {
     const { d, q } = page;
     d.querySelector('[data-tab="dashboard"]').click();
-    const blocks = [...q("#iosContent").children];
+    const blocks = [...q("#iosContent").querySelectorAll(".hero-card, .home-quick-row, #btnOverviewSmsImport, #btnOpenWeeklyOverview, .motivation-card")];
     const indexOf = (selector) => blocks.findIndex((el) => el.matches(selector));
     const hero = indexOf(".hero-card");
     const quick = indexOf(".home-quick-row");

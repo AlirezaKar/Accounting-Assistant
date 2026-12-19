@@ -391,7 +391,7 @@ async function main() {
     console.log("10. the whole loop through the real UI (jsdom)");
     {
       const require = createRequire(import.meta.url);
-      const { evaluateClientScript } = require("./client-loader.cjs");
+      const { evaluateAppScripts } = require("./client-loader.cjs");
       const { JSDOM } = require("jsdom");
       const { indexedDB } = require("fake-indexeddb");
       const dom = new JSDOM(fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), {
@@ -410,9 +410,7 @@ async function main() {
       w.TextDecoder = TextDecoder;
       // The page talks to relative /api URLs; point them at this server.
       w.fetch = (input, init) => fetch(new URL(String(input), base), init);
-      for (const file of ["i18n", "secure-storage", "store-models", "store", "jalali-picker", "biometric", "app"]) {
-        evaluateClientScript(w, file);
-      }
+      evaluateAppScripts(w);
       await w.AppStore.ready;
       await new Promise((resolve) => setTimeout(resolve, 50));
       d.getElementById("btnTutorialSkip")?.click();

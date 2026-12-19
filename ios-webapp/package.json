@@ -1,7 +1,7 @@
 {
   "name": "accounting-assistant-webapp",
   "private": true,
-  "version": "1.41.0",
+  "version": "1.43.0",
   "description": "Local-first personal accounting PWA, with optional Neon Postgres feedback inbox.",
   "engines": {
     "node": ">=20"
@@ -23,7 +23,6 @@
     "pg": "^8.13.1"
   },
   "devDependencies": {
-    "@embedded-postgres/linux-x64": "^18.4.0-beta.17",
     "@types/node": "^22.20.8",
     "embedded-postgres": "^18.4.0-beta.17",
     "fake-indexeddb": "^6.2.4",

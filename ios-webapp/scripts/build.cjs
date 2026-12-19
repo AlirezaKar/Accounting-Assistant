@@ -55,7 +55,7 @@ check("service worker versions", () => {
   const fromHtml = versions(html);
   const fromSw = versions(sw);
   for (const [asset, version] of fromHtml) {
-    if (!fromSw.has(asset)) continue;
+    if (!fromSw.has(asset)) throw new Error(asset + " is missing from the offline cache");
     if (fromSw.get(asset) !== version) throw new Error(`${asset} is v${version} in index.html but v${fromSw.get(asset)} in sw.js`);
   }
   const cache = /const CACHE_NAME = "accounting-assistant-ios-v(\d+)"/.exec(sw);

@@ -8,7 +8,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..') + '/';
 
 test('every notice carries a close that takes it away at once', () => {
-  const app = fs.readFileSync(root + 'js/app.js', 'utf8');
+  const app = require('./client-loader.cjs').readClientScript('features/notices');
   const html = fs.readFileSync(root + 'index.html', 'utf8');
   const css = fs.readFileSync(root + 'css/styles.css', 'utf8');
   // The toast has the same ✕ as the text fields, wired once at boot.
@@ -26,7 +26,7 @@ test('every notice carries a close that takes it away at once', () => {
 });
 
 test('the section under the keyboard is the visual viewport, not the layout one', () => {
-  const app = fs.readFileSync(root + 'js/app.js', 'utf8');
+  const app = require('./client-loader.cjs').readAppSource();
   const css = fs.readFileSync(root + 'css/styles.css', 'utf8');
   // The shell, the sheet and the centred windows follow visualViewport while a
   // keyboard is up, and the dock gives its strip to the form.
@@ -39,7 +39,7 @@ test('the section under the keyboard is the visual viewport, not the layout one'
 });
 
 test('a CMS item can take any icon and any colour, not just the presets', () => {
-  const app = fs.readFileSync(root + 'js/app.js', 'utf8');
+  const app = require('./client-loader.cjs').readAppSource();
   const html = fs.readFileSync(root + 'index.html', 'utf8');
   const i18n = fs.readFileSync(root + 'js/i18n.js', 'utf8');
   const css = fs.readFileSync(root + 'css/styles.css', 'utf8');

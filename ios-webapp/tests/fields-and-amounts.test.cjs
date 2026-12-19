@@ -7,7 +7,7 @@ const { webcrypto } = require('node:crypto');
 const fs = require('fs');
 const assert = require('node:assert/strict');
 const root = require('node:path').join(__dirname, '..') + '/';
-const { evaluateClientScript } = require('./client-loader.cjs');
+const { evaluateAppScripts } = require('./client-loader.cjs');
 
 async function boot(lang) {
   const dom = new JSDOM(fs.readFileSync(root + 'index.html', 'utf8'), {
@@ -26,9 +26,7 @@ async function boot(lang) {
   w.TextEncoder = TextEncoder;
   w.TextDecoder = TextDecoder;
   w.setInterval = () => 0;
-  for (const file of ['i18n', 'secure-storage', 'store-models', 'store', 'jalali-picker', 'biometric', 'bank-cards', 'app']) {
-    evaluateClientScript(w, file);
-  }
+  evaluateAppScripts(w);
   await w.AppStore.ready;
   await new Promise((resolve) => setTimeout(resolve, 20));
   if (lang && lang !== 'fa') {

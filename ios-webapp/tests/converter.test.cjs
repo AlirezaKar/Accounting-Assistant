@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..') + '/';
-const { evaluateClientScript, requireClientModule } = require('./client-loader.cjs');
+const { evaluateAppScripts, requireClientModule } = require('./client-loader.cjs');
 const AppCurrency = requireClientModule('currency-converter');
 
 // A table shaped like the one the store keeps: Toman per one unit.
@@ -86,9 +86,7 @@ async function openConverter() {
   w.TextEncoder = TextEncoder;
   w.TextDecoder = TextDecoder;
   w.setInterval = () => 0;
-  for (const file of ['i18n', 'currency-converter', 'secure-storage', 'store-models', 'store', 'jalali-picker', 'biometric', 'bank-cards', 'app']) {
-    evaluateClientScript(w, file);
-  }
+  evaluateAppScripts(w);
   await w.AppStore.ready;
   await new Promise((resolve) => setTimeout(resolve, 20));
   d.getElementById('btnTutorialSkip').click();
