@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const root = require('node:path').join(__dirname, '..') + '/';
 
 const read = (file) => fs.readFileSync(root + file, 'utf8');
+const { evaluateClientScript } = require('./client-loader.cjs');
 
 
 
@@ -31,8 +32,8 @@ test("the build identity is visible and the service worker takes over exactly on
   w.TextEncoder = TextEncoder;
   w.TextDecoder = TextDecoder;
   w.setInterval = () => 0;
-  for (const file of ['i18n', 'secure-storage', 'store', 'jalali-picker', 'biometric', 'motivation', 'bank-cards', 'app']) {
-    w.eval(read('js/' + file + '.js'));
+  for (const file of ['i18n', 'secure-storage', 'store-models', 'store', 'jalali-picker', 'biometric', 'motivation', 'bank-cards', 'app']) {
+    evaluateClientScript(w, file);
   }
   await w.AppStore.ready;
   await new Promise((resolve) => setTimeout(resolve, 20));

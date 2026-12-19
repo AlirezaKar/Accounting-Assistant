@@ -1,0 +1,50 @@
+{
+  "app": "Accounting-Assistant",
+  "version": "1.2",
+  "exported_at": "2025-02-10T12:00:00.000Z",
+  "currency": "TOMAN",
+  "settings": {
+    "language": "fa",
+    "theme": "dark",
+    "font_choice": "vazir_nazanin",
+    "monthly_budget_toman": 33000000,
+    "dashboard_goal_id": "all",
+    "favorite_card_id": ""
+  },
+  "cms_items": [
+    {
+      "id": "account:backup-fixture",
+      "code": "backup-fixture",
+      "group_type": "account",
+      "name_fa": "حساب پشتیبان",
+      "name_en": "Backup fixture account"
+    }
+  ],
+  "currencies": [
+    {
+      "code": "USD",
+      "symbol": "$",
+      "name_en": "US Dollar",
+      "rate_toman": 95000
+    }
+  ],
+  "goals": [
+    {
+      "id": "backup-goal-1",
+      "title": "هدف پشتیبان",
+      "target_toman": 2500000,
+      "entries": []
+    }
+  ],
+  "transactions": [
+    {
+      "id": "backup-tx-1",
+      "tx_type": "expense",
+      "title": "تراکنش پشتیبان",
+      "amount_toman": 456000,
+      "category": "groceries",
+      "account": "backup-fixture",
+      "date": "1403/11/22"
+    }
+  ]
+}

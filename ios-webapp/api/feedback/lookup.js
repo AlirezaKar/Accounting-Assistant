@@ -4,8 +4,8 @@
 // device owns. The body carries { tickets: [{ id, token }] }; ids that do not
 // match their token are silently left out, so this cannot be used to probe.
 
-const { ApiError, sendJson, sendError, readJsonBody, sha256 } = require("../_lib/http");
-const tickets = require("../_lib/tickets");
+const { ApiError, sendJson, sendError, readJsonBody, sha256 } = require("../shared/http");
+const tickets = require("../modules/support/tickets");
 
 const MAX_LOOKUPS = 50;
 

@@ -2,15 +2,16 @@
 // turning a saved card into the numbers/letters printed on the plastic.
 const test = require("node:test");
 const assert = require("node:assert");
-const fs = require("fs");
-const path = require("path");
 const vm = require("vm");
+const { readClientScript } = require("./client-loader.cjs");
 
-const source = fs.readFileSync(path.join(__dirname, "..", "js", "bank-cards.js"), "utf8");
+const source = readClientScript("bank-cards");
 
 function load() {
   const window = {};
-  vm.runInNewContext(source, { window, module: { exports: {} } }, { filename: "bank-cards.js" });
+  const module = { exports: {} };
+  vm.runInNewContext(source, { window, module }, { filename: "bank-cards.js" });
+  assert.equal(module.exports, window.AppBankCards, "classic browser and CommonJS consumers share the same API");
   return window.AppBankCards;
 }
 

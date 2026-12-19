@@ -9,6 +9,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
+const { createRequire } = require("node:module");
+const typescript = require("typescript");
 
 const ROOT = path.join(__dirname, "..");
 const problems = [];
@@ -31,7 +33,13 @@ function check(label, fn) {
 check("static shell", () => {
   const html = read("index.html");
   const assets = [...html.matchAll(/(?:href|src)="\.\/([^"?]+)(\?v=([\d.]+))?"/g)];
-  const missing = assets.map((m) => m[1]).filter((file) => !exists(file));
+  const missing = assets.map((m) => m[1]).filter((file) => {
+    if (exists(file)) return false;
+    const clientTypeScript = file.startsWith("js/")
+      ? file.replace(/^js\//, "src/client/").replace(/\.js$/, ".ts")
+      : null;
+    return !clientTypeScript || !exists(clientTypeScript);
+  });
   if (missing.length) throw new Error(`missing ${missing.join(", ")}`);
   if (!/<script src="\.\/js\/app\.js\?v=/.test(html)) throw new Error("app.js is not cache-busted");
   return `${assets.length} assets`;
@@ -55,24 +63,38 @@ check("service worker versions", () => {
   return `cache v${cache[1]}, ${fromSw.size} pinned assets`;
 });
 
-// 3. Every script parses.
+// 3. JavaScript parses and the TypeScript entrypoints pass strict type checking.
+function listFiles(directory, prefix = "") {
+  return fs.readdirSync(path.join(ROOT, directory), { withFileTypes: true }).flatMap((entry) => {
+    const relative = path.posix.join(prefix, entry.name);
+    if (entry.isDirectory()) return listFiles(path.posix.join(directory, entry.name), relative);
+    return [relative];
+  });
+}
+
 check("javascript syntax", () => {
   const files = [
-    ...fs.readdirSync(path.join(ROOT, "js")).filter((f) => f.endsWith(".js")).map((f) => `js/${f}`),
+    ...listFiles("js").filter((file) => file.endsWith(".js")).map((file) => `js/${file}`),
     "sw.js",
-    ...fs.readdirSync(path.join(ROOT, "api")).filter((f) => f.endsWith(".js")).map((f) => `api/${f}`),
-    ...fs.readdirSync(path.join(ROOT, "api/_lib")).filter((f) => f.endsWith(".js")).map((f) => `api/_lib/${f}`),
-    ...["feedback", "admin", "devices", "telegram"]
-      .flatMap((dir) =>
-        fs
-          .readdirSync(path.join(ROOT, "api", dir))
-          .filter((f) => f.endsWith(".js"))
-          .map((f) => `api/${dir}/${f}`)
-      )
+    ...listFiles("api").filter((file) => file.endsWith(".js")).map((file) => `api/${file}`)
   ];
   for (const file of files) execFileSync(process.execPath, ["--check", path.join(ROOT, file)], { stdio: "pipe" });
-  return `${files.length} files`;
+  execFileSync(process.execPath, [path.join(ROOT, "node_modules/typescript/bin/tsc"), "--noEmit", "-p", path.join(ROOT, "tsconfig.json")], { stdio: "pipe" });
+  execFileSync(process.execPath, [path.join(ROOT, "node_modules/typescript/bin/tsc"), "--noEmit", "-p", path.join(ROOT, "tsconfig.client.json")], { stdio: "pipe" });
+  return `${files.length} JavaScript files + strict API/client TypeScript`;
 });
+
+function loadHandler(relativeFile) {
+  const file = path.join(ROOT, relativeFile);
+  if (!relativeFile.endsWith(".ts")) return require(file);
+  const output = typescript.transpileModule(read(relativeFile), {
+    compilerOptions: { module: typescript.ModuleKind.CommonJS, target: typescript.ScriptTarget.ES2022, esModuleInterop: true },
+    fileName: file
+  }).outputText;
+  const module = { exports: {} };
+  new Function("require", "module", "exports", output)(createRequire(file), module, module.exports);
+  return module.exports;
+}
 
 // 4. Serverless functions must load without a database and expose a handler.
 check("api handlers", () => {
@@ -85,13 +107,13 @@ check("api handlers", () => {
     "api/admin/migrate.js",
     "api/devices/register.js",
     "api/telegram/webhook.js",
-    "api/health.js"
+    "api/health.ts"
   ];
   for (const file of handlers) {
-    const mod = require(path.join(ROOT, file));
+    const mod = loadHandler(file);
     if (typeof mod !== "function" && typeof mod.default !== "function") throw new Error(`${file} exports no handler`);
   }
-  const tickets = require(path.join(ROOT, "api/_lib/tickets.js"));
+  const tickets = require(path.join(ROOT, "api/modules/support/tickets.js"));
   if (tickets.isConfigured()) notes.push("DATABASE_URL is set in this shell (build does not use it)");
   return `${handlers.length} routes`;
 });
@@ -114,10 +136,7 @@ check("migrations", () => {
   if (!files.length) throw new Error("no migrations found");
   const schema = files.map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n");
   if (!/CREATE TABLE IF NOT EXISTS feedback_tickets/.test(schema)) throw new Error("feedback_tickets is not created by a migration");
-  for (const file of fs.readdirSync(path.join(ROOT, "api")).concat(["feedback", "admin", "_lib"])) {
-    void file;
-  }
-  const handlerSources = [
+    const handlerSources = [
     "api/feedback.js",
     "api/feedback/lookup.js",
     "api/feedback/[id].js",
@@ -126,14 +145,14 @@ check("migrations", () => {
     "api/admin/migrate.js",
     "api/devices/register.js",
     "api/telegram/webhook.js",
-    "api/health.js",
-    "api/_lib/adminAuth.js"
+    "api/health.ts",
+    "api/modules/admin/auth.js"
   ]
     .map(read)
     .join("\n");
-  const lib = read("api/_lib/tickets.js");
+  const lib = read("api/modules/support/tickets.js");
   if (/CREATE TABLE/i.test(handlerSources)) throw new Error("a handler creates tables; use db/migrations");
-  if (/CREATE TABLE/i.test(lib)) throw new Error("api/_lib/tickets.js creates tables; use db/migrations");
+  if (/CREATE TABLE/i.test(lib)) throw new Error("api/modules/support/tickets.js creates tables; use db/migrations");
   // Every table the query layer touches must be created by a migration. This is
   // the drift that broke admin sign-in in production: the code and REQUIRED_SCHEMA
   // knew about admin_auth_failures, the deployment never had it.
@@ -155,7 +174,7 @@ check("migrations", () => {
 
 // 7. Env vars the code reads must be documented for the next person.
 check("environment documentation", () => {
-  const sources = [read("api/_lib/tickets.js"), read("api/_lib/notify.js"), read("api/health.js"), read("api/feedback.js"), read("api/admin/tickets.js")].join("\n");
+  const sources = [read("api/modules/support/tickets.js"), read("api/modules/notifications/telegram.js"), read("api/health.ts"), read("api/feedback.js"), read("api/admin/tickets.js")].join("\n");
   const readVars = new Set([...sources.matchAll(/process\.env\.([A-Z0-9_]+)/g)].map((m) => m[1]));
   const documented = read(".env.example");
   // VERCEL is set by the platform, not by the operator; everything else must
@@ -188,8 +207,14 @@ check("publishable output", () => {
       files += 1;
     }
   }
+  execFileSync(process.execPath, [path.join(ROOT, "scripts/build-client.cjs")], { stdio: "pipe" });
   if (!fs.existsSync(path.join(out, "index.html"))) throw new Error("public/index.html was not written");
-  for (const forbidden of ["api", "node_modules", "tests", "scripts", ".env.local"]) {
+  const emittedMissing = [...read("index.html").matchAll(/(?:href|src)="\.\/([^"?]+)/g)]
+    .map((match) => match[1])
+    .filter((file) => !fs.existsSync(path.join(out, file)));
+  if (emittedMissing.length) throw new Error(`missing emitted assets ${emittedMissing.join(", ")}`);
+  files = listFiles("public").filter((file) => fs.statSync(path.join(out, file)).isFile()).length;
+  for (const forbidden of ["api", "src", "node_modules", "tests", "scripts", ".env.local"]) {
     if (fs.existsSync(path.join(out, forbidden))) throw new Error(`${forbidden} must not be published`);
   }
   return `${files} files in public/`;

@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 
 const root = path.join(__dirname, "..") + "/";
+const { evaluateClientScript } = require("./client-loader.cjs");
 
 // The window, the card, the settings row and the reminder, driven through the
 // real app: the questions are answered by clicking the rows a person sees.
@@ -32,8 +33,8 @@ async function openApp(setup) {
   w.Notification = function Notification() {};
   w.Notification.permission = "denied";
   w.Notification.requestPermission = () => Promise.resolve("denied");
-  for (const file of ["i18n", "currency-converter", "secure-storage", "store", "jalali-picker", "biometric", "motivation", "bank-cards", "app"]) {
-    w.eval(fs.readFileSync(root + "js/" + file + ".js", "utf8"));
+  for (const file of ["i18n", "currency-converter", "secure-storage", "store-models", "store", "jalali-picker", "biometric", "motivation", "bank-cards", "app"]) {
+    evaluateClientScript(w, file);
   }
   await w.AppStore.ready;
   await new Promise((resolve) => setTimeout(resolve, 20));

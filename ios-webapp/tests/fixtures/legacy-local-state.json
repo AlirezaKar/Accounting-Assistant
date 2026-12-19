@@ -1,0 +1,58 @@
+{
+  "settings": {
+    "language": "fa",
+    "theme": "dark",
+    "monthly_budget_toman": 42000000,
+    "ui_palette": "violet",
+    "app_biometric": {
+      "credential": "legacy-fixture-credential"
+    },
+    "device_identity": {
+      "id": "DV-FIXTURE-OLD",
+      "secret": "fixture-device-secret-not-real"
+    },
+    "onboarding_done": true
+  },
+  "cms_items": [
+    {
+      "id": "account:legacy",
+      "code": "legacy",
+      "group_type": "account",
+      "name_fa": "کارت قدیمی",
+      "name_en": "Legacy account"
+    },
+    {
+      "id": "expense_category:groceries",
+      "code": "groceries",
+      "group_type": "expense_category",
+      "name_fa": "خوراک",
+      "name_en": "Groceries",
+      "icon": "▤"
+    }
+  ],
+  "currencies": [
+    {
+      "code": "USD",
+      "symbol": "$",
+      "name_en": "US Dollar",
+      "rate_toman": 90000
+    }
+  ],
+  "transactions": [
+    {
+      "id": "legacy-tx-1",
+      "title": "تراکنش قدیمی",
+      "amount_toman": 12345,
+      "tx_type": "expense",
+      "date": "1403/01/01"
+    }
+  ],
+  "goals": [
+    {
+      "id": "legacy-goal-1",
+      "title": "هدف قدیمی",
+      "target_toman": 500,
+      "saved_toman": 100
+    }
+  ]
+}

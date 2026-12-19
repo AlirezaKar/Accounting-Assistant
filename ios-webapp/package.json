@@ -1,13 +1,15 @@
 {
   "name": "accounting-assistant-webapp",
   "private": true,
-  "version": "1.39.0",
+  "version": "1.40.0",
   "description": "Local-first iPhone accounting PWA, with optional Neon Postgres feedback inbox.",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "build": "node scripts/build.cjs",
+    "build:client": "node scripts/build-client.cjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.client.json",
     "dev": "node scripts/dev-api.cjs",
     "start": "node scripts/dev-api.cjs",
     "db:migrate": "node scripts/migrate.cjs",
@@ -22,8 +24,10 @@
   },
   "devDependencies": {
     "@embedded-postgres/linux-x64": "^18.4.0-beta.17",
+    "@types/node": "^22.20.8",
     "embedded-postgres": "^18.4.0-beta.17",
+    "fake-indexeddb": "^6.2.4",
     "jsdom": "^24.1.3",
-    "fake-indexeddb": "^6.2.4"
+    "typescript": "^5.9.3"
   }
 }

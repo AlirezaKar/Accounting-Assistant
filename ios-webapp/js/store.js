@@ -284,73 +284,21 @@ window.AppStore = (() => {
   // feedback session). They are stored once at the document root and are never
   // copied into a profile, so switching profile cannot change who can open the
   // app or which device the server sees.
-  function splitAccountSettings(settingsBag) {
-    const profileSettings = Object.assign({}, settingsBag);
-    const account = {};
-    for (const key of ACCOUNT_SETTINGS) {
-      if (Object.prototype.hasOwnProperty.call(profileSettings, key)) {
-        account[key] = profileSettings[key];
-        delete profileSettings[key];
-      }
-    }
-    return { profileSettings, account };
-  }
-
   function newProfileId() {
     return `pf-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   }
 
-  // Migrate only the old built-in glyph for each starter item. A user-chosen icon
-  // (including an old symbol glyph) remains untouched unless it exactly matches
-  // that item's previous built-in value.
-  const LEGACY_DEFAULT_ICONS = {
-    "expense_category:groceries": "▤", "expense_category:restaurant": "◍", "expense_category:transport": "⇄",
-    "expense_category:housing_bills": "⌂", "expense_category:shopping": "◈", "expense_category:health": "✚",
-    "expense_category:entertainment": "▷", "expense_category:installments": "◆", "expense_category:education": "▥",
-    "expense_category:other_expense": "○", "income_category:salary": "▣", "income_category:freelance": "▭",
-    "income_category:investment": "▲", "income_category:sales": "★", "income_category:gift": "◇",
-    "income_category:other_income": "●", "micro_category:micro_commute": "⇢", "micro_category:micro_transit": "⇠",
-    "micro_category:micro_parking": "◐", "micro_category:micro_daily": "▤", "micro_category:other_micro": "◍",
-    "account:main_card": "⇄", "account:savings_card": "⌂", "account:cash_wallet": "◈",
-    "account:secondary_card": "✚", "account:crypto_forex": "▷", "necessity:essential": "◆",
-    "necessity:optional": "▥", "necessity:savings": "○", "merchant:digikala": "▣",
-    "merchant:hyperstar": "▭", "merchant:snapp": "▲", "merchant:cafe_rest": "★",
-    "merchant:employer": "◇", "tag:tag_monthly": "●", "tag:tag_home": "⇢",
-    "tag:tag_installment": "⇠", "tag:tag_urgent": "◐", "quick_title:title_groceries": "▤",
-    "quick_title:title_rent": "◍", "quick_title:title_taxi": "⇄", "quick_title:title_salary": "⌂"
-  };
-
-  function normalizeCmsIcons(items) {
-    if (!Array.isArray(items)) return items;
-    const defaults = new Map(getDefaultCmsItems().map((item) => [item.id, item.icon]));
-    return items.map((item) => {
-      const oldIcon = LEGACY_DEFAULT_ICONS[item && item.id];
-      if (oldIcon && item.icon === oldIcon && defaults.has(item.id)) {
-        return Object.assign({}, item, { icon: defaults.get(item.id) });
-      }
-      return item;
-    });
-  }
-
-  function normalizeProfileIcon(value) {
-    const text = String(value || "").trim();
-    if (!text) return "👤";
-    const segments = typeof Intl !== "undefined" && Intl.Segmenter
-      ? Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text), (part) => part.segment)
-      : Array.from(text);
-    return segments.slice(0, 4).join("");
-  }
-
   function newProfile(name, options = {}) {
-    const settings = splitAccountSettings(
-      Object.assign({}, createInitialState().settings, options.settings || {})
+    const settings = window.AppStoreModels.splitAccountSettings(
+      Object.assign({}, createInitialState().settings, options.settings || {}),
+      ACCOUNT_SETTINGS
     ).profileSettings;
     const color = options.color && PROFILE_COLORS.includes(options.color) ? options.color : "classic";
     return {
       id: options.id || newProfileId(),
       name: String(name || "").trim().slice(0, 40),
       color,
-      icon: normalizeProfileIcon(options.icon || "👤"),
+      icon: window.AppStoreModels.normalizeProfileIcon(options.icon || "👤"),
       // Per-profile appearance: a work profile can be dark ocean while personal
       // stays light classic, which is the point of independent settings.
       settings: Object.assign(settings, {
@@ -489,13 +437,16 @@ window.AppStore = (() => {
       const activeId = profiles.some((profile) => profile.id === parsed.active_profile_id)
         ? parsed.active_profile_id
         : profiles[0].id;
-      const account = splitAccountSettings(Object.assign({}, parsed.account_settings || {})).account;
+      const account = window.AppStoreModels.splitAccountSettings(
+        Object.assign({}, parsed.account_settings || {}),
+        ACCOUNT_SETTINGS
+      ).account;
       return { profiles, active_profile_id: activeId, account_settings: Object.assign(defaultAccountSettings(), account) };
     }
     const single = loadState(parsed);
     // The one document becomes profile one, and whatever was account-level in it
     // (the lock, the device identity, the admin session) is lifted to the root.
-    const lifted = splitAccountSettings(single.settings);
+    const lifted = window.AppStoreModels.splitAccountSettings(single.settings, ACCOUNT_SETTINGS);
     single.settings = lifted.profileSettings;
     const first = normalizeProfile({
       id: newProfileId(),
@@ -546,12 +497,13 @@ window.AppStore = (() => {
       id: profile && profile.id ? String(profile.id) : newProfileId(),
       name: String((profile && profile.name) || "").slice(0, 40),
       color: profile && PROFILE_COLORS.includes(profile.color) ? profile.color : "classic",
-      icon: normalizeProfileIcon(profile && profile.icon),
+      icon: window.AppStoreModels.normalizeProfileIcon(profile && profile.icon),
       settings: withoutAccountKeys(Object.assign(defaults.settings, (profile && profile.settings) || {})),
-      cms_items: normalizeCmsIcons(
+      cms_items: window.AppStoreModels.normalizeCmsIcons(
         profile && Array.isArray(profile.cms_items) && profile.cms_items.length > 0
           ? profile.cms_items
-          : defaults.cms_items
+          : defaults.cms_items,
+        getDefaultCmsItems()
       ),
       currencies:
         profile && Array.isArray(profile.currencies) && profile.currencies.length > 0
@@ -759,7 +711,7 @@ window.AppStore = (() => {
     const profile = store.profiles.find((item) => item.id === id);
     if (!profile) return false;
     if (patch.color && PROFILE_COLORS.includes(patch.color)) profile.color = patch.color;
-    if (patch.icon !== undefined) profile.icon = normalizeProfileIcon(patch.icon);
+    if (patch.icon !== undefined) profile.icon = window.AppStoreModels.normalizeProfileIcon(patch.icon);
     if (patch.name !== undefined) profile.name = String(patch.name || "").trim().slice(0, 40);
     saveState();
     return true;

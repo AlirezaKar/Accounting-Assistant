@@ -11,7 +11,7 @@
 // Schemas are code: `db/migrations/*.sql` applied by `npm run db:migrate`.
 // Nothing is created at request time - a missing table says so explicitly.
 
-const { ApiError } = require("./http");
+const { ApiError } = require("../../shared/http");
 
 const STATUSES = ["pending", "answered"];
 const KINDS = ["idea", "critic", "problem"];
@@ -270,7 +270,7 @@ async function resolveDevice(deviceIdValue, secret) {
   const id = String(deviceIdValue || "").trim().toUpperCase();
   const raw = String(secret || "").trim();
   if (!/^DV-[0-9A-Z]{6}$/.test(id) || raw.length < 24) return null;
-  const { sha256 } = require("./http");
+  const { sha256 } = require("../../shared/http");
   // A device identity is a convenience (it lets this install read back its own
   // tickets). It is never the reason a message fails to arrive, so a database
   // that has no `devices` table yet resolves to "no device" instead of throwing.

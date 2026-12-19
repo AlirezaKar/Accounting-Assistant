@@ -53,6 +53,14 @@ const appSource = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "u
 const i18nSource = fs.readFileSync(path.join(__dirname, "..", "js", "i18n.js"), "utf8");
 const swSource = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
 const repoRoot = path.join(__dirname, "..");
+const indexSource = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+
+test("desktop uses the responsive shell by default and phone framing is optional", () => {
+  assert.match(indexSource, /<body>/, "the initial page must not force the iPhone frame");
+  assert.match(css, /body:not\(\.iphone-frame-mode\) \.app-shell\s*\{[^}]*max-width:\s*1280px/s);
+  assert.match(appSource, /let desktopPhonePreview = false/);
+  assert.match(appSource, /desktopPhonePreview = !document\.body\.classList\.contains\("iphone-frame-mode"\)/);
+});
 
 test("phone and desktop shells scroll without a deadzone", () => {
   // One scroll container per mode, one phone media block, and no composited
@@ -845,17 +853,17 @@ test("feedback: payload, token, guard, styles and the admin inbox", () => {
   assert.match(single, /token_hash = \$2|sha256\(token, salt\)/);
 
   const admin = fs.readFileSync(path.join(repoRoot, "api", "admin", "tickets.js"), "utf8");
-  assert.match(admin, /require\("\.\.\/_lib\/adminAuth"\)/);
+  assert.match(admin, /require\("\.\.\/modules\/admin\/auth"\)/);
   assert.match(admin, /requireAdmin\(req, "service"|requireAdmin\(req/, "the inbox shares one guard");
 
   // Two credentials: a machine token for scripts, a page password for people.
-  const guard = fs.readFileSync(path.join(repoRoot, "api", "_lib", "adminAuth.js"), "utf8");
+  const guard = fs.readFileSync(path.join(repoRoot, "api", "modules", "admin", "auth.js"), "utf8");
   assert.match(guard, /ADMIN_TOKEN/);
   assert.match(guard, /ADMIN_PAGE_KEY/);
   assert.match(guard, /timingSafeEqual|secretsMatch/);
   assert.match(guard, /LOCK_MAX_FAILURES/);
 
-  const store = fs.readFileSync(path.join(repoRoot, "api", "_lib", "tickets.js"), "utf8");
+  const store = fs.readFileSync(path.join(repoRoot, "api", "modules", "support", "tickets.js"), "utf8");
   const migrations = fs
     .readdirSync(path.join(repoRoot, "db", "migrations"))
     .filter((file) => file.endsWith(".sql"))
@@ -941,7 +949,7 @@ test("the bank card face: one artwork per bank, the printed shape, and the copy 
 
   // Every bank in the catalogue has a style rule, so a new bank is artwork plus
   // one data entry, never a code branch.
-  const moduleSource = fs.readFileSync(path.join(__dirname, "..", "js", "bank-cards.js"), "utf8");
+  const moduleSource = fs.readFileSync(path.join(__dirname, "..", "src", "client", "bank-cards.ts"), "utf8");
   const styles = [...moduleSource.matchAll(/style:\s*"([a-z]+)"/g)].map((match) => match[1]);
   assert.ok(styles.length >= 3, "the catalogue lists the banks");
   for (const style of new Set([...styles, "generic"])) {

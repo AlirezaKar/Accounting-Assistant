@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { requireClientModule } = require('./client-loader.cjs');
 
 // A brand new device must start with a clean ledger: no demo transactions or
 // goals, but the starter categories/accounts needed to record something today.
@@ -9,6 +10,7 @@ global.window = {};
 const saved = {};
 global.localStorage = { getItem: key => saved[key] || null, setItem: (key, value) => saved[key] = value };
 require('../js/i18n.js');
+require('../public/js/store-models.js');
 require('./vault-helper.cjs').setupVault();
 require('../js/store.js');
 const store = window.AppStore;
@@ -72,7 +74,7 @@ test('personalisation has defaults, so a backup restores into a working card', (
   );
   assert.equal(settings.motivation_last_notice, '');
   // A backup carrying an impossible answer cannot turn the card on.
-  const M = require('../js/motivation.js');
+  const M = requireClientModule('motivation');
   assert.equal(M.isComplete({ style: 'own_words', progress: 'forecast', cadence: 'daily', accountability: 'buddy' }), false);
   assert.equal(M.isComplete({ style: 'rewards', progress: 'progress_soon', cadence: 'daily', accountability: 'buddy' }), false);
 });

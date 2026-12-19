@@ -62,7 +62,7 @@ async function notifyNewTicket(ticket) {
   const messageId = result?.ok ? result.result?.message_id : null;
   if (messageId) {
     try {
-      const tickets = require("./tickets");
+      const tickets = require("../support/tickets");
       await tickets.rememberTelegramMessage(chatId, messageId, ticket.id);
     } catch (_) {
       // The panel still works; only "reply to the message" would need the map.
