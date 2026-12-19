@@ -62,7 +62,6 @@
   --hero-inc: #b5e8c7;
   --hero-exp: #ffc0b5;
   --shadow-card: 0 8px 30px rgba(23, 43, 39, 0.06);
-  --device-frame: #26332d;
   --scrim: rgba(0, 0, 0, 0.45);
   --space-0: 0;
   --space-1: 4px;
@@ -123,7 +122,6 @@
   --blue: #a0b7dc;
   --hero-bg: #22362d;
   --shadow-card: 0 8px 30px rgba(0, 0, 0, 0.16);
-  --device-frame: #edf4ef;
   color-scheme: dark;
 }
 
@@ -265,111 +263,6 @@ textarea:disabled {
 .nazanin-num {
   font-family: var(--font-numbers);
   font-variant-numeric: tabular-nums;
-}
-
-/* Desktop Preview Wrapper vs Native Phone Viewport */
-@media (min-width: 600px) {
-  body.iphone-frame-mode {
-    background: var(--bg-page);
-    height: 100dvh;
-    min-height: 100vh;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 14px 12px 24px;
-  }
-
-  body.iphone-frame-mode .app-shell {
-    width: 430px;
-    max-width: 100%;
-    height: 880px;
-    max-height: calc(100vh - 112px);
-    max-height: calc(100dvh - 112px);
-    background-color: var(--bg-app);
-    border-radius: 44px;
-    border: 8px solid var(--device-frame);
-    box-shadow: 0 20px 80px rgba(23, 43, 39, 0.18), 0 0 0 2px rgba(255, 255, 255, 0.08);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    position: relative;
-  }
-
-  body:not(.iphone-frame-mode) {
-    min-height: 100vh;
-    background: var(--bg-page);
-  }
-
-  body:not(.iphone-frame-mode) .app-shell {
-    width: 100%;
-    max-width: 1280px;
-    margin: 0 auto;
-    min-height: 100vh;
-    background-color: var(--bg-app);
-    display: flex;
-    flex-direction: column;
-    position: relative;
-    padding-bottom: 0;
-  }
-
-  body:not(.iphone-frame-mode) .ios-header {
-    padding-inline: clamp(24px, 4vw, 56px);
-  }
-
-  body:not(.iphone-frame-mode) .ios-content {
-    padding-inline: clamp(24px, 4vw, 56px);
-  }
-}
-
-/* Top Desktop Preview Switcher Bar */
-.desktop-preview-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  max-width: 1280px;
-  margin: 0 auto 10px;
-  padding: 6px 14px;
-  border-radius: 14px;
-  background: var(--bg-glass);
-  border: 1px solid var(--border-color);
-  color: var(--text-primary);
-  font-size: 12.5px;
-}
-
-body.iphone-frame-mode .desktop-preview-bar {
-  width: 430px;
-  max-width: 100%;
-  margin-bottom: 10px;
-}
-
-.preview-badge {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 700;
-}
-
-/* Dynamic Island simulation in iPhone Frame mode */
-.dynamic-island {
-  display: none;
-}
-
-@media (min-width: 600px) {
-  body.iphone-frame-mode .dynamic-island {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 114px;
-    height: 24px;
-    background: #000000;
-    border-radius: 18px;
-    margin: 8px auto 2px;
-    flex-shrink: 0;
-  }
 }
 
 /* Top Bar */
@@ -518,21 +411,6 @@ body.iphone-frame-mode .desktop-preview-bar {
   content: "";
   flex: 0 0 auto;
   height: 0;
-}
-
-/* Where the dock overlays the content (desktop frame: absolute dock),
-   reserve space so the last items can scroll fully above it. */
-@media (min-width: 600px) {
-  body.iphone-frame-mode .ios-content {
-    flex-basis: 0;
-    height: 0;
-    /* Keep scrollIntoView'd rows clear of the overlay dock. */
-    scroll-padding-bottom: 90px;
-  }
-
-  body.iphone-frame-mode .ios-content::after {
-    height: 84px;
-  }
 }
 
 .ios-content > * {
@@ -3573,21 +3451,6 @@ html[dir="ltr"] .switch.on::after {
   align-items: end;
 }
 
-@media (min-width: 600px) {
-  body.iphone-frame-mode .ios-tabbar {
-    position: absolute;
-    border-bottom-left-radius: 36px;
-    border-bottom-right-radius: 36px;
-    padding-bottom: var(--space-2);
-  }
-
-  body:not(.iphone-frame-mode) .ios-tabbar {
-    position: sticky;
-    top: auto;
-    bottom: 0;
-    z-index: 50;
-  }
-}
 
 .tab-item {
   background: none;
@@ -5150,14 +5013,6 @@ select.ios-select option.select-create-option {
     inset: 0;
     width: 100%;
     overscroll-behavior: none;
-  }
-
-  .desktop-preview-bar {
-    display: none !important;
-  }
-
-  .dynamic-island {
-    display: none !important;
   }
 
   /* ========================================================================
@@ -7974,11 +7829,55 @@ html[dir="rtl"] .conv-swap-btn svg {
 }
 
 @media (min-width: 600px) {
-  body:not(.iphone-frame-mode) .go-to-top {
-    bottom: 130px;
+  .go-to-top {
+    bottom: 100px;
   }
 }
 
 /* Emoji icons stay visually aligned across Apple and Android emoji fonts. */
 .emoji-ui-icon { display: inline-grid; place-items: center; font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif; font-size: 1.15em; line-height: 1; }
 .tutorial-icon .emoji-ui-icon, #tutorialIcon .emoji-ui-icon { font-size: 34px; }
+
+/* Responsive desktop workspace: content and navigation stay comfortably
+   readable instead of stretching across the full monitor. Phone sizing is
+   handled separately below at the phone breakpoint. */
+@media (min-width: 600px) {
+  body {
+    min-height: 100vh;
+    background: var(--bg-page);
+  }
+
+  .app-shell {
+    width: 100%;
+    max-width: 1200px;
+    min-height: 100vh;
+    margin: 0 auto;
+    background: var(--bg-page);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  .ios-header {
+    padding-inline: clamp(28px, 4vw, 48px);
+  }
+
+  .ios-content {
+    width: min(100%, 1080px);
+    margin-inline: auto;
+    padding: 24px clamp(24px, 3vw, 40px) 28px;
+    gap: 20px;
+  }
+
+  .ios-tabbar {
+    position: sticky;
+    inset: auto;
+    bottom: 12px;
+    width: min(calc(100% - 48px), 820px);
+    margin: 0 auto 16px;
+    padding: 8px 20px calc(8px + env(safe-area-inset-bottom, 0px));
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.12);
+  }
+}

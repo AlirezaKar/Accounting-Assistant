@@ -1,10 +1,10 @@
 {
   "name": "دستیار حسابداری شخصی (تومان)",
   "short_name": "حسابداری",
-  "description": "Personal Accounting Assistant for iPhone (iOS) — Purchases, Incomes & Toman Currency Converter",
+  "description": "Personal Accounting Assistant — Purchases, Incomes & Toman Currency Converter",
   "start_url": "./index.html",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#f7f6f2",
   "theme_color": "#f7f6f2",
   "icons": [

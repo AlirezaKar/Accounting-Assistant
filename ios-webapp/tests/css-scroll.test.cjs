@@ -55,11 +55,14 @@ const swSource = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
 const repoRoot = path.join(__dirname, "..");
 const indexSource = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 
-test("desktop uses the responsive shell by default and phone framing is optional", () => {
-  assert.match(indexSource, /<body>/, "the initial page must not force the iPhone frame");
-  assert.match(css, /body:not\(\.iphone-frame-mode\) \.app-shell\s*\{[^}]*max-width:\s*1280px/s);
-  assert.match(appSource, /let desktopPhonePreview = false/);
-  assert.match(appSource, /desktopPhonePreview = !document\.body\.classList\.contains\("iphone-frame-mode"\)/);
+test("desktop is a responsive web layout with a compact dock and no phone-preview controls", () => {
+  assert.doesNotMatch(indexSource, /desktop-preview-bar|btnFrameToggle|dynamic-island/);
+  assert.match(indexSource, /<body>/);
+  assert.match(css, /@media \(min-width: 600px\)[\s\S]*?\.app-shell\s*\{[^}]*max-width:\s*1200px/s);
+  assert.match(css, /\.ios-content\s*\{[^}]*width:\s*min\(100%, 1080px\)/s);
+  assert.match(css, /\.ios-tabbar\s*\{[^}]*width:\s*min\(calc\(100% - 48px\), 820px\)/s);
+  assert.doesNotMatch(css, /iphone-frame-mode|desktop-preview-bar/);
+  assert.doesNotMatch(appSource, /desktopPhonePreview|btnFrameToggle/);
 });
 
 test("phone and desktop shells scroll without a deadzone", () => {
@@ -69,20 +72,6 @@ test("phone and desktop shells scroll without a deadzone", () => {
   const block = blockAfter("\n.ios-content {");
   assert.match(block, /overflow-y:\s*auto/);
   assert.match(block, /min-height:\s*0/);
-  }
-
-  {
-  const spacer = blockAfter("body.iphone-frame-mode .ios-content::after");
-  const m = spacer.match(/height:\s*(\d+)px/);
-  assert.ok(m, "frame-mode spacer height missing");
-  // Dock is ~70px tall in frame mode; clearance must exceed it.
-  assert.ok(Number(m[1]) >= 72, `spacer ${m[1]}px is shorter than the dock`);
-  }
-
-  {
-  const body = blockAfter("body.iphone-frame-mode {");
-  assert.match(body, /overflow:\s*hidden/);
-  assert.match(body, /height:\s*100dvh/);
   }
 
   {
@@ -118,9 +107,6 @@ test("phone and desktop shells scroll without a deadzone", () => {
   assert.notEqual(mobileStart, -1);
   const mobile = css.slice(mobileStart, mobileStart + 900);
   assert.match(mobile, /\.ios-content\s*\{[^}]*flex:\s*1 1 0;[^}]*height:\s*0;[^}]*min-height:\s*0;/s);
-  const frame = blockAfter("body.iphone-frame-mode .ios-content {");
-  assert.match(frame, /flex-basis:\s*0/);
-  assert.match(frame, /height:\s*0/);
   assert.match(blockAfter("\n.ios-content {"), /overscroll-behavior-y:\s*contain/);
   }
 
@@ -129,7 +115,6 @@ test("phone and desktop shells scroll without a deadzone", () => {
   assert.match(dock, /padding:\s*var\(--space-1\)\s+var\(--space-2\)\s+calc\(var\(--space-1\) \+ env\(safe-area-inset-bottom, 6px\)\)/);
   assert.match(blockAfter(".tab-item {"), /min-height:\s*var\(--control-height\)/);
   assert.match(blockAfter(".tab-fab {"), /min-height:\s*var\(--control-height\)/);
-  assert.match(blockAfter("body.iphone-frame-mode .ios-tabbar {"), /padding-bottom:\s*var\(--space-2\)/);
   }
 
   {
