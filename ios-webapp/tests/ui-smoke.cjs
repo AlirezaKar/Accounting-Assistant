@@ -102,6 +102,21 @@ async function main(){
    query('[data-cal-today]').click();
    query('[data-workspace-view="list"]').click();
  }
+ // The keyboard handle reorders visible cards without changing their dates.
+ {
+   const first = w.AppStore.listTransactions().find(tx => tx.title === 'First Entry');
+   const earlier = w.AppStore.saveTransaction({ title: 'Reorder regression', tx_type: 'expense', amount_toman: 10, date: '2021-01-02' });
+   d.querySelector('[data-tab="transactions"]').click();
+   const handle = d.querySelector('[data-tx-card="' + earlier.id + '"] .tx-drag-handle');
+   assert(handle && !handle.disabled);
+   handle.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+   assert.deepEqual(Array.from(w.AppStore.getSettings().transaction_manual_order), [earlier.id, first.id]);
+   assert.equal(d.querySelector('#txListContainer [data-tx-card]').dataset.txCard, earlier.id);
+   assert.equal(w.AppStore.getTransaction(earlier.id).iso_date, '2021-01-02');
+   d.querySelector('#txResetOrder').click();
+   w.AppStore.deleteTransaction(earlier.id);
+   d.querySelector('[data-tab="transactions"]').click();
+ }
  // A transaction row is three lines so the title is never squeezed: icon+title,
  // amount+category, then the date and the edit/delete buttons on their own rail.
  const txRow=d.querySelector('#txListContainer .tx-item');
@@ -280,7 +295,7 @@ async function main(){
  d.querySelector('[data-tab="more"]').click();
  assert(d.querySelector('#iosContent [data-go-tab="cms"]'),'back to the More hub');
  assert(d.querySelectorAll('#iosContent .setting-row .setting-icon').length===9);
- assert(!d.querySelector('#iosContent .setting-row .setting-icon svg'),'the More hub uses emoji icons');
+ assert(d.querySelector('#iosContent .setting-row .setting-icon svg use'),'the More hub uses vector icons');
  // Labels: the CMS page is now "Data management" and the backup page is "Backup".
  const moreRowTitle=(tab)=>d.querySelector(`#iosContent [data-go-tab="${tab}"] strong`).textContent.trim();
  assert.equal(moreRowTitle('cms'),'مدیریت داده');
@@ -1157,7 +1172,7 @@ const copyFields=[...d.querySelectorAll('.copy-field')];assert.equal(copyFields.
  // Tutorial-style review + a rule-based plan.
  const steps=[...weekContent.querySelectorAll('.week-step')];
  assert(steps.length>=3,'the review has walkthrough-style steps');
- assert(steps.every(step=>step.querySelector('.week-step-badge .emoji-ui-icon')&&step.querySelector('p').textContent.length>20));
+ assert(steps.every(step=>step.querySelector('.week-step-badge .ui-icon')&&step.querySelector('p').textContent.length>20));
  const recs=[...weekContent.querySelectorAll('.week-rec-list li')].map(li=>li.textContent.trim());
  assert(recs.length>=2&&recs.length<=4,'next week gets a short plan');
  assert(recs.every(text=>text.length>15));

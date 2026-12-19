@@ -6,20 +6,15 @@
   const Store = window.AppStore;
   const { formatNumber, tr } = window.AppI18n;
 
-  // Emoji-based navigation icons match the custom emoji icon vocabulary.
   const MORE_ICONS = {
-    cms: "🗂️", converter: "🔄", cards: "💳", reports: "📊", backup: "🗄️",
-    security: "🛡️", settings: "⚙️", terms: "📄", guide: "❔", feedback: "💬", trash: "🗑️"
+    cms: "folder", converter: "swap", cards: "card", reports: "chart", backup: "archive",
+    security: "shield", settings: "settings", terms: "document", guide: "help", feedback: "message"
   };
-
-  function moreIconSvg(name) {
-    return MORE_ICONS[name] || "⚙️";
-  }
 
   function moreRowHtml(tab, icon, title, sub, lang) {
     return `
       <button type="button" class="setting-row" data-go-tab="${tab}" aria-label="${title}">
-        <span class="setting-icon" aria-hidden="true">${moreIconSvg(icon)}</span>
+        <span class="setting-icon" aria-hidden="true">${window.AppIcons.svg(MORE_ICONS[icon] || "settings")}</span>
         <span class="setting-info"><strong>${title}</strong><small>${sub}</small></span>
         <span class="chev" aria-hidden="true">${lang === "fa" ? "‹" : "›"}</span>
       </button>`;

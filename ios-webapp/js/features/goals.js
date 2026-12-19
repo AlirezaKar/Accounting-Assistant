@@ -107,7 +107,7 @@
       })}
       <p class="note-text" style="margin:0 2px;">${tr("goals_subtitle", lang)}</p>
       <div id="goalsListContainer" style="display:flex;flex-direction:column;gap:14px;">
-        ${goalsCardsHtml || `<div class="ios-card empty-state"><div class="empty-icon" aria-hidden="true">🎯</div><h3>${tr("empty_goals_title", lang)}</h3><p>${tr("empty_goals_body", lang)}</p></div>`}
+        ${goalsCardsHtml || `<div class="ios-card empty-state"><div class="empty-icon" aria-hidden="true">${window.AppIcons.svg("target")}</div><h3>${tr("empty_goals_title", lang)}</h3><p>${tr("empty_goals_body", lang)}</p></div>`}
       </div>
       <button class="btn-primary" id="btnCreateNewGoal">${tr("btn_new_goal", lang)}</button>
     `;

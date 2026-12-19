@@ -48,7 +48,7 @@
             )
             .join("")}
           <button type="button" class="profile-menu-row profile-menu-settings" id="btnProfileSettings">
-            <span class="profile-menu-plus" aria-hidden="true">⚙</span>
+            <span class="profile-menu-plus" aria-hidden="true">${window.AppIcons.svg("settings")}</span>
             <span class="profile-menu-info"><strong>${escapeHtml(tr("profile_settings_title", lang))}</strong></span>
           </button>
           <button type="button" class="profile-menu-row profile-menu-new" id="btnProfileNew">
@@ -160,7 +160,7 @@
       <section class="ios-card settings-card" aria-label="${escapeHtml(tr("profile_manage", lang))}">
         <div class="section-label">${escapeHtml(tr("profile_manage", lang))}</div>
         <button type="button" class="setting-row" id="btnProfileDuplicate">
-          <span class="setting-icon" aria-hidden="true">🗄️</span>
+          <span class="setting-icon" aria-hidden="true">${window.AppIcons.svg("archive")}</span>
           <span class="setting-info"><strong>${escapeHtml(tr("profile_duplicate", lang))}</strong><small>${escapeHtml(
             tr("profile_duplicate_sub", lang)
           )}</small></span>
@@ -168,7 +168,7 @@
         <button type="button" class="setting-row setting-row-danger" id="btnProfileDelete"${
           Store.listProfiles().length <= 1 ? " disabled" : ""
         }>
-          <span class="setting-icon" aria-hidden="true">🗑️</span>
+          <span class="setting-icon" aria-hidden="true">${window.AppIcons.svg("trash")}</span>
           <span class="setting-info"><strong>${escapeHtml(tr("profile_delete", lang))}</strong><small>${escapeHtml(
             Store.listProfiles().length <= 1 ? tr("profile_delete_last", lang) : tr("profile_delete_sub", lang)
           )}</small></span>

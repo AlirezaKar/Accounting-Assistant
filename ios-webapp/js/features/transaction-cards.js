@@ -44,7 +44,7 @@
               <span class="tx-title-text">${escapeHtml(tx.title)}</span>
               <span class="tx-expand-chevron" aria-hidden="true">${isExpanded ? "▴" : "▾"}</span>
             </button>
-            <button type="button" class="tx-drag-handle" aria-label="${lang === "fa" ? "جابجایی کارت" : "Reorder card"}" title="${lang === "fa" ? "برای جابه‌جایی، دستگیر را بکشید" : "Drag the handle to reorder"}" ${manual ? "" : "disabled"}>⠿</button>
+            <button type="button" class="tx-drag-handle" aria-label="${lang === "fa" ? "جابجایی کارت" : "Reorder card"}" title="${lang === "fa" ? "برای جابه‌جایی، دستگیر را بکشید" : "Drag the handle to reorder"}" ${manual ? "" : "disabled"}>${window.AppIcons.svg("grip")}</button>
           </div>
 
           <div class="tx-meta-row">
@@ -52,7 +52,7 @@
               ${sign}${money(tx.amount_toman, lang)}
             </div>
             <div class="tx-sub">
-              ${isMicro ? `<span class="tx-type-badge micro">⚡ ${tr("type_micro", lang)}</span> ` : ""}${cat[lang]} ${tx.merchant ? `• ${escapeHtml(tx.merchant)}` : ""}
+              ${isMicro ? `<span class="tx-type-badge micro">${window.AppIcons.svg("bolt")} ${tr("type_micro", lang)}</span> ` : ""}${cat[lang]} ${tx.merchant ? `• ${escapeHtml(tx.merchant)}` : ""}
             </div>
             ${readOnly ? `<div class="tx-date tx-date-end">${dateStr}</div>` : ""}
           </div>

@@ -76,7 +76,7 @@
           + ${tr("type_income", lang)}
         </button>
         <button type="button" class="seg-btn micro ${txType === "micro" ? "active" : ""}" id="segMicro">
-          ⚡ ${tr("type_micro", lang)}
+          ${window.AppIcons.svg("bolt")} ${tr("type_micro", lang)}
         </button>
       </div>
       ${txType === "micro" ? `<div class="micro-hint">${tr("micro_hint", lang)}</div>` : ""}

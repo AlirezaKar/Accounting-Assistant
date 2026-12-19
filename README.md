@@ -2,6 +2,8 @@
 
 This repository now develops **one app only**: the offline-first iPhone Progressive Web App in [`ios-webapp/`](ios-webapp/). It is designed for iPhone Safari and Home Screen installation, with a Vercel-hosted static shell and optional serverless feedback/admin endpoints.
 
+Open the [live Accounting Assistant PWA](https://accounting-assistant-ios-webapp.vercel.app/) on desktop or mobile. The React deployment belongs to an archived version of the app.
+
 ## Develop
 
 Requirements: Node.js 20 or newer.
