@@ -1,12 +1,15 @@
 const {test,before}=require('node:test');
 const assert=require('node:assert/strict');
+const {requireClientModule}=require('./client-loader.cjs');
 global.window={};
 const storage={accounting_assistant_ios_v1:JSON.stringify({transactions:[],cms_items:[{id:'account:test',code:'test',group_type:'account',name_fa:'Private Card',name_en:'Private Card',card_number:'1234567890123456'}]})};
 global.localStorage={getItem:key=>storage[key]||null,setItem:(key,value)=>storage[key]=value};
 require('../js/i18n.js');
-const keys=require('./vault-helper.cjs').setupVault();
+require('../public/js/store-models.js');
+const vault=require('./vault-helper.cjs');
+const keys=vault.setupVault();
 require('../js/store.js');
-require('../js/jalali-picker.js');
+requireClientModule('jalali-picker');
 const store=window.AppStore;
 before(async()=>await store.ready);
 
@@ -16,7 +19,10 @@ test('encrypted storage: migration, authenticated backups, Jalali leap months, m
   {
   await store.flush();
   const raw=storage.accounting_assistant_ios_v1;
-  assert.equal(JSON.parse(raw).format,'AA-state-v1');
+  const stateEnvelope=JSON.parse(raw);
+  assert.deepEqual(Object.keys(stateEnvelope).sort(),['ciphertext','format','nonce']);
+  assert.equal(stateEnvelope.format,'AA-state-v1');
+  assert.equal(Buffer.from(stateEnvelope.nonce,'base64').length,12);
   assert(!raw.includes('1234567890123456'));assert(!raw.includes('Private Card'));
   const clear=await window.SecureStorage.decryptState(raw);
   assert.equal(clear.cms_items[0].card_number,'1234567890123456');
@@ -29,8 +35,18 @@ test('encrypted storage: migration, authenticated backups, Jalali leap months, m
   {
   const payload=store.exportJsonBackup();
   const encrypted=await window.SecureStorage.encryptBackup(payload,'test-passphrase');
+  const backupEnvelope=JSON.parse(encrypted);
+  assert.deepEqual(Object.keys(backupEnvelope).sort(),['ciphertext','format','iterations','kdf','nonce','salt','version']);
+  assert.equal(backupEnvelope.format,'Accounting-Assistant-Encrypted');
+  assert.equal(backupEnvelope.version,1);
+  assert.equal(backupEnvelope.kdf,'PBKDF2-SHA256');
+  assert.equal(backupEnvelope.iterations,600000);
+  assert.equal(Buffer.from(backupEnvelope.salt,'base64').length,16);
+  assert.equal(Buffer.from(backupEnvelope.nonce,'base64').length,12);
   assert(!encrypted.includes('1234567890123456'));
   assert.equal(await window.SecureStorage.decryptBackup(encrypted,'test-passphrase'),payload);
+  assert.equal(await window.SecureStorage.decryptBackup(payload,'ignored-password'),payload,'plain JSON backups pass through unchanged');
+  await assert.rejects(window.SecureStorage.encryptBackup(payload,'short'));
   await assert.rejects(window.SecureStorage.decryptBackup(encrypted,'wrong-passphrase'));
   const corrupt=JSON.parse(encrypted);corrupt.ciphertext='AAAA';
   await assert.rejects(window.SecureStorage.decryptBackup(JSON.stringify(corrupt),'test-passphrase'));
@@ -46,8 +62,7 @@ test('encrypted storage: migration, authenticated backups, Jalali leap months, m
   {
   const raw=storage.accounting_assistant_ios_v1;
   keys.clear();
-  delete require.cache[require.resolve('../js/secure-storage.js')];
-  require('../js/secure-storage.js');
+  vault.loadSecureStorage();
   await assert.rejects(window.SecureStorage.decryptState(raw),/key is missing/);
   assert.equal(storage.accounting_assistant_ios_v1,raw);
   }

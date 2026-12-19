@@ -18,8 +18,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
-const { ApiError, sendJson, sendError, bearerToken, secretsMatch } = require("../_lib/http");
-const admin = require("../_lib/adminAuth");
+const { ApiError, sendJson, sendError, bearerToken, secretsMatch } = require("../../server/shared/http");
+const admin = require("../../server/modules/admin/auth");
 
 const MIGRATIONS_DIR = path.join(process.cwd(), "db", "migrations");
 const FALLBACK_DIR = path.join(__dirname, "..", "..", "db", "migrations");

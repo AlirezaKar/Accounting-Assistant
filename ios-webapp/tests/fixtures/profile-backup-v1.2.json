@@ -1,0 +1,118 @@
+{
+  "app": "Accounting-Assistant",
+  "version": "1.2",
+  "exported_at": "2025-02-10T12:00:00.000Z",
+  "currency": "TOMAN",
+  "settings": {
+    "language": "en",
+    "theme": "dark",
+    "font_choice": "vazir_nazanin",
+    "monthly_budget_toman": 70000000,
+    "dashboard_goal_id": "all",
+    "favorite_card_id": ""
+  },
+  "cms_items": [],
+  "currencies": [
+    {
+      "code": "EUR",
+      "symbol": "€",
+      "name_en": "Euro",
+      "rate_toman": 110000
+    }
+  ],
+  "goals": [
+    {
+      "id": "work-goal-1",
+      "title": "Equipment",
+      "target_toman": 25000000,
+      "entries": []
+    }
+  ],
+  "transactions": [
+    {
+      "id": "work-tx-1",
+      "tx_type": "income",
+      "title": "Work fixture income",
+      "amount_toman": 5000000,
+      "transaction_date": "2025-02-03",
+      "transaction_jalali_date": "1403/11/15",
+      "iso_date": "2025-02-03",
+      "jalali_date": "1403/11/15"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "profile-personal",
+      "name": "Personal",
+      "color": "rose",
+      "settings": {
+        "language": "fa",
+        "theme": "light",
+        "monthly_budget_toman": 25000000
+      },
+      "cms_items": [],
+      "currencies": [
+        {
+          "code": "USD",
+          "symbol": "$",
+          "name_en": "US Dollar",
+          "rate_toman": 100000
+        }
+      ],
+      "goals": [],
+      "transactions": [
+        {
+          "id": "personal-tx-1",
+          "tx_type": "expense",
+          "title": "Personal fixture expense",
+          "amount_toman": 1200,
+          "transaction_date": "2025-02-01",
+          "transaction_jalali_date": "1403/11/13",
+          "iso_date": "2025-02-01",
+          "jalali_date": "1403/11/13"
+        }
+      ]
+    },
+    {
+      "id": "profile-work",
+      "name": "Work",
+      "color": "ocean",
+      "settings": {
+        "language": "en",
+        "theme": "dark",
+        "monthly_budget_toman": 70000000,
+        "ui_palette": "ocean"
+      },
+      "cms_items": [],
+      "currencies": [
+        {
+          "code": "EUR",
+          "symbol": "€",
+          "name_en": "Euro",
+          "rate_toman": 110000
+        }
+      ],
+      "goals": [
+        {
+          "id": "work-goal-1",
+          "title": "Equipment",
+          "target_toman": 25000000,
+          "entries": []
+        }
+      ],
+      "transactions": [
+        {
+          "id": "work-tx-1",
+          "tx_type": "income",
+          "title": "Work fixture income",
+          "amount_toman": 5000000,
+          "transaction_date": "2025-02-03",
+          "transaction_jalali_date": "1403/11/15",
+          "iso_date": "2025-02-03",
+          "jalali_date": "1403/11/15"
+        }
+      ]
+    }
+  ],
+  "active_profile_id": "profile-work"
+}

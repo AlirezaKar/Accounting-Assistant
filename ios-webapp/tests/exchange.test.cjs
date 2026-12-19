@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 global.window = {};
 global.localStorage = { getItem: () => null, setItem: () => {} };
 require('../js/i18n.js');
+require('../public/js/store-models.js');
 require('./vault-helper.cjs').setupVault();
 require('../js/store.js');
 const store = window.AppStore;

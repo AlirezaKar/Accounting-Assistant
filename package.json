@@ -8,6 +8,7 @@
   "description": "Local-first accounting app. The iPhone PWA lives in ios-webapp/ and is the Vercel project root.",
   "scripts": {
     "build": "npm --prefix ios-webapp run build",
+    "typecheck": "npm --prefix ios-webapp run typecheck",
     "dev": "npm --prefix ios-webapp run dev",
     "dev:demo": "npm --prefix ios-webapp run dev:demo",
     "db:migrate": "npm --prefix ios-webapp run db:migrate",

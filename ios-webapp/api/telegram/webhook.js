@@ -22,9 +22,9 @@
 // defensive: a missing table (a deployment that was never migrated) answers
 // with what to run instead of throwing at Telegram, which would retry forever.
 
-const { sendJson, sendError, ApiError, readJsonBody, secretsMatch } = require("../_lib/http");
-const tickets = require("../_lib/tickets");
-const { sendTelegramText, excerpt, telegramConfigured } = require("../_lib/notify");
+const { sendJson, sendError, ApiError, readJsonBody, secretsMatch } = require("../../server/shared/http");
+const tickets = require("../../server/modules/support/tickets");
+const { sendTelegramText, excerpt, telegramConfigured } = require("../../server/modules/notifications/telegram");
 
 const TICKET_RE = /\bFB-[0-9A-Z]{6}\b/;
 const TICKET_G = /\bFB-[0-9A-Z]{6}\b/g;

@@ -1,5 +1,13 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const vm = require('node:vm');
+const { readClientScript } = require('./client-loader.cjs');
+
+function fixture(name) {
+  return JSON.parse(readFileSync(join(__dirname, 'fixtures', name), 'utf8'));
+}
 
 // A profile is a whole separate set of books on one device. These checks exist
 // because "separate" is easy to claim and easy to get subtly wrong: a shared
@@ -21,6 +29,7 @@ function bootWith(seed) {
     removeItem: (key) => { delete saved[key]; }
   };
   require('../js/i18n.js');
+  vm.runInNewContext(readClientScript('store-models'), { window: global.window, Intl });
   require('./vault-helper.cjs').setupVault();
   if (seed) saved.accounting_assistant_ios_v1 = seed;
   require('../js/store.js');
@@ -129,6 +138,7 @@ test('profiles: a pre-profile document becomes profile one, unchanged', async ()
     if (/(js\/(store|secure-storage|i18n)|vault-helper)\.(js|cjs)$/.test(key)) delete require.cache[key];
   }
   require('../js/i18n.js');
+  vm.runInNewContext(readClientScript('store-models'), { window: global.window, Intl });
   require('./vault-helper.cjs').setupVault();
 
   const legacy = {
@@ -169,6 +179,57 @@ test('profiles: a pre-profile document becomes profile one, unchanged', async ()
   // back through the merged view - the one place this bug actually showed up.
   assert.deepEqual(store.getSettings().app_biometric, { credential: 'legacy' });
   assert.equal(store.getSettings().device_identity.id, 'DV-LEGACY');
+});
+
+test('profiles: historical local-state fixture loads without losing ledger or settings', async () => {
+  const legacy = fixture('legacy-local-state.json');
+  const { store, secure, saved } = bootWith(JSON.stringify(legacy));
+  await store.ready;
+
+  assert.equal(store.listProfiles().length, 1);
+  assert.equal(store.listTransactions()[0].id, 'legacy-tx-1');
+  assert.equal(store.listTransactions()[0].date, '1403/01/01');
+  assert.equal(store.listGoals()[0].id, 'legacy-goal-1');
+  assert.ok(store.listCmsItems('account').some((item) => item.id === 'account:legacy'));
+  assert.equal(store.getCurrencies().find((currency) => currency.code === 'USD').rate_toman, 90000);
+  assert.equal(store.getSettings().monthly_budget_toman, 42000000);
+  assert.equal(store.getSettings().device_identity.id, 'DV-FIXTURE-OLD');
+
+  const clear = await secure.decryptState(saved.accounting_assistant_ios_v1);
+  assert.equal(clear.profiles[0].transactions[0].id, 'legacy-tx-1', 'the migrated record is persisted in profile format');
+});
+
+test('profiles: current profile-store fixture preserves active book and install settings', async () => {
+  const current = fixture('profile-store-v2.json');
+  const { store } = bootWith(JSON.stringify(current));
+  await store.ready;
+
+  assert.equal(store.listProfiles().length, 2);
+  assert.equal(store.getActiveProfileId(), 'profile-work');
+  assert.equal(store.listTransactions()[0].id, 'work-tx-1');
+  assert.equal(store.listGoals()[0].id, 'work-goal-1');
+  assert.equal(store.getSettings().language, 'en');
+  assert.equal(store.getSettings().app_pin, '246810');
+  assert.equal(store.getSettings().device_identity.id, 'DV-FIXTURE-MODERN');
+  assert.equal(store.listProfiles().find((profile) => profile.id === 'profile-personal').transactions, 1);
+});
+
+test('profiles: legacy and profile-aware JSON backup fixtures remain importable', async () => {
+  const { store } = bootWith();
+  await store.ready;
+
+  const legacyBackup = fixture('legacy-backup-v1.2.json');
+  assert.equal(store.importJsonBackup(JSON.stringify(legacyBackup)), 1);
+  assert.ok(store.listTransactions().some((tx) => tx.id === 'backup-tx-1'));
+  assert.ok(store.listGoals().some((goal) => goal.id === 'backup-goal-1'));
+  assert.equal(store.getSettings().app_pin, '', 'legacy backup does not import install-level authentication');
+
+  const profileBackup = fixture('profile-backup-v1.2.json');
+  assert.equal(store.importJsonBackup(JSON.stringify(profileBackup)), 2);
+  assert.equal(store.listProfiles().length, 2);
+  assert.equal(store.getActiveProfileId(), 'profile-work');
+  assert.equal(store.listTransactions()[0].id, 'work-tx-1');
+  assert.equal(store.getSettings().app_pin, '', 'profile backup cannot replace install-level authentication');
 });
 
 test('profiles: a backup carries every profile, not just the open one', async () => {

@@ -13,7 +13,7 @@
 // Wrong page keys are counted per hashed IP and locked for 15 minutes.
 
 const crypto = require("node:crypto");
-const { ApiError, bearerToken, secretsMatch, sha256, clientIp } = require("./http");
+const { ApiError, bearerToken, secretsMatch, sha256, clientIp } = require("../../shared/http");
 
 const SESSION_TTL_MINUTES = 12 * 60;
 const LOCK_WINDOW_MINUTES = 15;

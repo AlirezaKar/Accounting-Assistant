@@ -3,6 +3,7 @@ const {indexedDB}=require('fake-indexeddb');
 const {webcrypto}=require('node:crypto');
 const fs=require('fs');const assert=require('node:assert/strict');
 const root=require('node:path').join(__dirname,'..')+'/';
+const { evaluateClientScript } = require('./client-loader.cjs');
 // Most of the suite waits for the app to finish a render or a key derivation.
 // Sleeping the full delay every time added ~7s of pure idle time; this resolves
 // on the first tick where the condition holds, and only falls back to the delay.
@@ -22,11 +23,12 @@ async function main(){
  w.addEventListener('error',e=>errors.push(e.error));w.alert=message=>{throw new Error(message)};w.confirm=()=>true;
  Object.defineProperty(w,'crypto',{value:webcrypto});w.indexedDB=indexedDB;w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;
  w.setInterval=()=>0;
- for(const file of ['i18n','currency-converter','secure-storage','store','jalali-picker','biometric','motivation','bank-cards','app'])w.eval(fs.readFileSync(root+'js/'+file+'.js','utf8'));
+ for(const file of ['i18n','currency-converter','secure-storage','store-models','store','jalali-picker','biometric','motivation','bank-cards','app'])evaluateClientScript(w,file);
  await w.AppStore.ready;await new Promise(resolve=>setTimeout(resolve,20));
  // UI v2: fresh installs default to the light theme; dock is Home/Transactions/Add/Goals/More.
  assert.equal(d.documentElement.getAttribute('data-theme'),'light');
  assert.deepEqual([...d.querySelectorAll('.tab-item[data-tab]')].map(b=>b.dataset.tab),['dashboard','transactions','goals','more']);
+ assert.equal(d.querySelector('.tab-item[aria-current="page"]')?.dataset.tab,'dashboard','the active dock destination is announced to assistive technology');
  assert(!d.getElementById('btnCustomizeDash'));assert(!d.querySelector('[data-edit-id]'));assert(!d.querySelector('[data-del-id]'));
  // Mask-amounts eye toggle is display-only and persisted as a setting.
  d.getElementById('btnMaskToggle').click();assert.equal(w.AppStore.getSettings().mask_amounts,true);assert(d.getElementById('iosContent').textContent.includes('••••••'));
@@ -48,7 +50,7 @@ async function main(){
  d.getElementById('btnEmptyAddTx').click();d.getElementById('fTitle').value='First Entry';d.getElementById('fAmount').value='250000';d.getElementById('btnSubmitTx').click();await w.AppStore.flush();
  assert.equal(w.AppStore.listTransactions().length,1);
  // Transactions: summary strip + day-grouped list.
- d.querySelector('[data-tab="transactions"]').click();assert(d.getElementById('txSumIncome'));assert(d.getElementById('txSumExpense'));assert(d.querySelector('.day-label'));assert(d.querySelector('#txListContainer .tx-item'));
+ d.querySelector('[data-tab="transactions"]').click();assert.equal(d.querySelector('.tab-item[aria-current="page"]')?.dataset.tab,'transactions');assert(d.getElementById('txSumIncome'));assert(d.getElementById('txSumExpense'));assert(d.querySelector('.day-label'));assert(d.querySelector('#txListContainer .tx-item'));
  // A transaction row is three lines so the title is never squeezed: icon+title,
  // amount+category, then the date and the edit/delete buttons on their own rail.
  const txRow=d.querySelector('#txListContainer .tx-item');
@@ -1142,7 +1144,7 @@ const copyFields=[...d.querySelectorAll('.copy-field')];assert.equal(copyFields.
  const clear=await w.SecureStorage.decryptBackup(encrypted,'test-password');assert(JSON.parse(clear).cms_items.some(c=>c.card_number));
  await assert.rejects(w.SecureStorage.decryptBackup(encrypted,'wrong-password'));
  // Re-open the vault through IndexedDB, rather than the cached key promise.
- w.eval(fs.readFileSync(root+'js/secure-storage.js','utf8'));
+ evaluateClientScript(w,'secure-storage');
  const reopened=await w.SecureStorage.decryptState(raw);
  assert(reopened.cms_items.some(c=>c.card_number==='6037991461584087'));
  // The profile creator renders coloured swatches and saves a custom multi-codepoint emoji.

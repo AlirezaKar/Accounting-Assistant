@@ -14,6 +14,9 @@
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
+const { createRequire } = require("node:module");
+const typescript = require("typescript");
+const { CLIENT_SOURCE_ROOT, transpileClientFile } = require("./client-typescript.cjs");
 
 const WEB_DIR = path.join(__dirname, "..");
 
@@ -43,7 +46,7 @@ const ROUTES = [
   { pattern: /^\/api\/admin\/migrate$/, file: "api/admin/migrate.js" },
   { pattern: /^\/api\/devices\/register$/, file: "api/devices/register.js" },
   { pattern: /^\/api\/telegram\/webhook$/, file: "api/telegram/webhook.js" },
-  { pattern: /^\/api\/health$/, file: "api/health.js" }
+  { pattern: /^\/api\/health$/, file: "api/health.ts" }
 ];
 
 const MIME = {
@@ -91,11 +94,32 @@ function decorateResponse(res) {
   return res;
 }
 
+function loadHandler(relativeFile) {
+  const file = path.join(WEB_DIR, relativeFile);
+  if (!relativeFile.endsWith(".ts")) {
+    // Keep development aligned with Vercel's default-export wrapper behavior.
+    return import(`file://${file}`).then((module) => module.default || module);
+  }
+  const source = fs.readFileSync(file, "utf8");
+  const output = typescript.transpileModule(source, {
+    compilerOptions: {
+      module: typescript.ModuleKind.CommonJS,
+      target: typescript.ScriptTarget.ES2022,
+      esModuleInterop: true
+    },
+    fileName: file
+  }).outputText;
+  const module = { exports: {} };
+  const localRequire = createRequire(file);
+  new Function("require", "module", "exports", output)(localRequire, module, module.exports);
+  return Promise.resolve(module.exports.default || module.exports);
+}
+
 async function handleApi(req, res, pathname, query) {
   for (const route of ROUTES) {
     const match = route.pattern.exec(pathname);
     if (!match) continue;
-    const { default: handler } = await import(`file://${path.join(WEB_DIR, route.file)}`);
+    const handler = await loadHandler(route.file);
     req.query = { ...query };
     if (route.param) req.query[route.param] = decodeURIComponent(match[1]);
     req.body = await readJsonBody(req);
@@ -116,6 +140,21 @@ function serveStatic(req, res, pathname) {
   // /feedback-admin -> feedback-admin.html, like Vercel's cleanUrls.
   const resolved = fs.existsSync(target) ? target : `${target}.html`;
   if (!fs.existsSync(resolved)) {
+    const clientMatch = /^\/js\/(.+)\.js$/.exec(pathname);
+    if (clientMatch) {
+      const sourcePath = path.resolve(CLIENT_SOURCE_ROOT, `${clientMatch[1]}.ts`);
+      if (sourcePath.startsWith(`${CLIENT_SOURCE_ROOT}${path.sep}`) && fs.existsSync(sourcePath)) {
+        try {
+          res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
+          res.end(transpileClientFile(clientMatch[1]));
+          return;
+        } catch (error) {
+          console.error("[dev] client TypeScript compile failed:", error);
+          res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" }).end("Client build failed");
+          return;
+        }
+      }
+    }
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Not found");
     return;
   }

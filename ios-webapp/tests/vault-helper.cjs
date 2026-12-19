@@ -1,5 +1,10 @@
 // Minimal IndexedDB key-store double for Node unit tests; production uses browser IndexedDB.
 const { webcrypto } = require('node:crypto');
+const vm = require('node:vm');
+const { readClientScript } = require('./client-loader.cjs');
+function loadSecureStorage() {
+  vm.runInThisContext(readClientScript('secure-storage'), { filename: 'secure-storage.js' });
+}
 function setupVault() {
   const keys = new Map();
   const db = {
@@ -18,7 +23,7 @@ function setupVault() {
   Object.defineProperty(global, 'crypto', {value:webcrypto, configurable:true});
   global.indexedDB=indexedDB;
   window.crypto=webcrypto;window.indexedDB=indexedDB;
-  require('../js/secure-storage.js');
+  loadSecureStorage();
   return keys;
 }
-module.exports={setupVault};
+module.exports={setupVault,loadSecureStorage};

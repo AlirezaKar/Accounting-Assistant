@@ -4,6 +4,7 @@ global.window = {};
 const saved = {};
 global.localStorage = { getItem: key => saved[key] || null, setItem: (key, value) => saved[key] = value };
 require('../js/i18n.js');
+require('../public/js/store-models.js');
 require('./vault-helper.cjs').setupVault();
 require('../js/store.js');
 const store = window.AppStore;

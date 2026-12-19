@@ -9,9 +9,9 @@
 // keeps only the signed session, so a leaked device cannot be turned into the
 // long-lived service credential.
 
-const { ApiError, sendJson, sendError, readJsonBody, bearerToken } = require("../_lib/http");
-const tickets = require("../_lib/tickets");
-const admin = require("../_lib/adminAuth");
+const { ApiError, sendJson, sendError, readJsonBody, bearerToken } = require("../../server/shared/http");
+const tickets = require("../../server/modules/support/tickets");
+const admin = require("../../server/modules/admin/auth");
 
 module.exports = async function handler(req, res) {
   try {

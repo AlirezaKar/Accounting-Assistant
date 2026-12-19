@@ -97,7 +97,7 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  // Same override the runtime uses (api/_lib/notify.js), so a mock or a local
+  // Same override the runtime uses (server/modules/notifications/telegram.js), so a mock or a local
   // Bot API server can be pointed at in tests.
   const apiBase = String(process.env.TELEGRAM_API_BASE || "https://api.telegram.org").replace(/\/+$/, "");
   const api = (method, payload) =>

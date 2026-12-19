@@ -2,7 +2,8 @@
 // answer may be, when a nudge is due, and where the next milestone sits.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const M = require("../js/motivation.js");
+const { requireClientModule } = require("./client-loader.cjs");
+const M = requireClientModule("motivation");
 
 const full = { style: "progress", progress: "milestones", cadence: "weekly", accountability: "reminders" };
 

@@ -37,7 +37,7 @@ A standalone **iOS Progressive Web App (PWA)** designed specifically for **iPhon
 - **Preset box edit mode**: inside the micro form the preset box's button is **Edit**; while editing mode is on, tapping a preset (or its row) loads it back into the editor, where the amount and fields can be changed or the preset deleted. Saving leaves editing mode so chips fill the form again.
 - **Lenient tag matching**: a word typed into the tags field is compared with the saved labels ignoring `آ/ا`, `ی/ي`, `ک/ك`, `ه/ة`, Persian digits, ZWNJ, diacritics and spaces, so `قهوه صبح` and `قهوه‌صبح` are one label. Only genuinely new words are saved, and there is no manual "add tag" button any more.
 - **Custom Color Palette**: More → Settings → Appearance offers the preset palettes plus a **Custom (color code)** option with a circular color-wheel picker (hue/saturation by touch, lightness slider), live **HEX / RGB color-code entry** (`#27765b`, `27f`, `rgb(39, 118, 91)`), and quick-color chips. The picked color drives the accent family and tints the app surfaces; the custom background field accepts color codes too.
-- **Encrypted Offline Storage**: AES-256-GCM app state in localStorage, with a non-extractable device key in IndexedDB. Password-protected JSON backups transfer to/from Windows; legacy plaintext imports remain supported. See [security and recovery notes](../README.md#-storage-migration--recovery).
+- **Encrypted Offline Storage**: AES-256-GCM app state in localStorage, with a non-extractable device key in IndexedDB. Password-protected JSON backups are portable; legacy plaintext imports remain supported. See [storage and recovery notes](../README.md#storage-and-recovery).
 
 ---
 
@@ -46,8 +46,8 @@ A standalone **iOS Progressive Web App (PWA)** designed specifically for **iPhon
 ### Local testing
 Run `npm run dev` (or `npm run dev:demo` for a throwaway Postgres) and open `http://localhost:8080` on that same computer. To use the app on an iPhone over Wi-Fi, use an HTTPS host/tunnel: plain `http://192.168...` cannot access Web Crypto and is not supported.
 
-### Option 2: Free Static Hosting (GitHub Pages / Netlify / Vercel)
-Because `ios-webapp/` is a self-contained static PWA (`index.html`, `manifest.json`, `sw.js`, `css/`, `js/`, `assets/`), you can also enable **GitHub Pages** on the `ios-webapp` folder and install it directly on your iPhone from your HTTPS GitHub Pages URL.
+### Production hosting on Vercel
+Keep the Vercel project root set to `ios-webapp/`. Vercel serves the PWA shell from `public/` and deploys the optional `/api/*` support endpoints from the same project. The core ledger remains local-first and works offline after installation. A static-only host can serve the frontend, but its optional feedback/admin APIs will not be available.
 
 Keep your encrypted backup and its passphrase before clearing Safari website data. Losing the IndexedDB key makes the local encrypted state unreadable.
 

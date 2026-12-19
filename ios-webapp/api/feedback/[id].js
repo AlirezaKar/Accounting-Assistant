@@ -8,8 +8,8 @@
 // anyone's reply) or "the device identity that sent it", which is how a device
 // that lost its local list still reads and deletes its own tickets.
 
-const { ApiError, sendJson, sendError, sha256 } = require("../_lib/http");
-const tickets = require("../_lib/tickets");
+const { ApiError, sendJson, sendError, sha256 } = require("../../server/shared/http");
+const tickets = require("../../server/modules/support/tickets");
 
 function tokenFrom(req) {
   const header = req.headers["x-ticket-token"];
