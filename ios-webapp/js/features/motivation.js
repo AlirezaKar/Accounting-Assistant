@@ -31,14 +31,16 @@
 
   // Icons for the option rows, in the walkthrough's line style so the two
   // windows read as one family.
+  const BADGE_ICONS = { first_entry: "edit", ten_entries: "receipt", fifty_entries: "archive", first_goal: "target", goal_half: "trend", goal_done: "medal", steady_week: "calendar", saver: "chart" };
+
   const MOTIVATION_ICONS = {
-    chart: "📊", spark: "✨", handshake: "🤝", medal: "🏅", pen: "✍️", flag: "🚩",
-    trend: "📈", clock: "⏰", sun: "☀️", calendar: "📅", moon: "🌙", bell: "🔔",
-    target: "🎯", users: "👥"
+    chart: "chart", spark: "spark", handshake: "users", medal: "medal", pen: "edit", flag: "flag",
+    trend: "trend", clock: "clock", sun: "sun", calendar: "calendar", moon: "moon", bell: "bell",
+    target: "target", users: "users"
   };
 
   function motivationIconSvg(name) {
-    return `<span class="emoji-ui-icon" aria-hidden="true">${MOTIVATION_ICONS[name] || "✨"}</span>`;
+    return window.uiIcon(MOTIVATION_ICONS[name] || "spark");
   }
 
   // `{token}` substitution for the two or three numbers a line needs.
@@ -153,7 +155,7 @@
         ? tracker.unlocked
             .map(
               (b) =>
-                `<span class="motivation-badge"><span aria-hidden="true">${b.icon}</span>${escapeHtml(tr(b.labelKey, lang))}</span>`
+                `<span class="motivation-badge">${window.uiIcon(BADGE_ICONS[b.id] || "medal")}${escapeHtml(tr(b.labelKey, lang))}</span>`
             )
             .join("")
         : `<span class="motivation-chip">${escapeHtml(tr("motivation_empty_rewards_h", lang))}</span>`;

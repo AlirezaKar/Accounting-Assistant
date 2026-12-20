@@ -167,7 +167,7 @@
 
       ${
         data.count === 0
-          ? `<div class="ios-card empty-state"><div class="empty-icon" aria-hidden="true">📊</div><h3>${tr("chart_empty_title", lang)}</h3><p>${tr("chart_empty_body", lang)}</p></div>`
+          ? `<div class="ios-card empty-state"><div class="empty-icon" aria-hidden="true">${window.uiIcon("chart")}</div><h3>${tr("chart_empty_title", lang)}</h3><p>${tr("chart_empty_body", lang)}</p></div>`
           : `
       <div class="ios-card chart-ring-card">
         <div class="chart-ring-head">

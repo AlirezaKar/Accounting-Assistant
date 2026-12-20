@@ -30,8 +30,23 @@ async function main(){
  assert.deepEqual([...d.querySelectorAll('.tab-item[data-tab]')].map(b=>b.dataset.tab),['dashboard','transactions','goals','more']);
  assert.equal(d.querySelector('.tab-item[aria-current="page"]')?.dataset.tab,'dashboard','the active dock destination is announced to assistive technology');
  assert(!d.getElementById('btnCustomizeDash'));assert(!d.querySelector('[data-edit-id]'));assert(!d.querySelector('[data-del-id]'));
+ const sprite=fs.readFileSync(root+'assets/ui-icons.svg','utf8');
+ const iconName=(selector)=>{
+   const svg=d.querySelector(`${selector} svg.ui-icon`);
+   assert.equal(svg?.getAttribute('aria-hidden'),'true',selector);
+   const [asset,name]=svg.querySelector('use').getAttribute('href').split('#');
+   assert.equal(asset,'assets/ui-icons.svg?v=1');
+   assert(sprite.includes(`id="${name}"`),`missing icon: ${name}`);
+   return name;
+ };
+ for (const [tab,icon] of Object.entries({dashboard:'home',transactions:'receipt',goals:'target',more:'grid'})) {
+   assert.equal(iconName(`[data-tab="${tab}"]`),icon);
+ }
+ assert.equal(iconName('#btnFabAdd'),'plus');
+ assert.equal(iconName('#btnThemeToggle'),'moon');
+ assert.equal(iconName('#btnCopyRecovery'),'copy');
  // Mask-amounts eye toggle is display-only and persisted as a setting.
- d.getElementById('btnMaskToggle').click();assert.equal(w.AppStore.getSettings().mask_amounts,true);assert(d.getElementById('iosContent').textContent.includes('••••••'));
+ d.getElementById('btnMaskToggle').click();assert.equal(w.AppStore.getSettings().mask_amounts,true);assert.equal(iconName('#btnMaskToggle'),'eye-off');assert(d.getElementById('iosContent').textContent.includes('••••••'));
  d.getElementById('btnMaskToggle').click();assert.equal(w.AppStore.getSettings().mask_amounts,false);
  // New devices start clean: no demo transactions/goals, only starter CMS data.
  const firstRun=w.AppStore.listTransactions();assert.equal(firstRun.length,0);assert.equal(w.AppStore.listGoals().length,0);
@@ -280,7 +295,7 @@ async function main(){
  d.querySelector('[data-tab="more"]').click();
  assert(d.querySelector('#iosContent [data-go-tab="cms"]'),'back to the More hub');
  assert(d.querySelectorAll('#iosContent .setting-row .setting-icon').length===9);
- assert(!d.querySelector('#iosContent .setting-row .setting-icon svg'),'the More hub uses emoji icons');
+ assert.equal(d.querySelectorAll('#iosContent .setting-row .setting-icon svg.ui-icon').length,9,'the More hub uses vector icons');
  // Labels: the CMS page is now "Data management" and the backup page is "Backup".
  const moreRowTitle=(tab)=>d.querySelector(`#iosContent [data-go-tab="${tab}"] strong`).textContent.trim();
  assert.equal(moreRowTitle('cms'),'مدیریت داده');
@@ -665,7 +680,7 @@ d.querySelector('[data-fav-bank-card="'+savedCard.id+'"]').click();await w.AppSt
 assert.equal(w.AppStore.getSettings().favorite_card_id,'','favourite cleared');
 // share window lists the copyable fields
 d.querySelector('[data-copy-bank-card="'+savedCard.id+'"]').click();await Promise.resolve();
-const copyFields=[...d.querySelectorAll('.copy-field')];assert.equal(copyFields.length,3,'card number, bank name and balance are offered');assert(copyFields[0].querySelector('.copy-field-body span').textContent==='6037 9914 6158 4087','number shown grouped');assert(d.getElementById('btnDoCopyCard'),'copy action');assert(copyFields[1].getAttribute('aria-pressed')==='true','extra fields opt-in');copyFields[0].click();assert(copyFields[0].getAttribute('aria-pressed')==='false','toggle off');d.getElementById('btnCancelCopyCard').click();await Promise.resolve();assert(!d.getElementById('txModalBackdrop').classList.contains('open'),'window closed');
+const copyFields=[...d.querySelectorAll('.copy-field')];assert.equal(copyFields.length,3,'card number, bank name and balance are offered');assert(copyFields[0].querySelector('.copy-field-body span').textContent==='6037 9914 6158 4087','number shown grouped');assert.equal(iconName('#btnDoCopyCard'),'copy');assert(copyFields[1].getAttribute('aria-pressed')==='true','extra fields opt-in');copyFields[0].click();assert(copyFields[0].getAttribute('aria-pressed')==='false','toggle off');d.getElementById('btnCancelCopyCard').click();await Promise.resolve();assert(!d.getElementById('txModalBackdrop').classList.contains('open'),'window closed');
  // A new-transaction draft survives closing the sheet and visiting another page, then can be discarded.
  d.getElementById('btnFabAdd').click();d.getElementById('fTitle').value='Draft Test';d.getElementById('fTitle').dispatchEvent(new w.Event('input'));const draftAmount=d.getElementById('fAmount');assert.equal(draftAmount.getAttribute('inputmode'),'numeric');assert.equal(draftAmount.readOnly,false);draftAmount.value='45';draftAmount.dispatchEvent(new w.Event('input'));assert.equal(draftAmount.value,'45');d.getElementById('btnCancelTx').click();
  d.querySelector('[data-tab="goals"]').click();d.getElementById('btnFabAdd').click();assert.equal(d.getElementById('fTitle').value,'Draft Test');assert.equal(d.getElementById('fAmount').value,'45');assert(d.getElementById('btnDiscardDraft'));
@@ -1157,7 +1172,7 @@ const copyFields=[...d.querySelectorAll('.copy-field')];assert.equal(copyFields.
  // Tutorial-style review + a rule-based plan.
  const steps=[...weekContent.querySelectorAll('.week-step')];
  assert(steps.length>=3,'the review has walkthrough-style steps');
- assert(steps.every(step=>step.querySelector('.week-step-badge .emoji-ui-icon')&&step.querySelector('p').textContent.length>20));
+ assert(steps.every(step=>step.querySelector('.week-step-badge svg.ui-icon')&&step.querySelector('p').textContent.length>20));
  const recs=[...weekContent.querySelectorAll('.week-rec-list li')].map(li=>li.textContent.trim());
  assert(recs.length>=2&&recs.length<=4,'next week gets a short plan');
  assert(recs.every(text=>text.length>15));

@@ -69,7 +69,7 @@
         <div class="bank-card-block" data-card-block="${escapeHtml(card.id)}">
           ${cardFaceHtml(card, lang)}
           <div class="bank-card-tools">
-            <button type="button" class="btn-secondary btn-compact" data-copy-bank-card="${escapeHtml(card.id)}">${tr("card_share", lang)}</button>
+            <button type="button" class="btn-secondary btn-compact" data-copy-bank-card="${escapeHtml(card.id)}">${window.uiIcon("copy")} ${tr("card_share", lang)}</button>
             <button type="button" class="btn-ghost btn-compact bank-card-fav-btn" data-fav-bank-card="${escapeHtml(card.id)}" aria-pressed="${favoriteCardId() === card.id}">${tr(favoriteCardId() === card.id ? "card_fav_on" : "card_fav_set", lang)}</button>
             <button type="button" class="btn-ghost btn-compact" data-edit-bank-card="${escapeHtml(card.id)}">${tr("btn_edit", lang)}</button>
             <button type="button" class="btn-ghost btn-compact text-danger" data-delete-bank-card="${escapeHtml(card.id)}">${tr("btn_delete", lang)}</button>
@@ -151,14 +151,14 @@
         ${fields
           .map(
             (field) => `<button type="button" class="copy-field" data-copy-field="${escapeHtml(field.key)}" aria-pressed="${selected.has(field.key)}">
-          <span class="copy-field-tick" aria-hidden="true">✓</span>
+          <span class="copy-field-tick" aria-hidden="true">${window.uiIcon("check")}</span>
           <span class="copy-field-body"><strong>${escapeHtml(tr(field.labelKey, lang))}</strong><span>${escapeHtml(display(field))}</span></span>
         </button>`
           )
           .join("")}
       </div>
       <div class="quick-actions-row">
-        <button type="button" class="btn-primary" id="btnDoCopyCard">${escapeHtml(tr("card_copy_action", lang))}</button>
+        <button type="button" class="btn-primary" id="btnDoCopyCard">${window.uiIcon("copy")} ${escapeHtml(tr("card_copy_action", lang))}</button>
         <button type="button" class="btn-secondary" id="btnCancelCopyCard">${escapeHtml(tr("btn_cancel", lang))}</button>
       </div>
       <div class="words-preview" style="margin-top:10px;">${escapeHtml(tr("card_copy_single_hint", lang))}</div>`;

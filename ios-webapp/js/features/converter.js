@@ -78,7 +78,7 @@
 
           <div class="conv-swap-row">
             <button type="button" class="conv-swap-btn" id="btnSwapCurrencies" aria-label="${tr("conv_swap", lang)}" title="${tr("conv_swap", lang)}">
-              🔄
+              ${window.uiIcon("swap")}
               <span>${tr("conv_swap", lang)}</span>
             </button>
           </div>

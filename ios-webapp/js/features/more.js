@@ -8,12 +8,12 @@
 
   // Emoji-based navigation icons match the custom emoji icon vocabulary.
   const MORE_ICONS = {
-    cms: "🗂️", converter: "🔄", cards: "💳", reports: "📊", backup: "🗄️",
-    security: "🛡️", settings: "⚙️", terms: "📄", guide: "❔", feedback: "💬", trash: "🗑️"
+    cms: "folder", converter: "swap", cards: "card", reports: "chart", backup: "archive",
+    security: "shield", settings: "settings", terms: "file", guide: "help", feedback: "chat", trash: "trash"
   };
 
   function moreIconSvg(name) {
-    return MORE_ICONS[name] || "⚙️";
+    return window.uiIcon(MORE_ICONS[name] || "settings");
   }
 
   function moreRowHtml(tab, icon, title, sub, lang) {

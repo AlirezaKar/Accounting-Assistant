@@ -13,7 +13,7 @@
   // Each step is pure copy + an emoji, so the tour stays language-aware and
   // works with no extra assets. The last step points users back to More.
   // Emoji icon names keep the walkthrough aligned with the app's emoji system.
-  const TUTORIAL_ICONS = { welcome: "👋", add: "➕", list: "🧾", target: "🎯", grid: "🧭", gear: "⚙️", check: "✅" };
+  const TUTORIAL_ICONS = { welcome: "spark", add: "plus", list: "receipt", target: "target", grid: "grid", gear: "settings", check: "check" };
 
   const TUTORIAL_STEPS = [
     { icon: "welcome", title: "tut_welcome_title", body: "tut_welcome_body" },
@@ -26,7 +26,7 @@
   ];
 
   function tutorialIconSvg(name) {
-    return `<span class="emoji-ui-icon" aria-hidden="true">${TUTORIAL_ICONS[name] || "✅"}</span>`;
+    return window.uiIcon(TUTORIAL_ICONS[name] || "check");
   }
 
   let tutorialStepIndex = 0;
