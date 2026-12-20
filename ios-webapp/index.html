@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./assets/icon.svg" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=6.8" />
+  <link rel="stylesheet" href="./css/styles.css?v=6.9" />
 </head>
 <body>
   <!-- Responsive application shell -->
@@ -27,9 +27,9 @@
         </div>
       </div>
       <div class="header-actions">
-        <button class="icon-btn" id="btnMaskToggle" title="Hide amounts" aria-pressed="false">◉</button>
-        <button class="icon-btn" id="btnLockNow" title="Lock App" style="display:none;" aria-label="Lock App">🔒</button>
-        <button class="icon-btn" id="btnThemeToggle" title="Dark / Light Mode">🌙</button>
+        <button class="icon-btn" id="btnMaskToggle" title="Hide amounts" aria-pressed="false"><svg class="ui-icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg?v=1#eye"/></svg></button>
+        <button class="icon-btn" id="btnLockNow" title="Lock App" style="display:none;" aria-label="Lock App"><svg class="ui-icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg?v=1#lock"/></svg></button>
+        <button class="icon-btn" id="btnThemeToggle" title="Dark / Light Mode"><svg class="ui-icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg?v=1#moon"/></svg></button>
         <button class="icon-btn lang-btn" id="btnLangToggle" title="Language">EN</button>
       </div>
     </header>
@@ -40,27 +40,27 @@
     <!-- Bottom Dock: Home | Transactions | + Add | Goals | More -->
     <nav class="ios-tabbar" aria-label="Main navigation">
       <button class="tab-item active" data-tab="dashboard">
-        <span class="tab-icon">🏠</span>
+        <span class="tab-icon"><svg class="ui-icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg?v=1#home"/></svg></span>
         <span id="lblTabDashboard">خانه</span>
       </button>
       <button class="tab-item" data-tab="transactions">
-        <span class="tab-icon">🧾</span>
+        <span class="tab-icon"><svg class="ui-icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg?v=1#receipt"/></svg></span>
         <span id="lblTabTransactions">تراکنش‌ها</span>
       </button>
       <button class="tab-fab" id="btnFabAdd" aria-label="Add Transaction">
-        <span class="fab-icon" aria-hidden="true">+</span>
+        <span class="fab-icon" aria-hidden="true"><svg class="ui-icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg?v=1#plus"/></svg></span>
         <span id="lblTabAdd">ثبت جدید</span>
       </button>
       <button class="tab-item" data-tab="goals">
-        <span class="tab-icon">🎯</span>
+        <span class="tab-icon"><svg class="ui-icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg?v=1#target"/></svg></span>
         <span id="lblTabGoals">اهداف</span>
       </button>
       <button class="tab-item" data-tab="more">
-        <span class="tab-icon">🧭</span>
+        <span class="tab-icon"><svg class="ui-icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg?v=1#grid"/></svg></span>
         <span id="lblTabMore">بیشتر</span>
       </button>
     </nav>
-    <button class="go-to-top" id="btnGoToTop" hidden aria-label="رفتن به بالای صفحه">↑</button>
+    <button class="go-to-top" id="btnGoToTop" hidden aria-label="رفتن به بالای صفحه"><svg class="ui-icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg?v=1#up"/></svg></button>
   </div>
 
   <!-- Slide-Up iOS Bottom Sheet Modal for Adding/Editing Transactions -->
@@ -347,7 +347,7 @@
       <p id="recoveryCodeBody">این کد را در جای امنی ذخیره کن.</p>
       <div class="recovery-code-value" id="recoveryCodeValue" dir="ltr"></div>
       <div class="recovery-card-actions">
-        <button type="button" class="btn-secondary" id="btnCopyRecovery">کپی کد</button>
+        <button type="button" class="btn-secondary" id="btnCopyRecovery"><svg class="ui-icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg?v=1#copy"/></svg> <span id="lblCopyRecovery">کپی کد</span></button>
         <button type="button" class="btn-primary" id="btnCloseRecovery">ذخیره کردم</button>
       </div>
     </div>
@@ -355,6 +355,7 @@
 
   <!-- Application Scripts -->
 
+  <script src="./js/ui-icons.js?v=1.0"></script>
   <script src="./js/i18n.js?v=5.9"></script>
   <script src="./js/currency-converter.js?v=1.1"></script>
   <script src="./js/secure-storage.js?v=2.1"></script>
@@ -367,32 +368,32 @@
   <script src="./js/features/appearance.js?v=1.0"></script>
   <script src="./js/features/notices.js?v=1.0"></script>
   <script src="./js/features/form-controls.js?v=1.0"></script>
-  <script src="./js/features/converter.js?v=1.0"></script>
-  <script src="./js/features/security.js?v=1.0"></script>
+  <script src="./js/features/converter.js?v=1.1"></script>
+  <script src="./js/features/security.js?v=1.1"></script>
   <script src="./js/features/bank-sms.js?v=1.0"></script>
-  <script src="./js/features/category-report.js?v=1.0"></script>
+  <script src="./js/features/category-report.js?v=1.1"></script>
   <script src="./js/features/catalog.js?v=1.0"></script>
-  <script src="./js/features/profiles.js?v=1.0"></script>
+  <script src="./js/features/profiles.js?v=1.1"></script>
   <script src="./js/features/support.js?v=1.0"></script>
   <script src="./js/features/transaction-labels.js?v=1.0"></script>
   <script src="./js/features/transaction-form.js?v=1.0"></script>
   <script src="./js/features/transaction-editor.js?v=1.0"></script>
   <script src="./js/features/transaction-calendar.js?v=1.0"></script>
-  <script src="./js/features/transaction-list.js?v=1.1"></script>
+  <script src="./js/features/transaction-list.js?v=1.2"></script>
   <script src="./js/features/backup.js?v=1.0"></script>
-  <script src="./js/features/bank-cards.js?v=1.0"></script>
-  <script src="./js/features/goals.js?v=1.0"></script>
-  <script src="./js/features/motivation.js?v=1.0"></script>
-  <script src="./js/features/onboarding.js?v=1.0"></script>
-  <script src="./js/features/weekly-review.js?v=1.0"></script>
-  <script src="./js/features/sms-import.js?v=1.0"></script>
-  <script src="./js/features/dashboard.js?v=1.1"></script>
-  <script src="./js/features/settings.js?v=1.1"></script>
+  <script src="./js/features/bank-cards.js?v=1.1"></script>
+  <script src="./js/features/goals.js?v=1.1"></script>
+  <script src="./js/features/motivation.js?v=1.1"></script>
+  <script src="./js/features/onboarding.js?v=1.1"></script>
+  <script src="./js/features/weekly-review.js?v=1.1"></script>
+  <script src="./js/features/sms-import.js?v=1.1"></script>
+  <script src="./js/features/dashboard.js?v=1.2"></script>
+  <script src="./js/features/settings.js?v=1.2"></script>
   <script src="./js/features/platform-layout.js?v=1.0"></script>
-  <script src="./js/features/more.js?v=1.0"></script>
+  <script src="./js/features/more.js?v=1.1"></script>
   <script src="./js/features/donut.js?v=1.0"></script>
   <script src="./js/features/transaction-cards.js?v=1.0"></script>
   <script src="./js/features/sheet.js?v=1.0"></script>
-  <script src="./js/app.js?v=6.9"></script>
+  <script src="./js/app.js?v=6.10"></script>
 </body>
 </html>

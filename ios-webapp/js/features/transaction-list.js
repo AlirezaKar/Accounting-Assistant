@@ -223,7 +223,7 @@ function renderTransactions(container) {
         </div>
 
         <div class="Search">
-          <span class="search-icon" aria-hidden="true">🔎</span>
+          <span class="search-icon" aria-hidden="true">${window.uiIcon("search")}</span>
           <input
             type="text"
             class="ios-input"

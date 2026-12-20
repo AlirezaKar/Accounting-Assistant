@@ -4929,22 +4929,6 @@ select.ios-select option.select-create-option {
   padding-inline-start: 22px;
 }
 
-/* Copy icon in bank-card details */
-.copy-icon-img {
-  display: block;
-  width: var(--icon-size-sm);
-  height: var(--icon-size-sm);
-  object-fit: contain;
-}
-
-[data-theme="dark"] .copy-icon-img {
-  filter: invert(1);
-}
-
-[data-theme="light"] .copy-icon-img {
-  filter: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -5706,7 +5690,7 @@ body.motivation-open {
   color: var(--accent);
 }
 
-.guide-topic-icon .emoji-ui-icon { font-size: 18px; }
+.guide-topic-icon .ui-icon { font-size: 18px; }
 
 .guide-topic-body {
   min-width: 0;
@@ -7635,9 +7619,21 @@ html[dir="rtl"] .conv-swap-btn svg {
   }
 }
 
-/* Emoji icons stay visually aligned across Apple and Android emoji fonts. */
-.emoji-ui-icon { display: inline-grid; place-items: center; font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif; font-size: 1.15em; line-height: 1; }
-.tutorial-icon .emoji-ui-icon, #tutorialIcon .emoji-ui-icon { font-size: 34px; }
+/* Shared outline icons follow the surrounding control's color and size. */
+.ui-icon {
+  width: 1em;
+  height: 1em;
+  flex: none;
+  vertical-align: -0.125em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tab-icon .ui-icon { width: var(--icon-size-md); height: var(--icon-size-md); }
+.tutorial-icon .ui-icon, #tutorialIcon .ui-icon { font-size: 34px; }
+html[dir="rtl"] .ui-icon:has(use[href$="#back"]) { transform: scaleX(-1); }
 
 
 /* The same content pane owns scrolling at every breakpoint. */

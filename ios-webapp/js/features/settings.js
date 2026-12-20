@@ -115,7 +115,7 @@
       <section class="ios-card settings-card" aria-label="${tr("settings_group_behavior", lang)}">
         <div class="section-label">${tr("settings_group_behavior", lang)}</div>
         <div class="setting-row">
-          <span class="setting-icon" aria-hidden="true">👁️</span>
+          <span class="setting-icon" aria-hidden="true">${window.uiIcon("eye")}</span>
           <span class="setting-info"><strong>${tr("mask_amounts", lang)}</strong><small>${tr("mask_amounts_sub", lang)}</small></span>
           <button type="button" class="switch ${masked ? "on" : ""}" id="switchMask" role="switch" aria-checked="${masked}" aria-label="${tr("mask_amounts", lang)}"></button>
         </div>
@@ -137,7 +137,7 @@
       <section class="ios-card settings-card" aria-label="${tr("settings_group_about", lang)}">
         <div class="section-label">${tr("settings_group_about", lang)}</div>
         <div class="setting-row build-row">
-          <span class="setting-icon" aria-hidden="true">🛡️</span>
+          <span class="setting-icon" aria-hidden="true">${window.uiIcon("shield")}</span>
           <span class="setting-info">
             <strong id="appBuildLabel">${tr("build_version_label", lang)}: ${APP_BUILD.label}</strong>
             <small>${tr("build_released", lang)} ${APP_BUILD.date}</small>

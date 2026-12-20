@@ -394,7 +394,7 @@
       ${pageHeadHtml({ title: tr("week_page_title", lang), sub: rangeLabel, backTo: "dashboard", lang })}
 
       <div class="week-nav" role="group" aria-label="${tr("week_page_title", lang)}">
-        <button type="button" class="week-nav-btn" data-week-nav="-1" aria-label="${tr("week_nav_prev", lang)}">${lang === "fa" ? "↩️" : "↩️"} ${tr("week_nav_prev", lang)}</button>
+        <button type="button" class="week-nav-btn" data-week-nav="-1" aria-label="${tr("week_nav_prev", lang)}">${window.uiIcon("back")} ${tr("week_nav_prev", lang)}</button>
         <span class="week-nav-label nazanin-num">${weekTitle}</span>
         <button type="button" class="week-nav-btn" data-week-nav="1" aria-label="${tr("week_nav_next", lang)}" ${isCurrentWeek ? "disabled" : ""}>${tr("week_nav_next", lang)} ${lang === "fa" ? "‹" : "›"}</button>
       </div>
@@ -402,7 +402,7 @@
       ${
         stats.count === 0
           ? `<div class="ios-card empty-state">
-              <div class="empty-icon" aria-hidden="true">🧾</div>
+              <div class="empty-icon" aria-hidden="true">${window.uiIcon("receipt")}</div>
               <h3>${tr("week_empty_title", lang)}</h3>
               <p>${tr("week_empty_body", lang)}</p>
               <div class="empty-actions"><button type="button" class="btn-primary btn-compact" id="btnWeekAddTx">${tr("week_empty_btn", lang)}</button></div>

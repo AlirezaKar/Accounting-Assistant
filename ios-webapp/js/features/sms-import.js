@@ -28,7 +28,7 @@
           <li><strong>${tr("sms_template_generic_name", lang)}</strong> ${tr("sms_template_generic", lang)}</li>
         </ul>
       </details>
-      <div class="sms-modal-actions"><button type="button" class="btn-secondary sms-paste-button" id="btnPasteBankSms">${lang === "fa" ? "جای‌گذاری از کلیپ‌بورد" : "Paste from clipboard"}</button><button type="button" class="btn-primary" id="btnImportBankSms">${lang === "fa" ? "تحلیل و ثبت تراکنش" : "Parse and save transaction"}</button>
+      <div class="sms-modal-actions"><button type="button" class="btn-secondary sms-paste-button" id="btnPasteBankSms">${window.uiIcon("clipboard")} ${lang === "fa" ? "جای‌گذاری از کلیپ‌بورد" : "Paste from clipboard"}</button><button type="button" class="btn-primary" id="btnImportBankSms">${lang === "fa" ? "تحلیل و ثبت تراکنش" : "Parse and save transaction"}</button>
         <button type="button" class="btn-secondary" id="btnImportBankSmsEdit">${tr("sms_save_and_edit", lang)}</button></div>
       <p class="words-preview">${tr("sms_save_and_edit_hint", lang)}</p>
       <div id="smsImportPreview" class="words-preview" aria-live="polite"></div>`;

@@ -115,7 +115,7 @@
         showWeek
           ? `
       <button type="button" class="week-entry-btn" id="btnOpenWeeklyOverview">
-        <span class="week-entry-icon" aria-hidden="true">🧾</span>
+        <span class="week-entry-icon" aria-hidden="true">${window.uiIcon("receipt")}</span>
         <span class="week-entry-text">
           <strong>${tr("week_cta", lang)}</strong>
           <small class="nazanin-num">${weekRangeLabel(weekEntryStats, lang)} · ${formatNumber(weekEntryStats.count, lang)} ${tr("donut_tx_unit", lang)}</small>

@@ -48,7 +48,7 @@
 
   // Pages that live under the "More" dock item highlight it as active.
   function lockIconSvg() {
-    return "🔒";
+    return window.uiIcon("lock");
   }
 
   function pageHeadHtml({ title, sub = "", backTo = null, actionHtml = "", lang, titleId = "" }) {
@@ -58,7 +58,7 @@
           <h2 class="page-title"${titleId ? ` id="${titleId}"` : ""}>${title}</h2>
           ${sub ? `<div class="page-sub">${sub}</div>` : ""}
         </div>
-        ${backTo ? `<button type="button" class="icon-btn" data-go-tab="${backTo}" aria-label="${tr("btn_back", lang)}">↩️</button>` : ""}
+        ${backTo ? `<button type="button" class="icon-btn" data-go-tab="${backTo}" aria-label="${tr("btn_back", lang)}">${window.uiIcon("back")}</button>` : ""}
         ${actionHtml}
       </div>`;
   }
@@ -72,11 +72,11 @@
   }
 
   function editIconSvg() {
-    return "✏️";
+    return window.uiIcon("edit");
   }
 
   function deleteIconSvg() {
-    return "🗑️";
+    return window.uiIcon("trash");
   }
 
   function showSmsSuccess() {
@@ -169,12 +169,12 @@
     if (brandMark) brandMark.textContent = lang === "fa" ? "ح" : "A";
     document.getElementById("btnGoToTop").setAttribute("aria-label", lang === "fa" ? "رفتن به بالای صفحه" : "Go to top");
     document.getElementById("btnLangToggle").textContent = lang === "fa" ? "EN" : "فارسی";
-    document.getElementById("btnThemeToggle").textContent = theme === "dark" ? "☀️" : "🌙";
+    document.getElementById("btnThemeToggle").innerHTML = window.uiIcon(theme === "dark" ? "sun" : "moon");
 
     const btnMask = document.getElementById("btnMaskToggle");
     if (btnMask) {
       const masked = settings.mask_amounts === true;
-      btnMask.textContent = masked ? "🙈" : "👁️";
+      btnMask.innerHTML = window.uiIcon(masked ? "eye-off" : "eye");
       btnMask.setAttribute("aria-pressed", String(masked));
       btnMask.title = tr("mask_amounts", lang);
     }

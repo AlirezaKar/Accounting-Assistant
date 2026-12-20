@@ -206,7 +206,7 @@
       titleKey: "recovery_option_code",
       hintKey: "recovery_option_code_hint",
       icon:
-        "🔑",
+        "key",
       isAvailable: () => Boolean(normalizeRecoveryCode(Store.getSettings().app_recovery_code)),
       unavailableKey: "recovery_not_set_hint",
       run: () => openRecoveryCodeView()
@@ -216,7 +216,7 @@
       titleKey: "recovery_option_erase",
       hintKey: "recovery_option_erase_hint",
       icon:
-        "🗑️",
+        "trash",
       danger: true,
       isAvailable: () => true,
       run: () => eraseEverythingFromLock()
@@ -254,7 +254,7 @@
     recoveryMethodList.innerHTML = RECOVERY_METHODS.map((method) => {
       const available = method.isAvailable();
       return `<button type="button" class="recovery-option${method.danger ? " is-danger" : ""}" data-recovery-method="${method.id}" aria-disabled="${available ? "false" : "true"}">
-        <span class="recovery-option-icon" aria-hidden="true">${escapeHtml(method.icon)}</span>
+        <span class="recovery-option-icon" aria-hidden="true">${window.uiIcon(method.icon)}</span>
         <span class="recovery-option-text">
           <strong>${tr(method.titleKey, lang)}</strong>
           <small>${tr(available ? method.hintKey : method.unavailableKey || method.hintKey, lang)}</small>
@@ -461,7 +461,7 @@
     setText("btnRecoveryCodeBack", tr("btn_back", lang));
     setText("recoveryCodeTitle", tr("recovery_modal_title", lang));
     setText("recoveryCodeBody", tr("recovery_modal_body", lang));
-    setText("btnCopyRecovery", tr("recovery_copy", lang));
+    setText("lblCopyRecovery", tr("recovery_copy", lang));
     setText("btnCloseRecovery", tr("recovery_done", lang));
     setText("btnPinConfirmCancel", tr("btn_cancel", lang));
     const closeOptions = document.getElementById("btnCloseRecoveryOptions");
