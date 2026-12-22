@@ -156,6 +156,73 @@ async function main() {
     const rerunCode = await new Promise((resolve) => rerun.on("exit", resolve));
     check("migrations are idempotent", rerunCode === 0 && /already applied/.test(rerunOut));
 
+    // The Vercel build runs `npm run db:migrate -- --deploy`. That form must be
+    // harmless everywhere it is not the migration's job, and must be the thing
+    // that closes the "tables are missing on the deployment" gap.
+    const deployRun = async (overrides) => {
+      const child = spawn(process.execPath, [path.join(ROOT, "scripts/migrate.cjs"), "--deploy"], {
+        cwd: ROOT,
+        env: { ...env, ...overrides }
+      });
+      let out = "";
+      child.stdout.on("data", (chunk) => (out += chunk));
+      child.stderr.on("data", (chunk) => (out += chunk));
+      const code = await new Promise((resolve) => child.on("exit", resolve));
+      return { code, out };
+    };
+
+    // The reported failure, reproduced: a database nobody has migrated. The
+    // deploy itself has to close that gap.
+    await pg.createDatabase("deploy_fresh");
+    const freshUrl = databaseUrl.replace(/\/accounting$/, "/deploy_fresh");
+    const freshDeploy = await deployRun({ DATABASE_URL: freshUrl, DATABASE_URL_UNPOOLED: freshUrl, VERCEL_ENV: "production" });
+    check(
+      "a deploy against an unmigrated database applies every migration",
+      freshDeploy.code === 0 && /deploy: applied \d+ migration\(s\)/.test(freshDeploy.out) && /feedback_tickets present/.test(freshDeploy.out),
+      freshDeploy.out.trim()
+    );
+    const freshDeployAgain = await deployRun({ DATABASE_URL: freshUrl, DATABASE_URL_UNPOOLED: freshUrl, VERCEL_ENV: "production" });
+    check(
+      "and the next deploy is a no-op",
+      freshDeployAgain.code === 0 && /deploy: schema was already up to date/.test(freshDeployAgain.out),
+      freshDeployAgain.out.trim()
+    );
+
+    const productionDeploy = await deployRun({ VERCEL_ENV: "production" });
+    check(
+      "a production build migrates (already applied → up to date)",
+      productionDeploy.code === 0 && /deploy: schema was already up to date/.test(productionDeploy.out),
+      productionDeploy.out.trim()
+    );
+    const previewDeploy = await deployRun({ VERCEL_ENV: "preview" });
+    check(
+      "a preview build never touches the shared schema",
+      previewDeploy.code === 0 && /preview build/.test(previewDeploy.out),
+      previewDeploy.out.trim()
+    );
+    const forcedPreviewDeploy = await deployRun({ VERCEL_ENV: "preview", MIGRATE_ON_DEPLOY: "always" });
+    check(
+      "MIGRATE_ON_DEPLOY=always is the deliberate override",
+      forcedPreviewDeploy.code === 0 && /deploy: schema was already up to date/.test(forcedPreviewDeploy.out),
+      forcedPreviewDeploy.out.trim()
+    );
+    const databaseLessDeploy = await deployRun({ DATABASE_URL: "", DATABASE_URL_UNPOOLED: "", VERCEL_ENV: "production" });
+    check(
+      "a deploy with no database configured still succeeds",
+      databaseLessDeploy.code === 0 && /nothing to migrate/.test(databaseLessDeploy.out),
+      databaseLessDeploy.out.trim()
+    );
+    const unreachableDeploy = await deployRun({
+      DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:1/accounting",
+      DATABASE_URL_UNPOOLED: "",
+      VERCEL_ENV: "production"
+    });
+    check(
+      "an unreachable database does not block the deploy",
+      unreachableDeploy.code === 0 && /migrations were not applied/.test(unreachableDeploy.out),
+      unreachableDeploy.out.trim()
+    );
+
     console.log("3. starting the app + real api/ handlers (scripts/dev-api.cjs)");
     devServer = spawn(process.execPath, [path.join(ROOT, "scripts/dev-api.cjs")], {
       cwd: ROOT,

@@ -18,6 +18,8 @@ The static build copies browser JavaScript and compiles typed utilities into `pu
 
 Keep personal financial data local and preserve persisted formats for existing installs. HTTP adapters validate requests and delegate to the corresponding server capability. Put schema changes in a migration.
 
+Migrations are applied by the deployment, not by a person: `vercel.json` builds with `npm run build && npm run db:migrate -- --deploy`, which applies what is pending during a production build only. Preview builds never change the shared schema, an unreachable database degrades to a warning because the ledger is local-first, and a failing migration fails the build. Handlers still never create tables; `GET /api/health` remains the single place that names missing schema.
+
 ## JavaScript to TypeScript, incrementally
 
 A complete migration is possible without feature loss. TypeScript can be introduced as a compile-time change while preserving the browser runtime, Vercel route contract, storage format, and public APIs. Rewriting the entire client at once would create unnecessary regression risk, so migration should proceed at feature boundaries. The current stage and detailed phase-by-phase checklist are in [`docs/typescript-migration-plan.md`](docs/typescript-migration-plan.md).
