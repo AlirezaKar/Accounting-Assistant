@@ -372,5 +372,18 @@ module.exports = {
   _resetPool: () => {
     poolPromise = null;
     feedbackColumns = null;
+  },
+  // script hook: drop and close it. `migrate --deploy` reads this module's
+  // report and must not stay alive for the 30s idle timeout afterwards.
+  _closePool: async () => {
+    const pending = poolPromise;
+    poolPromise = null;
+    feedbackColumns = null;
+    if (!pending) return;
+    try {
+      await (await pending).end();
+    } catch (_) {
+      /* already closed */
+    }
   }
 };

@@ -81,16 +81,23 @@ function skipReason(url) {
 // What GET /api/health reports, read through the same query layer the deployed
 // functions use. Never throws: a diagnostic is not worth failing a build over.
 async function deployReport() {
+  const vercel = process.env.VERCEL;
+  let tickets = null;
   try {
     if (!process.env.DATABASE_URL && !process.env.POSTGRES_URL && process.env.DATABASE_URL_UNPOOLED) {
       process.env.DATABASE_URL = process.env.DATABASE_URL_UNPOOLED;
     }
-    const tickets = require("../server/modules/support/tickets.js");
+    // A build has no request scope, so attachDatabasePool would only warn.
+    delete process.env.VERCEL;
+    tickets = require("../server/modules/support/tickets.js");
     tickets._resetPool();
     const report = await tickets.doctor();
     return report.schema === "ready" ? "schema ready" : String(report.schema || "schema unknown");
   } catch (error) {
     return `schema unknown — ${String((error && error.message) || error).slice(0, 120)}`;
+  } finally {
+    if (vercel !== undefined) process.env.VERCEL = vercel;
+    if (tickets) await tickets._closePool().catch(() => {});
   }
 }
 
