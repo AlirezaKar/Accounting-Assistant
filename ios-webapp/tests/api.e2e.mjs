@@ -178,7 +178,7 @@ async function main() {
     const freshDeploy = await deployRun({ DATABASE_URL: freshUrl, DATABASE_URL_UNPOOLED: freshUrl, VERCEL_ENV: "production" });
     check(
       "a deploy against an unmigrated database applies every migration",
-      freshDeploy.code === 0 && /deploy: applied \d+ migration\(s\)/.test(freshDeploy.out) && /feedback_tickets present/.test(freshDeploy.out),
+      freshDeploy.code === 0 && /deploy: applied \d+ migration\(s\)/.test(freshDeploy.out) && /deploy: schema ready/.test(freshDeploy.out),
       freshDeploy.out.trim()
     );
     const freshDeployAgain = await deployRun({ DATABASE_URL: freshUrl, DATABASE_URL_UNPOOLED: freshUrl, VERCEL_ENV: "production" });

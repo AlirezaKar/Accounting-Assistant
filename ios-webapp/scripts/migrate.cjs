@@ -78,6 +78,22 @@ function skipReason(url) {
   return null;
 }
 
+// What GET /api/health reports, read through the same query layer the deployed
+// functions use. Never throws: a diagnostic is not worth failing a build over.
+async function deployReport() {
+  try {
+    if (!process.env.DATABASE_URL && !process.env.POSTGRES_URL && process.env.DATABASE_URL_UNPOOLED) {
+      process.env.DATABASE_URL = process.env.DATABASE_URL_UNPOOLED;
+    }
+    const tickets = require("../server/modules/support/tickets.js");
+    tickets._resetPool();
+    const report = await tickets.doctor();
+    return report.schema === "ready" ? "schema ready" : String(report.schema || "schema unknown");
+  } catch (error) {
+    return `schema unknown — ${String((error && error.message) || error).slice(0, 120)}`;
+  }
+}
+
 async function applyMigrations(pool) {
   const client = await pool.connect();
   let locked = false;
@@ -131,10 +147,10 @@ async function applyMigrations(pool) {
     const { rows: tableRows } = await client.query("SELECT to_regclass('public.feedback_tickets') AS tbl");
     const present = Boolean(tableRows[0] && tableRows[0].tbl);
     if (deploy) {
-      console.log(
-        `✓ deploy: ${applied ? `applied ${applied} migration(s)` : "schema was already up to date"}` +
-          ` — feedback_tickets ${present ? "present" : "MISSING"}`
-      );
+      console.log(`✓ deploy: ${applied ? `applied ${applied} migration(s)` : "schema was already up to date"}`);
+      // Say exactly what /api/health would say, so a build log answers "why is
+      // the inbox unavailable?" without needing a second deployment to ask.
+      console.log(`→ deploy: ${await deployReport()}`);
     } else {
       console.log(
         applied === 0
