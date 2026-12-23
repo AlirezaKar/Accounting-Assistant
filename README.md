@@ -30,6 +30,8 @@ npm run test:api # optional: starts embedded Postgres
 
 Keep the Vercel project root set to `ios-webapp/`. The existing `vercel.json` builds the static PWA into `public/` and Vercel discovers `api/` functions from the same root. The frontend remains static and offline-capable; the optional database-backed services continue to use Neon when configured. There is no separate desktop or alternate app target.
 
+A production build also applies pending SQL migrations (`npm run db:migrate -- --deploy`), so the Neon schema cannot be left behind the code it serves; preview builds never migrate the shared database. An unreachable database only warns, a failed migration fails the build, and `GET /api/health` always names whatever is still missing. See [`ios-webapp/README_IOS.md`](ios-webapp/README_IOS.md#a-schema-that-is-behind-the-admin-does-not-work-case).
+
 ## Storage and recovery
 
 Financial data is stored locally in the browser. The app encrypts its state with AES-256-GCM before writing it to localStorage; the non-extractable device key is held in IndexedDB. Clearing browser data, losing that key, or changing browser profiles/origins can make local data inaccessible. Keep a password-protected JSON backup and its passphrase somewhere safe. There is no passphrase recovery. CSV exports are plaintext, and encryption at rest does not protect data visible in an unlocked app or a compromised device.

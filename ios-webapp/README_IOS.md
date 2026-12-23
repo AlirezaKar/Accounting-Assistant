@@ -80,7 +80,10 @@ gone. Registering the same secret twice returns the same code.
 Storage is **Neon Postgres** through `pg` (node-postgres): one module-level pool,
 registered with `attachDatabasePool` on Vercel so Fluid compute can drain it.
 The schema is code: `db/migrations/*.sql`, applied by `npm run db:migrate`. No
-request handler ever creates a table.
+request handler ever creates a table, and a **production deployment applies any
+pending migration in its build** (`npm run db:migrate -- --deploy`), so the
+database cannot be left behind the code it serves. Preview builds never touch the
+shared schema.
 
 ### First-time setup
 
@@ -108,8 +111,12 @@ yourself — `.env.example` lists every variable the code reads:
 | `TELEGRAM_WEBHOOK_SECRET` | for Telegram replies | `openssl rand -hex 24`; registered with the webhook |
 
 On Vercel set the same variables for Production + Preview, then redeploy (env
-vars only reach a new deployment). `GET /api/health` should report
-`"database":"ok"` and `"schema":"ready"`.
+vars only reach a new deployment). The production build runs the pending
+migrations itself and prints `✓ deploy: applied …` or `✓ deploy: schema was
+already up to date`; `GET /api/health` should then report `"database":"ok"` and
+`"schema":"ready"`. Two things keep that honest: a database that cannot be
+reached only warns (the local-first app still ships), while a migration that
+fails exits 1 and blocks the deploy.
 
 ### Commands
 
@@ -118,7 +125,7 @@ vars only reach a new deployment). `GET /api/health` should report
 | `npm run build` | verifies the static shell, asset versions, handler loading, deps and that schema still lives in migrations |
 | `npm run dev` | static app + the real `api/` handlers (needs `DATABASE_URL`) |
 | `npm run dev:demo` | same, but boots a throwaway embedded Postgres so you need no Neon account |
-| `npm run db:migrate` | applies pending migrations; `-- --dry-run` lists them |
+| `npm run db:migrate` | applies pending migrations; `-- --dry-run` lists them; `-- --deploy` is the guarded form the Vercel build runs |
 | `npm run test` | jsdom UI suite (no database) |
 | `npm run test:api` | end-to-end: real Postgres → migrations → real handlers → HTTP |
 
@@ -188,9 +195,12 @@ npm run telegram:webhook -- https://your-app.vercel.app
 npm run telegram:webhook -- --check
 ```
 
-Then, **only if the deployment was never migrated** (health says
-`"schema":"missing"`), apply the schema once — the inbox is the one feature that
-needs tables:
+Then check the schema — a production deploy applies the migrations itself, so
+this should already be `ready`. Send `/help` to the bot: if the reply arrives,
+replies are on. If the inbox still says the tables are missing, the deploy was
+not a production build or it could not reach the database; the build log says
+which, and the schema can be applied by hand once — the inbox is the one feature
+that needs tables:
 
 ```bash
 curl -H "Authorization: Bearer $ADMIN_TOKEN" https://your-app.vercel.app/api/admin/migrate
@@ -198,9 +208,9 @@ curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" https://your-app.vercel.app
 ```
 
 `/api/health` should then read `"schema":"ready"` and
-`"admin":{"sign_in":"ok","inbox":"ok"}`. Send `/help` to the bot: if the reply
-arrives, replies are on. After changing the command list, `--commands` alone is
-enough — it re-registers the menu without touching the webhook.
+`"admin":{"sign_in":"ok","inbox":"ok"}`. After changing the command list,
+`--commands` alone is enough — it re-registers the menu without touching the
+webhook.
 
 ### Profiles: several sets of books on one device
 
@@ -244,9 +254,27 @@ filters, the sender's email as a mailto link, and a reply box per ticket.
 
 `GET /api/health` names anything missing. If `schema` says `missing (…)` — for
 example a deployment that ran migration 0001 but not 0002 — the inbox cannot
-read tickets, and the fix used to need a shell and the direct Neon URL. Now the
-deployed app can do it, with the **machine** `ADMIN_TOKEN` (a browser session is
-refused on purpose):
+read tickets.
+
+**Normally this cannot happen:** `vercel.json` builds with
+`npm run build && npm run db:migrate -- --deploy`, so every production
+deployment applies what is pending before it is published. The `--deploy` mode is
+deliberately narrow:
+
+- it does nothing when the build has no `DATABASE_URL` (a static-only deploy);
+- preview builds skip it, so an unmerged migration can never reach the shared
+  database — `MIGRATE_ON_DEPLOY=always` is the explicit override for a one-off;
+- an unreachable database only warns: the ledger is local-first and must still
+  ship, and `/api/health` keeps naming the missing tables;
+- a migration that fails exits 1 and blocks the deploy, because code whose schema
+  it cannot create should not go live;
+- the lock is best effort (Neon's pooler rejects session advisory locks), and
+  every file is `IF NOT EXISTS` with an `ON CONFLICT DO NOTHING` bookkeeping
+  insert, so two builds at once converge instead of racing.
+
+When that is not available — an older deployment, a build that could not reach
+the database — the deployed app can still apply the schema with the **machine**
+`ADMIN_TOKEN` (a browser session is refused on purpose):
 
 ```bash
 curl -H "Authorization: Bearer $ADMIN_TOKEN" https://your-app.vercel.app/api/admin/migrate
@@ -255,8 +283,8 @@ curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" https://your-app.vercel.app
 
 `GET` lists what is pending; `POST` applies it exactly once (it records each file
 in `schema_migrations` and holds an advisory lock, so two calls cannot race) and
-is safe to repeat. `npm run db:migrate` still does the same thing locally, and both
-share one bookkeeping definition (`scripts/schema-bookkeeping.cjs`).
+is safe to repeat. `npm run db:migrate` still does the same thing locally, and all
+three share one bookkeeping definition (`scripts/schema-bookkeeping.cjs`).
 
 Signing in needs **only** the page key: the throttling counter is kept in the
 database and in memory, and a missing or unreachable table is treated as "no
