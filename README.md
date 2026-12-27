@@ -10,6 +10,8 @@ The walkthrough uses sample transactions to show how to record income and expens
 
 [Watch the walkthrough (MP4)](docs/preview/walkthrough.mp4?raw=true)
 
+https://github.com/user-attachments/assets/be971073-2f7b-43b4-8d42-e1b2e30ffbc8
+
 | Dashboard | Record an expense | Transaction ledger |
 | --- | --- | --- |
 | ![Mobile dashboard with sample balances](docs/preview/dashboard.png) | ![Expense form filled with a sample utility bill](docs/preview/expense-entry.png) | ![Transaction ledger with sample income and expenses](docs/preview/transactions.png) |
