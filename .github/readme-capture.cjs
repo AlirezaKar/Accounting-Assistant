@@ -6,6 +6,7 @@ async function main() {
   const context = await browser.newContext({
     ...devices['iPhone 13'],
     defaultBrowserType: 'chromium',
+    viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
     locale: 'en-US',
     recordVideo: { dir: 'recordings', size: { width: 390, height: 844 } },
@@ -39,6 +40,7 @@ async function main() {
       }
       await pause(2200);
       if (name === 'Electricity bill') {
+        await amount.scrollIntoViewIfNeeded();
         await page.screenshot({ path: 'preview/expense-entry.png', animations: 'disabled' });
       }
       await page.locator('#btnSubmitTx').click();
@@ -49,6 +51,8 @@ async function main() {
     await ledger.click();
     await page.locator('#txListContainer').getByText('Groceries', { exact: true }).waitFor();
     await page.locator('#txListContainer').getByText('Electricity bill', { exact: true }).waitFor();
+    await page.locator('#txListContainer').scrollIntoViewIfNeeded();
+    await pause(2100);
     await page.screenshot({ path: 'preview/transactions.png', animations: 'disabled' });
     await pause(4500);
     await home.click();
