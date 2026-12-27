@@ -2,7 +2,7 @@ const { chromium, devices } = require('playwright');
 const fs = require('node:fs/promises');
 
 async function main() {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ channel: 'chrome' });
   const context = await browser.newContext({
     ...devices['iPhone 13'],
     defaultBrowserType: 'chromium',
