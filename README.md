@@ -2,6 +2,18 @@
 
 This repository now develops **one app only**: the offline-first iPhone Progressive Web App in [`ios-webapp/`](ios-webapp/). It is designed for iPhone Safari and Home Screen installation, with a Vercel-hosted static shell and optional serverless feedback/admin endpoints.
 
+## Preview
+
+[Open the live demo on Vercel](https://accounting-assistant-ios-webapp.vercel.app/)
+
+The walkthrough uses sample transactions to show how to record income and expenses, check the ledger, and review the week.
+
+[Watch the walkthrough (MP4)](docs/preview/walkthrough.mp4?raw=true)
+
+| Dashboard | Record an expense | Transaction ledger |
+| --- | --- | --- |
+| ![Mobile dashboard with sample balances](docs/preview/dashboard.png) | ![Expense form filled with a sample utility bill](docs/preview/expense-entry.png) | ![Transaction ledger with sample income and expenses](docs/preview/transactions.png) |
+
 ## Develop
 
 Requirements: Node.js 20 or newer.
