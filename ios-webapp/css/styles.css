@@ -357,7 +357,6 @@ textarea:disabled {
 
 .icon-btn:active {
   background: var(--accent-soft);
-  transform: scale(0.95);
 }
 
 .icon-btn.lang-btn {
@@ -384,7 +383,6 @@ textarea:disabled {
 
 .icon-pill-btn:active {
   background: var(--accent-soft);
-  transform: scale(0.97);
 }
 
 /* Scrollable Main View Container */
@@ -400,7 +398,7 @@ textarea:disabled {
      composited layer, and on iOS that drifted the hit area a few pixels away
      from what is painted (taps landed just below the control). Scroll anchoring
      is off too, so content cannot shift under a finger mid-tap. */
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   overflow-anchor: none;
   display: flex;
   flex-direction: column;
@@ -589,9 +587,6 @@ textarea:disabled {
   cursor: pointer;
 }
 
-.quick-action:active {
-  transform: scale(0.98);
-}
 
 .quick-action .qicon {
   width: var(--icon-badge-size);
@@ -780,9 +775,6 @@ textarea:disabled {
   transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
-.chart-card-tappable:active {
-  transform: scale(0.994);
-}
 
 .chart-card-tappable:focus-visible {
   outline: 3px solid var(--focus-ring);
@@ -1303,7 +1295,6 @@ textarea:disabled {
 
 .icon-action-btn:active {
   background: var(--accent-soft);
-  transform: scale(0.95);
 }
 
 .icon-action-btn svg {
@@ -1598,7 +1589,7 @@ textarea:disabled {
   position: absolute;
   inset-inline-end: var(--space-2);
   top: 50%;
-  transform: translateY(-50%) scale(0.8);
+  transform: translateY(-50%);
   width: 24px;
   height: 24px;
   display: flex;
@@ -1631,27 +1622,20 @@ textarea:disabled {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transform: translateY(-50%) scale(1);
+  transform: translateY(-50%);
 }
 
 .clearable-field.is-filled > .field-clear-btn:active {
   color: var(--text-primary);
-  transform: translateY(-50%) scale(0.88);
+  transform: translateY(-50%);
 }
 
 /* Multi-line boxes keep the × in the top corner instead of the middle. */
 .clearable-field.is-multiline > .field-clear-btn {
   top: 14px;
-  transform: scale(0.8);
+  transform: none;
 }
 
-.clearable-field.is-multiline.is-filled > .field-clear-btn {
-  transform: scale(1);
-}
-
-.clearable-field.is-multiline.is-filled > .field-clear-btn:active {
-  transform: scale(0.88);
-}
 
 .filter-pills {
   display: flex;
@@ -1683,7 +1667,6 @@ textarea:disabled {
 
 .pill-btn:active {
   background: var(--accent-soft);
-  transform: scale(0.97);
 }
 
 .pill-btn.active {
@@ -1735,7 +1718,6 @@ textarea:disabled {
 
 .chip-btn:active {
   background: var(--accent-soft);
-  transform: scale(0.97);
 }
 
 .chip-btn.active {
@@ -2453,9 +2435,6 @@ html[dir="rtl"] .segmented-btn + .segmented-btn {
   overflow-wrap: anywhere;
 }
 
-.theme-swatch:active {
-  transform: scale(0.98);
-}
 
 .theme-swatch[aria-pressed="true"] {
   border-color: var(--accent);
@@ -2785,9 +2764,6 @@ html[dir="rtl"] .segmented-btn + .segmented-btn {
   transition: transform var(--motion-fast), box-shadow var(--motion-fast);
 }
 
-.color-preset:active {
-  transform: scale(0.92);
-}
 
 .color-preset.active {
   box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4px var(--accent);
@@ -3172,7 +3148,6 @@ html[dir="ltr"] .switch.on::after {
 
 .btn-primary:active {
   background: var(--accent-hover);
-  transform: scale(0.99);
 }
 
 .btn-primary:disabled {
@@ -3207,7 +3182,6 @@ html[dir="ltr"] .switch.on::after {
 
 .btn-secondary:active {
   background: var(--accent-soft);
-  transform: scale(0.99);
 }
 
 .btn-danger-soft {
@@ -3224,9 +3198,6 @@ html[dir="ltr"] .switch.on::after {
   cursor: pointer;
 }
 
-.btn-danger-soft:active {
-  transform: scale(0.99);
-}
 
 /* Dynamic Jalali date banner (slim flat bar) */
 .dynamic-date-banner {
@@ -3271,9 +3242,6 @@ html[dir="ltr"] .switch.on::after {
   flex-shrink: 0;
 }
 
-.overview-sms-import-btn:active {
-  transform: scale(0.985);
-}
 
 .overview-sms-import-btn span:first-child {
   font-size: var(--icon-size-md);
@@ -3378,8 +3346,8 @@ html[dir="ltr"] .switch.on::after {
 }
 
 @keyframes smsDialogIn {
-  from { opacity: 0; transform: translateY(10px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @media (max-width: 420px) {
@@ -3532,9 +3500,6 @@ html[dir="ltr"] .switch.on::after {
   box-shadow: 0 6px 14px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
-.tab-fab:active .fab-icon {
-  transform: scale(0.95);
-}
 
 /* Slide-up sheet modal */
 .modal-backdrop {
@@ -4204,7 +4169,7 @@ html[dir="ltr"] .switch.on::after {
 /* Exit: the card lifts up and fades out past the top edge of the phone. */
 .undo-banner.leaving {
   opacity: 0;
-  transform: translate(-50%, -170%) scale(0.96);
+  transform: translate(-50%, -170%);
   pointer-events: none;
   transition: opacity 0.34s ease, transform 0.46s cubic-bezier(0.5, 0, 0.75, 0.35);
 }
@@ -4383,9 +4348,6 @@ html[dir="ltr"] .switch.on::after {
   cursor: pointer;
 }
 
-.recovery-option:active {
-  transform: scale(0.99);
-}
 
 .recovery-option-icon {
   display: grid;
@@ -4684,8 +4646,8 @@ select.ios-select option.select-create-option {
 }
 
 @keyframes recoveryCardIn {
-  from { opacity: 0; transform: translateY(10px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .recovery-badge {
@@ -5122,7 +5084,7 @@ select.ios-select option.select-create-option {
 }
 
 @keyframes tutorialIn {
-  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: none; }
 }
 
@@ -5287,9 +5249,6 @@ body.motivation-open {
   color: var(--accent);
 }
 
-.motivation-option:active {
-  transform: scale(0.99);
-}
 
 .motivation-option-icon {
   width: 34px;
@@ -6711,7 +6670,6 @@ output.conv-amount.is-empty {
 }
 
 .conv-swap-btn:active {
-  transform: scale(0.96);
   background: var(--accent-soft);
 }
 
@@ -7609,9 +7567,7 @@ html[dir="rtl"] .conv-swap-btn svg {
   opacity: 1;
   transform: translateY(0);
 }
-.go-to-top:active {
-  transform: scale(0.95);
-}
+
 
 @media (min-width: 600px) {
   .go-to-top {
@@ -7784,4 +7740,16 @@ html[dir="rtl"] .ui-icon:has(use[href$="#back"]) { transform: scaleX(-1); }
   .dashboard-actions .week-entry-btn { margin: 0; }
   .dashboard-overview .hero-card { margin: 0; }
   .go-to-top { bottom: 24px; inset-inline-end: 22px; }
+}
+
+/* iOS Safari zooms on focus when the control's computed font is below 16px.
+   Keep the actual text readable rather than disabling browser zoom. */
+@media (pointer: coarse), (width < 600px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="hidden"], [type="image"]),
+  textarea,
+  select,
+  [contenteditable]:not([contenteditable="false"]) {
+    font-size: 16px !important;
+    touch-action: manipulation;
+  }
 }

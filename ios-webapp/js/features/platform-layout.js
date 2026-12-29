@@ -2,6 +2,9 @@
 
 (window.AccountingFeatures ??= {}).platformLayout = function () {
 
+  const keyboardField = 'textarea:not([readonly], [disabled]), input:not([readonly], [disabled], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="hidden"], [type="image"]), [contenteditable]:not([contenteditable="false"])';
+  const isZoomed = () => Math.abs((window.visualViewport?.scale || 1) - 1) > 0.01;
+
   // --- Keyboard-aware layout ----------------------------------------------
   // On a phone the on-screen keyboard does not resize the layout viewport: it
   // shrinks the *visual* viewport (and, on iOS, pans it). The shell is pinned to
@@ -28,7 +31,7 @@
       const keyboard = Math.max(0, Math.round(layoutHeight - visible - top));
       // 90px is the line between "the browser's own chrome moved" and "a
       // keyboard is covering the screen" - every phone keyboard is far taller.
-      const open = keyboard > 90;
+      const open = !isZoomed() && keyboard > 90 && (wasOpen || Boolean(document.activeElement?.matches(keyboardField)));
       root.style.setProperty("--vv-height", `${visible}px`);
       root.style.setProperty("--vv-top", `${top}px`);
       root.style.setProperty("--kb-height", open ? `${keyboard}px` : "0px");
@@ -57,22 +60,21 @@
   // sheet or the page), so the caret is never just under the keyboard edge.
   function keepFocusedFieldVisible() {
     const active = document.activeElement;
-    if (!active || !/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
+    if (isZoomed() || !document.body.classList.contains("kb-open") || !active?.matches(keyboardField)) return;
     const scroller = active.closest(".ios-sheet") || active.closest(".ios-content");
     if (!scroller) return;
     const viewport = window.visualViewport;
     const box = active.getBoundingClientRect();
     const top = viewport ? viewport.offsetTop : 0;
     const height = viewport ? viewport.height : window.innerHeight;
-    // Leaves room for a label above and the field's own height below.
-    const margin = 24;
-    if (box.top >= top + margin && box.bottom <= top + height - margin) return;
-    const target = Math.max(0, scroller.scrollTop + (box.top - top) - height / 2 + box.height / 2);
-    try {
-      scroller.scrollTo({ top: target, behavior: "smooth" });
-    } catch (_) {
-      scroller.scrollTop = target;
-    }
+    const bounds = scroller.getBoundingClientRect();
+    const margin = 12;
+    const above = Math.max(top, bounds.top) + margin;
+    const below = Math.min(top + height, bounds.bottom) - margin;
+    if (below <= above) return;
+    // Only move as much as needed; never recenter a field that is visible.
+    if (box.top < above) scroller.scrollTop += box.top - above;
+    else if (box.bottom > below) scroller.scrollTop += Math.min(box.bottom - below, box.top - above);
   }
 
   // While a field has focus, everything that can move it (the keyboard sliding
@@ -84,12 +86,7 @@
       timer = setTimeout(keepFocusedFieldVisible, 120);
     };
     document.addEventListener("focusin", (event) => {
-      if (!event.target || !/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
-      // The keyboard is still animating in when focus arrives, so check once now
-      // and again after it has finished taking the space.
-      refocus();
-      setTimeout(keepFocusedFieldVisible, 350);
-      setTimeout(keepFocusedFieldVisible, 700);
+      if (event.target?.matches(keyboardField)) refocus();
     });
     document.addEventListener("focusout", () => clearTimeout(timer), { passive: true });
     const vv = window.visualViewport;
@@ -101,7 +98,7 @@
   function lockDocumentScroll() {
     const desktop = window.matchMedia?.("(min-width: 600px)");
     const reset = () => {
-      if (desktop?.matches) return;
+      if (desktop?.matches || isZoomed()) return;
       // With a keyboard up the visual viewport is panned on purpose; snapping it
       // back would drag the focused field out of sight.
       if (document.body.classList.contains("kb-open")) return;
