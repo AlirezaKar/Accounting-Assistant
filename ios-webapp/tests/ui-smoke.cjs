@@ -1198,8 +1198,30 @@ const copyFields=[...d.querySelectorAll('.copy-field')];assert.equal(copyFields.
  await waitFor(() => w.history.state.tab === "dashboard");
  assert.equal(w.history.state.tab,'dashboard');
  assert(d.getElementById('btnOpenWeeklyOverview'));
- w.AppStore.updateSetting('api_rates_verified',true);w.AppStore.updateCurrencyRates({USD:100000});
  d.querySelector('[data-tab="more"]').click();d.querySelector('#iosContent [data-go-tab="converter"]').click();assert.equal(d.querySelectorAll('#iosContent input').length,1);assert(!d.getElementById('btnRecordConvertedTx'));
+ const previousFetch=w.fetch;
+ let ratesAvailable=true;
+ w.fetch=async (url)=>{
+   assert.equal(url,'./api/exchange-rates');
+   return ratesAvailable
+     ? {ok:true,json:async()=>({ok:true,usdToman:100000,ratios:{EUR:.9,GBP:.8,TRY:40,AED:3.67,CAD:1.4,JPY:150,CNY:7.2}})}
+     : {ok:false,json:async()=>({ok:false})};
+ };
+ const refreshRates=async()=>{
+   const button=d.getElementById('btnFetchLiveRates');
+   button.click();
+   assert.equal(button.disabled,true,'refresh disables the button while in flight');
+   await waitFor(()=>d.getElementById('btnFetchLiveRates')!==button);
+   assert.equal(d.getElementById('btnFetchLiveRates').disabled,false);
+ };
+ await refreshRates();
+ assert.equal(w.AppStore.getSettings().api_rates_verified,true);
+ const liveTimestamp=w.AppStore.getSettings().last_rate_update;
+ assert(liveTimestamp);
+ ratesAvailable=false;
+ await refreshRates();
+ assert.equal(w.AppStore.getSettings().last_rate_update,liveTimestamp);
+ w.fetch=previousFetch;
  // Two currencies, one amount: 2 USD at the 100,000 rate is 200,000 Toman.
  assert.equal(d.getElementById('convFromCurrency').value,'USD');assert.equal(d.getElementById('convToCurrency').value,'IRT');assert(d.getElementById('btnSwapCurrencies'));
  d.getElementById('convFromAmount').value='2';d.getElementById('convFromAmount').dispatchEvent(new w.Event('input'));

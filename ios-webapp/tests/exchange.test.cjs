@@ -24,16 +24,21 @@ test('API refresh requires both market and global data; failure preserves rates 
   assert.equal((await store.fetchLiveExchangeRates()).ok, false);
   assert.equal(JSON.stringify(store.getCurrencies()), before);
   assert.equal(store.getSettings().last_rate_update, timestamp);
-  global.fetch = async (url) => ({ ok: true, json: async () => url.includes('nobitex')
-    ? { stats: { 'usdt-rls': { latest: '1000000' } } }
-    : { usd: { eur: 0.9, gbp: 0.8, try: 40, aed: 3.67, cad: 1.4, jpy: 150, cny: 7.2, xau: 0.0003 } } });
+  global.fetch = async (url) => {
+    assert.equal(url, './api/exchange-rates');
+    return { ok: true, json: async () => ({
+      ok: true, usdToman: 100000,
+      ratios: { EUR: 0.9, GBP: 0.8, TRY: 40, AED: 3.67, CAD: 1.4, JPY: 150, CNY: 7.2, XAU: 0.0003 }
+    }) };
+  };
   assert.equal((await store.fetchLiveExchangeRates()).ok, true);
   assert.equal(store.getCurrencies().find(c => c.code === 'USD').rate_toman, 100000);
   assert.equal(store.getCurrencies().find(c => c.code === 'EUR').rate_toman, 111111);
   assert.equal(store.getSettings().api_rates_verified, true);
+  assert.equal(store.getCurrencies().find(c => c.code === 'GOLD18').rate_toman, 8037687);
   const valid = JSON.stringify(store.getCurrencies());
   const updated = store.getSettings().last_rate_update;
-  global.fetch = async () => ({ ok: true, json: async () => ({ usd: { eur: 0.9 } }) });
+  global.fetch = async () => ({ ok: true, json: async () => ({ ok: true, usdToman: 120000, ratios: { EUR: 0.9 } }) });
   assert.equal((await store.fetchLiveExchangeRates()).ok, false);
   assert.equal(JSON.stringify(store.getCurrencies()), valid);
   assert.equal(store.getSettings().last_rate_update, updated);

@@ -46,6 +46,7 @@ const ROUTES = [
   { pattern: /^\/api\/admin\/migrate$/, file: "api/admin/migrate.js" },
   { pattern: /^\/api\/devices\/register$/, file: "api/devices/register.js" },
   { pattern: /^\/api\/telegram\/webhook$/, file: "api/telegram/webhook.js" },
+  { pattern: /^\/api\/exchange-rates$/, file: "api/exchange-rates.js" },
   { pattern: /^\/api\/health$/, file: "api/health.ts" }
 ];
 

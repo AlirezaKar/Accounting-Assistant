@@ -153,7 +153,7 @@
           paragraphs: ["پاسخ کوتاه: کد این برنامه حساب کاربری، تبلیغات، ابزار تحلیل رفتار یا ردیاب داخلی ندارد و تراکنش‌ها، هدف‌ها، کارت‌ها، پیامک‌ها و تنظیمات شما را به سرور توسعه‌دهنده یا سرویس تحلیل ارسال نمی‌کند؛ اما «هیچ داده‌ای هرگز به هیچ سرویس بیرونی نمی‌رسد» دقیق نیست، چون برای بارگذاری برنامه و نرخ ارز، درخواست‌های شبکه عادی انجام می‌شود."],
           bullets: [
             "میزبان وب‌سایت و شبکه تحویل فونت jsDelivr هنگام دریافت فایل‌های برنامه و فونت‌ها می‌توانند نشانی IP، زمان درخواست، نوع مرورگر و دستگاه و فایل درخواستی را ببینند و طبق سیاست خودشان ثبت کنند. این اطلاعات فنی است و شامل متن سوابق مالی شما نمی‌شود.",
-            "فقط وقتی در مبدل ارز دکمه به‌روزرسانی نرخ را می‌زنید، برنامه برای نرخ عمومی USDT/ریال به Nobitex و در صورت نیاز Tetherland، و برای نسبت‌های جهانی دلار به currency-api روی jsDelivr و در صورت نیاز open.er-api.com درخواست HTTPS می‌فرستد. مبلغ واردشده در مبدل و هیچ رکورد مالی در این درخواست‌ها قرار نمی‌گیرد؛ بااین‌حال آن سرویس‌ها فراداده معمول شبکه را می‌بینند.",
+            "با زدن دکمهٔ به‌روزرسانی، برنامه نرخ‌ها را از سرور خودش می‌گیرد. سرور نرخ عمومی تتر را از Nobitex، Tetherland یا Wallex و نرخ ارزهای جهانی را از currency-api یا open.er-api.com می‌گیرد. مبلغ واردشده یا سوابق مالی به این سرویس‌ها ارسال نمی‌شود.",
             "Service Worker فایل‌های خود برنامه را برای استفاده آفلاین روی دستگاه نگه می‌دارد و ابزار جمع‌آوری داده نیست.",
             "اگر فایل پشتیبان یا CSV را در فضای ابری، ایمیل یا پیام‌رسان بفرستید، یا همگام‌سازی و پشتیبان‌گیری مرورگر و سیستم‌عامل را فعال کرده باشید، آن سرویس‌ها طبق تنظیمات و سیاست خودشان ممکن است نسخه‌ای از فایل یا داده مرورگر داشته باشند. این انتخاب‌ها بیرون از کنترل برنامه است."
           ]
@@ -252,7 +252,7 @@
           paragraphs: ["Short answer: this app contains no account system, advertising, built-in behavioural analytics or trackers, and its code does not upload your transactions, goals, cards, SMS text or settings to a developer server or analytics service. It would not be accurate to say that no outside service ever receives any data, because ordinary network requests are needed to load the app and refresh rates."],
           bullets: [
             "The website host and the jsDelivr font CDN can see and may log your IP address, request time, browser/device information and the files requested when app code and fonts load. That is technical request metadata, not the contents of your financial records.",
-            "Only when you tap refresh in the currency converter does the app request a public USDT/Rial rate from Nobitex, or Tetherland if needed, and global USD ratios from currency-api via jsDelivr, or open.er-api.com if needed. The amount typed into the converter and your financial records are not included; those providers still see ordinary network metadata.",
+            "When you tap refresh, the app requests rates from its own server. The server fetches public USDT quotes from Nobitex, Tetherland, or Wallex and global FX ratios from currency-api or open.er-api.com. No entered amounts or financial records are sent to those providers.",
             "The service worker caches the app's own files on the device for offline use. It is not a data-collection tool.",
             "If you store a backup or CSV in cloud storage, email or a messenger, or enable browser/operating-system backup features, those services may hold copies under their own settings and policies. Those choices are outside the app's control."
           ]
