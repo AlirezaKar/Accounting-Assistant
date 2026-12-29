@@ -165,7 +165,7 @@ interface AppStoreApi {
   getCurrencies(): CurrencyRecord[];
   updateCurrencyRates(rates: Record<string, number | string>): void;
   recalculateFromUsdBase(usdToman: number | string): Record<string, number>;
-  fetchLiveExchangeRates(): Promise<{ ok: boolean; fetchedIranMarket: boolean; fetchedGlobalFx: boolean; usdToman: number }>;
+  fetchLiveExchangeRates(): Promise<{ ok: false } | { ok: true; usdToman: number }>;
   resetCurrencies(): void;
   listCmsItems(groupType?: string): CmsItemRecord[];
   saveCmsItem(data: Partial<CmsItemRecord>): CmsItemRecord;
